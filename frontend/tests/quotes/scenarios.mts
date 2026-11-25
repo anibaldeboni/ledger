@@ -2,10 +2,31 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { filterByName } from "../../src/lib/search.ts";
 import { marginPercentFromPrice } from "../../src/lib/quote-pricing.ts";
+import { fixedCostValue } from "../../src/lib/quote-fixed-cost.ts";
 
 assert.equal(marginPercentFromPrice(75, 100), 25, "calculates margin from the sale price");
 assert.equal(marginPercentFromPrice(125, 100), -25, "reports a loss when sale price is below cost");
 assert.equal(marginPercentFromPrice(75, 0), null, "does not calculate a margin for a zero sale price");
+
+const costCategories = [
+  { id: 1, name: "Mão de obra", defaultValue: 25 },
+  { id: 2, name: "Embalagem", defaultValue: 0 },
+];
+assert.equal(
+  fixedCostValue(1, costCategories, "10"),
+  "25",
+  "changing the fixed-cost category replaces the value with its default",
+);
+assert.equal(
+  fixedCostValue(2, costCategories, "10"),
+  "0",
+  "a category with a zero default clears the previous value",
+);
+assert.equal(
+  fixedCostValue(0, costCategories, "10"),
+  "10",
+  "clearing the category keeps the typed value",
+);
 
 const searchOrders = [
   { id: 1, title: "Pedido Café" },

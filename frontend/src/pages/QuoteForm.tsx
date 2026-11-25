@@ -19,6 +19,7 @@ import { brl } from "../lib/format";
 import { parseNum } from "../lib/format";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import { isValidPrintDuration } from "../lib/print-time";
+import { fixedCostValue } from "../lib/quote-fixed-cost";
 import { marginPercentFromPrice } from "../lib/quote-pricing";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 
@@ -260,14 +261,12 @@ export default function QuoteForm({
   }
 
   function pickCategory(i: number, categoryId: number) {
-    const cat = categories.find((c) => c.id === categoryId);
     setFixed((f) =>
       f.map((row, j) =>
         j === i
           ? {
               categoryId,
-              value:
-                row.value === "" && cat ? String(cat.defaultValue) : row.value,
+              value: fixedCostValue(categoryId, categories, row.value),
             }
           : row,
       ),
