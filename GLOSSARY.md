@@ -2,15 +2,16 @@
 
 Linguagem do domínio do Ledger. Termos em pt-BR, como na interface.
 
-- **Orçamento** — o conjunto de entradas (impressora, bandeira tarifária, usos de filamento, custos fixos e margem) que produz o preço de venda de uma impressão. Tem nome e pode ser salvo, revisitado e editado.
+- **Orçamento** — o conjunto de entradas (impressora, bandeira tarifária, usos de filamento, custos fixos e margem) que produz o preço de venda de uma impressão. Tem nome e pode ser salvo, revisitado e editado. Ao ser adicionado a um pedido, o preço do orçamento vira o **preço combinado** daquele ticket.
 - **Pedido de produção** — conjunto de tickets que organiza o trabalho de fabricação; no quadro, cada pedido ocupa uma raia horizontal.
-- **Ticket de produção** — uma execução de um orçamento dentro de um pedido. Registra o avanço daquela execução pelas etapas do processo.
+- **Ticket de produção** — uma execução de um orçamento dentro de um pedido. Registra o preço combinado na adição e o avanço daquela execução pelas etapas do processo; ao arquivar o pedido, guarda também um retrato do orçamento.
 - **Etapa de produção** — uma coluna do quadro que identifica o ponto do processo de fabricação; seu nome e sua posição podem ser ajustados.
 - **Pedido concluído** — pedido cujo trabalho foi finalizado pelo usuário; quando todos os tickets chegam à etapa de conclusão, o app pede confirmação.
-- **Pedido arquivado** — pedido concluído retirado do quadro ativo e mantido para consulta e relatórios.
+- **Pedido arquivado** — pedido concluído retirado do quadro ativo e mantido para consulta e relatórios, com o retrato do orçamento congelado no arquivamento.
 - **Pedido cancelado (relatório)** — pedido excluído logicamente, contado apenas de forma agregada pela data de exclusão; não representa tickets na etapa **Cancelado**.
-- **Relatório de produção** — visão por período dos pedidos concluídos, com tempo acumulado por etapa, duração do pedido e estimativas dos orçamentos vinculados. Pedidos excluídos aparecem somente na contagem agregada de cancelados.
-- **Consumo estimado de filamento** — gramas e tempo de impressão calculados a partir do orçamento atualmente vinculado; não é uma medição do material realmente consumido.
+- **Relatório de produção** — visão por período dos pedidos concluídos, com tempo acumulado por etapa, duração do pedido e estimativas do orçamento (vivas até o arquivamento, congeladas depois). Pedidos excluídos aparecem somente na contagem agregada de cancelados.
+- **Consumo estimado de filamento** — gramas e tempo de impressão calculados a partir do orçamento vinculado (vivo até o arquivamento, congelado depois); não é uma medição do material realmente consumido.
+- **Preço combinado** — o preço do orçamento no instante em que o ticket é adicionado ao pedido; não muda quando o orçamento é recalculado. Para renegociar, remova e readicione o ticket antes de a execução começar.
 - **Impressora** — a máquina que executa a impressão. Tem preço de compra, preço de revenda ao final da vida útil, vida útil estimada em horas e consumo de energia em watts.
 - **Bandeira tarifária** — a faixa de preço da energia, com o valor do kWh vigente naquela bandeira.
 - **Filamento** — um material de impressão do inventário, com preço por kg, material e cor. Pode ser cadastrado manualmente ou importado do Spoolman.
