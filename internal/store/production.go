@@ -200,15 +200,18 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 	}
 	query := fmt.Sprintf(`
 		SELECT o.id, o.title, o.created_at, o.updated_at, o.completed_at, o.archived_at,
-			t.id, t.quote_id, t.column_id, t.created_at, t.updated_at, q.name,
-			qf.filament_id, f.name, qf.print_time_hours, qf.weight_g
+			t.id, t.quote_ref_id, t.column_id, t.created_at, t.updated_at,
+			COALESCE(t.quote_name_snapshot, q.name), t.agreed_price,
+			COALESCE(sf.filament_id, qf.filament_id), COALESCE(sf.filament_name, f.name),
+			COALESCE(sf.print_time_hours, qf.print_time_hours), COALESCE(sf.weight_g, qf.weight_g)
 		FROM production_orders o
 		LEFT JOIN production_tickets t ON t.order_id = o.id
+		LEFT JOIN production_ticket_filament_snapshots sf ON sf.ticket_id = t.id
 		LEFT JOIN quotes q ON q.id = t.quote_id
-		LEFT JOIN quote_filaments qf ON qf.quote_id = q.id
+		LEFT JOIN quote_filaments qf ON qf.quote_id = q.id AND sf.ticket_id IS NULL
 		LEFT JOIN filaments f ON f.id = qf.filament_id
 		WHERE %s
-		ORDER BY %s, t.id, qf.id`, filter, orderBy)
+		ORDER BY %s, t.id, COALESCE(sf.position, qf.id)`, filter, orderBy)
 	rows, err := s.db.Query(query)
 	if err != nil {
 		return nil, err
@@ -225,12 +228,13 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		var completedAt, archivedAt sql.NullString
 		var ticketID, quoteID, columnID sql.NullInt64
 		var ticketCreatedAt, ticketUpdatedAt, quoteName sql.NullString
+		var agreedPrice sql.NullFloat64
 		var filamentID sql.NullInt64
 		var filamentLabel sql.NullString
 		var printTime, weight sql.NullFloat64
 		if err := rows.Scan(
 			&orderID, &order.Title, &order.CreatedAt, &order.UpdatedAt, &completedAt, &archivedAt,
-			&ticketID, &quoteID, &columnID, &ticketCreatedAt, &ticketUpdatedAt, &quoteName,
+			&ticketID, &quoteID, &columnID, &ticketCreatedAt, &ticketUpdatedAt, &quoteName, &agreedPrice,
 			&filamentID, &filamentLabel, &printTime, &weight,
 		); err != nil {
 			return nil, err
@@ -250,14 +254,15 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		orderPosition := orderPositions[orderID]
 		if _, ok := ticketPositions[ticketID.Int64]; !ok {
 			ticket := domain.ProductionTicket{
-				ID:        ticketID.Int64,
-				OrderID:   orderID,
-				QuoteID:   quoteID.Int64,
-				QuoteName: quoteName.String,
-				ColumnID:  columnID.Int64,
-				CreatedAt: ticketCreatedAt.String,
-				UpdatedAt: ticketUpdatedAt.String,
-				Filaments: []domain.ProductionFilamentUsage{},
+				ID:          ticketID.Int64,
+				OrderID:     orderID,
+				QuoteID:     quoteID.Int64,
+				QuoteName:   quoteName.String,
+				ColumnID:    columnID.Int64,
+				AgreedPrice: agreedPrice.Float64,
+				CreatedAt:   ticketCreatedAt.String,
+				UpdatedAt:   ticketUpdatedAt.String,
+				Filaments:   []domain.ProductionFilamentUsage{},
 			}
 			orders[orderPosition].Tickets = append(orders[orderPosition].Tickets, ticket)
 			ticketPositions[ticketID.Int64] = len(orders[orderPosition].Tickets) - 1
@@ -310,14 +315,14 @@ func (s *Store) AddProductionTicket(orderID, quoteID int64) (domain.ProductionTi
 		ORDER BY CASE WHEN system_key = 'todo' THEN 0 ELSE 1 END, position, id LIMIT 1`).Scan(&columnID); err != nil {
 		return domain.ProductionTicket{}, err
 	}
-	quoteName, filaments, printHours, err := loadProductionQuote(tx, quoteID)
+	quoteName, filaments, printHours, agreedPrice, err := loadProductionQuote(tx, quoteID)
 	if err != nil {
 		return domain.ProductionTicket{}, err
 	}
 	now := productionNow()
 	result, err := tx.Exec(`
-		INSERT INTO production_tickets (order_id, quote_id, column_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?)`, orderID, quoteID, columnID, now, now)
+		INSERT INTO production_tickets (order_id, quote_id, quote_ref_id, agreed_price, column_id, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, orderID, quoteID, quoteID, agreedPrice, columnID, now, now)
 	if err != nil {
 		return domain.ProductionTicket{}, err
 	}
@@ -340,6 +345,7 @@ func (s *Store) AddProductionTicket(orderID, quoteID int64) (domain.ProductionTi
 		QuoteID:             quoteID,
 		QuoteName:           quoteName,
 		ColumnID:            columnID,
+		AgreedPrice:         agreedPrice,
 		EstimatedPrintHours: printHours,
 		Filaments:           filaments,
 		CreatedAt:           now,
@@ -407,10 +413,11 @@ func (s *Store) RemoveProductionQuoteFromOrder(orderID, quoteID int64) error {
 	return tx.Commit()
 }
 
-func loadProductionQuote(tx *sql.Tx, quoteID int64) (string, []domain.ProductionFilamentUsage, float64, error) {
+func loadProductionQuote(tx *sql.Tx, quoteID int64) (string, []domain.ProductionFilamentUsage, float64, float64, error) {
 	var name string
-	if err := tx.QueryRow(`SELECT name FROM quotes WHERE id = ?`, quoteID).Scan(&name); err != nil {
-		return "", nil, 0, err
+	var price float64
+	if err := tx.QueryRow(`SELECT name, final_price FROM quotes WHERE id = ?`, quoteID).Scan(&name, &price); err != nil {
+		return "", nil, 0, 0, err
 	}
 	rows, err := tx.Query(`
 		SELECT qf.filament_id, f.name, qf.print_time_hours, qf.weight_g
@@ -419,7 +426,7 @@ func loadProductionQuote(tx *sql.Tx, quoteID int64) (string, []domain.Production
 		WHERE qf.quote_id = ?
 		ORDER BY qf.id`, quoteID)
 	if err != nil {
-		return "", nil, 0, err
+		return "", nil, 0, 0, err
 	}
 	defer rows.Close()
 	filaments := make([]domain.ProductionFilamentUsage, 0)
@@ -430,7 +437,7 @@ func loadProductionQuote(tx *sql.Tx, quoteID int64) (string, []domain.Production
 		var filamentName string
 		var hours, weight float64
 		if err := rows.Scan(&filamentID, &filamentName, &hours, &weight); err != nil {
-			return "", nil, 0, err
+			return "", nil, 0, 0, err
 		}
 		printHours += hours
 		if position, ok := positions[filamentID]; ok {
@@ -446,7 +453,7 @@ func loadProductionQuote(tx *sql.Tx, quoteID int64) (string, []domain.Production
 			})
 		}
 	}
-	return name, filaments, printHours, rows.Err()
+	return name, filaments, printHours, price, rows.Err()
 }
 
 // MoveProductionTicket records a stage transition and reopens a completed order
@@ -529,9 +536,17 @@ func (s *Store) MoveProductionTicket(ticketID, columnID int64) error {
 }
 
 // DeleteProductionOrder soft-deletes an order without removing report history.
+// The tickets stay, but their quote links are released so those quotes can be
+// deleted; deleted orders only reach reports as a cancelled-order count.
 func (s *Store) DeleteProductionOrder(id int64) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
 	now := productionNow()
-	result, err := s.db.Exec(`
+	result, err := tx.Exec(`
 		UPDATE production_orders SET deleted_at = ?, updated_at = ?
 		WHERE id = ? AND deleted_at IS NULL`, now, now, id)
 	if err != nil {
@@ -540,7 +555,10 @@ func (s *Store) DeleteProductionOrder(id int64) error {
 	if affected, _ := result.RowsAffected(); affected == 0 {
 		return sql.ErrNoRows
 	}
-	return nil
+	if _, err := tx.Exec(`UPDATE production_tickets SET quote_id = NULL WHERE order_id = ?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // CompleteProductionOrder records completion and stops active stage clocks.
@@ -591,9 +609,97 @@ func (s *Store) ArchiveProductionOrder(id int64) error {
 	if !completedAt.Valid {
 		return ErrProductionOrderNotComplete
 	}
+	if err := snapshotProductionQuotes(tx, id); err != nil {
+		return err
+	}
 	now := productionNow()
 	if _, err := tx.Exec(`UPDATE production_orders SET archived_at = ?, updated_at = ? WHERE id = ?`, now, now, id); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+// snapshotProductionQuotes freezes the quote data that the archive screen and
+// reports display, then detaches the tickets so their quotes can be edited or
+// deleted without changing archived history.
+func snapshotProductionQuotes(tx *sql.Tx, orderID int64) error {
+	type filamentSnapshot struct {
+		ticketID int64
+		position int
+		id       int64
+		name     string
+		hours    float64
+		grams    float64
+	}
+	var filaments []filamentSnapshot
+	positions := make(map[int64]int)
+	rows, err := tx.Query(`
+		SELECT t.id, qf.filament_id, f.name, qf.print_time_hours, qf.weight_g
+		FROM production_tickets t
+		JOIN quotes q ON q.id = t.quote_id
+		JOIN quote_filaments qf ON qf.quote_id = q.id
+		JOIN filaments f ON f.id = qf.filament_id
+		WHERE t.order_id = ?
+		ORDER BY t.id, qf.id`, orderID)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var snapshot filamentSnapshot
+		if err := rows.Scan(&snapshot.ticketID, &snapshot.id, &snapshot.name, &snapshot.hours, &snapshot.grams); err != nil {
+			rows.Close()
+			return err
+		}
+		snapshot.position = positions[snapshot.ticketID]
+		positions[snapshot.ticketID] = snapshot.position + 1
+		filaments = append(filaments, snapshot)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	type nameSnapshot struct {
+		ticketID int64
+		name     string
+	}
+	var names []nameSnapshot
+	rows, err = tx.Query(`
+		SELECT t.id, q.name
+		FROM production_tickets t
+		JOIN quotes q ON q.id = t.quote_id
+		WHERE t.order_id = ?`, orderID)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var snapshot nameSnapshot
+		if err := rows.Scan(&snapshot.ticketID, &snapshot.name); err != nil {
+			rows.Close()
+			return err
+		}
+		names = append(names, snapshot)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	for _, snapshot := range filaments {
+		if _, err := tx.Exec(`
+			INSERT INTO production_ticket_filament_snapshots
+				(ticket_id, position, filament_id, filament_name, print_time_hours, weight_g)
+			VALUES (?, ?, ?, ?, ?, ?)`,
+			snapshot.ticketID, snapshot.position, snapshot.id, snapshot.name, snapshot.hours, snapshot.grams); err != nil {
+			return err
+		}
+	}
+	for _, snapshot := range names {
+		if _, err := tx.Exec(`
+			UPDATE production_tickets SET quote_name_snapshot = ?, quote_id = NULL
+			WHERE id = ?`, snapshot.name, snapshot.ticketID); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database/sqlite"
@@ -20,7 +21,10 @@ func applyMigrations(dsn string, files fs.FS) (err error) {
 	if err != nil {
 		return fmt.Errorf("carregar arquivos de migration: %w", err)
 	}
-	db, err := sql.Open("sqlite", dsn)
+	// SQLite table rebuilds need foreign keys disabled while the migration runs;
+	// application connections keep enforcing them through their own DSN.
+	migrationDSN := strings.Replace(dsn, "foreign_keys(1)", "foreign_keys(0)", 1)
+	db, err := sql.Open("sqlite", migrationDSN)
 	if err != nil {
 		source.Close()
 		return fmt.Errorf("abrir banco para migrations: %w", err)

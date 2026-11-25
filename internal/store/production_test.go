@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"ledger/internal/domain"
 )
@@ -175,12 +178,20 @@ func TestProductionTicketsUseLiveQuotesAndPreventDeletingLinkedQuotes(t *testing
 	if first.QuoteName != "Original quote" || first.EstimatedPrintHours != 1.5 || len(first.Filaments) != 1 || first.Filaments[0].WeightG != 20 {
 		t.Fatalf("ticket should expose its linked quote's current estimates: %+v", first)
 	}
+	agreedPrice := quote.FinalPrice
+	if first.AgreedPrice != agreedPrice || second.AgreedPrice != agreedPrice {
+		t.Fatalf("tickets should freeze the quote price when added: first=%v second=%v want=%v", first.AgreedPrice, second.AgreedPrice, agreedPrice)
+	}
 
 	quote.Name = "Updated quote"
 	quote.Filaments[0].WeightG = 35
 	quote.Filaments[0].PrintTimeHours = 2.25
+	quote.FinalPrice = 0
 	if err := s.SaveQuote(&quote); err != nil {
 		t.Fatal(err)
+	}
+	if quote.FinalPrice == agreedPrice {
+		t.Fatalf("quote price did not change after recalculation: %v", quote.FinalPrice)
 	}
 	orders, err := s.ListProductionOrders()
 	if err != nil {
@@ -192,6 +203,9 @@ func TestProductionTicketsUseLiveQuotesAndPreventDeletingLinkedQuotes(t *testing
 	if orders[0].Tickets[0].QuoteName != "Updated quote" || orders[0].Tickets[0].EstimatedPrintHours != 2.25 || orders[0].Tickets[0].Filaments[0].WeightG != 35 {
 		t.Fatalf("linked tickets did not reflect the edited quote: %+v", orders[0].Tickets[0])
 	}
+	if orders[0].Tickets[0].AgreedPrice != agreedPrice || orders[0].Tickets[1].AgreedPrice != agreedPrice {
+		t.Fatalf("recalculating the quote changed agreed ticket prices: %+v want=%v", orders[0].Tickets, agreedPrice)
+	}
 	if err := s.DeleteQuote(quote.ID); err == nil || !strings.Contains(err.Error(), "pedido") {
 		t.Fatalf("deleting a linked quote should explain the order reference; got %v", err)
 	}
@@ -202,6 +216,124 @@ func TestProductionTicketsUseLiveQuotesAndPreventDeletingLinkedQuotes(t *testing
 	unlinked := saveProductionQuote(t, s, "Unlinked quote")
 	if err := s.DeleteQuote(unlinked.ID); err != nil {
 		t.Fatalf("unlinked quote deletion behavior changed: %v", err)
+	}
+}
+
+func TestArchivedOrderFreezesQuoteSnapshotForReport(t *testing.T) {
+	s := newTestStore(t)
+	quote := saveProductionQuote(t, s, "Snapshot quote")
+	order, err := s.CreateProductionOrder("Snapshot order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	columns, err := s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MoveProductionTicket(ticket.ID, columnByKey(t, columns, "in_production").ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CompleteProductionOrder(order.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ArchiveProductionOrder(order.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	reportBefore, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	archived, err := s.ListArchivedProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(archived) != 1 || len(archived[0].Tickets) != 1 {
+		t.Fatalf("archived order not available: %+v", archived)
+	}
+	snapshot := archived[0].Tickets[0]
+	if snapshot.QuoteID != quote.ID || snapshot.QuoteName != "Snapshot quote" || snapshot.AgreedPrice != quote.FinalPrice {
+		t.Fatalf("archived ticket did not keep its quote snapshot: %+v", snapshot)
+	}
+	if snapshot.EstimatedPrintHours != 1.5 || len(snapshot.Filaments) != 1 || snapshot.Filaments[0].WeightG != 20 {
+		t.Fatalf("archived ticket did not keep its filament snapshot: %+v", snapshot)
+	}
+
+	quote.Name = "Renamed after archive"
+	quote.FinalPrice = 0
+	quote.Filaments[0].WeightG = 99
+	if err := s.SaveQuote(&quote); err != nil {
+		t.Fatal(err)
+	}
+	reportAfterEdit, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(reportBefore, reportAfterEdit) {
+		t.Fatalf("editing the quote changed the archived report:\nbefore=%+v\nafter=%+v", reportBefore, reportAfterEdit)
+	}
+
+	if err := s.DeleteQuote(quote.ID); err != nil {
+		t.Fatalf("deleting an archived-order quote failed: %v", err)
+	}
+	reportAfterDelete, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(reportBefore, reportAfterDelete) {
+		t.Fatalf("deleting the quote changed the archived report:\nbefore=%+v\nafter=%+v", reportBefore, reportAfterDelete)
+	}
+	archivedAfter, err := s.ListArchivedProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(archivedAfter) != 1 || len(archivedAfter[0].Tickets) != 1 || !reflect.DeepEqual(archivedAfter[0].Tickets[0], snapshot) {
+		t.Fatalf("deleting the quote changed the archive screen: before=%+v after=%+v", snapshot, archivedAfter)
+	}
+	if _, err := s.GetQuote(quote.ID); err == nil {
+		t.Fatal("quote still exists after deletion")
+	}
+}
+
+func TestQuoteDeletionGuardOnlyBlocksLiveProductionOrders(t *testing.T) {
+	s := newTestStore(t)
+	quote := saveProductionQuote(t, s, "Guard quote")
+	order, err := s.CreateProductionOrder("Guard order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteQuote(quote.ID); !errors.Is(err, ErrProductionQuoteLinked) {
+		t.Fatalf("active order should block quote deletion; got %v", err)
+	}
+	if err := s.CompleteProductionOrder(order.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteQuote(quote.ID); !errors.Is(err, ErrProductionQuoteLinked) {
+		t.Fatalf("completed order still needs its live quote; got %v", err)
+	}
+	if err := s.DeleteProductionOrder(order.ID); err != nil {
+		t.Fatal(err)
+	}
+	var tickets, history int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_tickets WHERE order_id = ?`, order.ID).Scan(&tickets); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, ticket.ID).Scan(&history); err != nil {
+		t.Fatal(err)
+	}
+	if tickets != 1 || history == 0 {
+		t.Fatalf("deleting an order should keep its tickets and history: tickets=%d history=%d", tickets, history)
+	}
+	if err := s.DeleteQuote(quote.ID); err != nil {
+		t.Fatalf("deleted order should release its quote: %v", err)
 	}
 }
 
@@ -672,12 +804,23 @@ func TestProductionDownMigrationRemovesOnlyProductionData(t *testing.T) {
 	if _, err := s.AddProductionTicket(order.ID, quote.ID); err != nil {
 		t.Fatal(err)
 	}
-	down, err := migrationFiles.ReadFile("migrations/000002_production_kanban.down.sql")
-	if err != nil {
+	downs := []string{
+		"migrations/000004_production_quote_snapshots.down.sql",
+		"migrations/000002_production_kanban.down.sql",
+	}
+	// The table rebuild in 000004 needs foreign keys disabled, as the migration
+	// runner does for every migration.
+	if _, err := s.db.Exec(`PRAGMA foreign_keys=OFF`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(string(down)); err != nil {
-		t.Fatalf("production down migration failed: %v", err)
+	for _, name := range downs {
+		down, err := migrationFiles.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.db.Exec(string(down)); err != nil {
+			t.Fatalf("%s failed: %v", name, err)
+		}
 	}
 	var productionTableCount int
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name LIKE 'production_%'`).Scan(&productionTableCount); err != nil {
@@ -688,6 +831,146 @@ func TestProductionDownMigrationRemovesOnlyProductionData(t *testing.T) {
 	}
 	if _, err := s.GetQuote(quote.ID); err != nil {
 		t.Fatalf("rollback removed unrelated quote data: %v", err)
+	}
+}
+
+func TestQuoteSnapshotMigrationBackfillsExistingTickets(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	legacyMigrations := fstest.MapFS{}
+	for _, name := range []string{
+		"000001_initial_schema.up.sql",
+		"000002_production_kanban.up.sql",
+		"000003_production_deleted_at_index.up.sql",
+	} {
+		data, err := migrationFiles.ReadFile("migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		legacyMigrations["migrations/"+name] = &fstest.MapFile{Data: data}
+	}
+	legacy, err := open(path, legacyMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := legacy.db.Exec(query, args...); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+	now := "2026-01-01T00:00:00Z"
+	exec(`INSERT INTO printers (name, purchase_price, resale_price, lifespan_hours, power_watts) VALUES ('Legacy printer', 100, 50, 1000, 100)`)
+	exec(`INSERT INTO tariffs (name, kwh_price) VALUES ('Legacy tariff', 1)`)
+	exec(`INSERT INTO filaments (name, material, color, price_per_kg, source) VALUES ('Legacy PLA', '', '', 1000, 'manual')`)
+	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at) VALUES ('Legacy quote', 1, 1, 20, 150, ?, ?)`, now, now)
+	exec(`INSERT INTO quote_filaments (quote_id, filament_id, print_time_hours, weight_g) VALUES (1, 1, 1.5, 20)`)
+	exec(`INSERT INTO production_orders (title, created_at, updated_at, completed_at, archived_at) VALUES ('Legacy archived', ?, ?, ?, ?)`, now, now, now, now)
+	exec(`INSERT INTO production_orders (title, created_at, updated_at) VALUES ('Legacy active', ?, ?)`, now, now)
+	exec(`INSERT INTO production_orders (title, created_at, updated_at, deleted_at) VALUES ('Legacy deleted', ?, ?, ?)`, now, now, now)
+	for index, orderID := range []int64{1, 2, 3} {
+		ticketID := int64(index + 1)
+		exec(`INSERT INTO production_tickets (order_id, quote_id, column_id, created_at, updated_at) VALUES (?, 1, 1, ?, ?)`, orderID, now, now)
+		exec(`INSERT INTO production_ticket_stage_history (ticket_id, column_id, entered_at) VALUES (?, 1, ?)`, ticketID, now)
+	}
+	if err := legacy.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+
+	assertTicket := func(ticketID, wantQuoteID int64, wantName string) {
+		t.Helper()
+		var quoteID, quoteRefID int64
+		var agreed float64
+		var name string
+		if err := s.db.QueryRow(`
+			SELECT COALESCE(quote_id, 0), quote_ref_id, agreed_price, COALESCE(quote_name_snapshot, '')
+			FROM production_tickets WHERE id = ?`, ticketID).Scan(&quoteID, &quoteRefID, &agreed, &name); err != nil {
+			t.Fatal(err)
+		}
+		if quoteID != wantQuoteID || quoteRefID != 1 || agreed != 150 || name != wantName {
+			t.Fatalf("ticket %d migrated to quote_id=%d ref=%d agreed=%v name=%q; want quote_id=%d ref=1 agreed=150 name=%q",
+				ticketID, quoteID, quoteRefID, agreed, name, wantQuoteID, wantName)
+		}
+	}
+	assertTicket(1, 0, "Legacy quote")
+	assertTicket(2, 1, "")
+	assertTicket(3, 0, "")
+
+	var filamentName string
+	var hours, grams float64
+	if err := s.db.QueryRow(`
+		SELECT filament_name, print_time_hours, weight_g
+		FROM production_ticket_filament_snapshots WHERE ticket_id = 1`).Scan(&filamentName, &hours, &grams); err != nil {
+		t.Fatal(err)
+	}
+	if filamentName != "Legacy PLA" || hours != 1.5 || grams != 20 {
+		t.Fatalf("archived ticket snapshot = %q %v %v", filamentName, hours, grams)
+	}
+	var activeSnapshots int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_filament_snapshots WHERE ticket_id = 2`).Scan(&activeSnapshots); err != nil {
+		t.Fatal(err)
+	}
+	if activeSnapshots != 0 {
+		t.Fatalf("active ticket gained %d snapshot rows", activeSnapshots)
+	}
+
+	rows, err := s.db.Query(`PRAGMA foreign_key_check`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows.Next() {
+		rows.Close()
+		t.Fatal("migration left foreign key violations")
+	}
+	rows.Close()
+
+	report, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Orders) != 1 || len(report.Orders[0].Tickets) != 1 {
+		t.Fatalf("legacy archived order missing from report: %+v", report.Orders)
+	}
+	reportTicket := report.Orders[0].Tickets[0]
+	if reportTicket.QuoteID != 1 || reportTicket.QuoteName != "Legacy quote" || reportTicket.EstimatedPrintHours != 1.5 ||
+		len(reportTicket.Filaments) != 1 || reportTicket.Filaments[0].Name != "Legacy PLA" || reportTicket.Filaments[0].WeightG != 20 {
+		t.Fatalf("legacy report ticket = %+v", reportTicket)
+	}
+
+	if err := s.DeleteQuote(1); !errors.Is(err, ErrProductionQuoteLinked) {
+		t.Fatalf("active legacy ticket should still block quote deletion; got %v", err)
+	}
+	postOrder, err := s.CreateProductionOrder("Post-migration order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	postTicket, err := s.AddProductionTicket(postOrder.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if postTicket.ID <= 3 || postTicket.AgreedPrice != 150 {
+		t.Fatalf("new ticket after migration = id %d price %v; want id > 3 and price 150", postTicket.ID, postTicket.AgreedPrice)
+	}
+	if err := s.DeleteProductionOrder(2); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteProductionOrder(postOrder.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteQuote(1); err != nil {
+		t.Fatalf("deleted legacy order should release its quote: %v", err)
+	}
+	after, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(report.Orders, after.Orders) {
+		t.Fatalf("deleting the legacy quote changed the report orders:\nbefore=%+v\nafter=%+v", report.Orders, after.Orders)
 	}
 }
 

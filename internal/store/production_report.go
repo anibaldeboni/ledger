@@ -45,14 +45,17 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 
 	rows, err := tx.Query(`
 		SELECT o.id, o.title, o.created_at, o.completed_at,
-			t.id, t.quote_id, q.name, qf.filament_id, f.name, qf.print_time_hours, qf.weight_g
+			t.id, t.quote_ref_id, COALESCE(t.quote_name_snapshot, q.name),
+			COALESCE(sf.filament_id, qf.filament_id), COALESCE(sf.filament_name, f.name),
+			COALESCE(sf.print_time_hours, qf.print_time_hours), COALESCE(sf.weight_g, qf.weight_g)
 		FROM production_orders o
 		LEFT JOIN production_tickets t ON t.order_id = o.id
+		LEFT JOIN production_ticket_filament_snapshots sf ON sf.ticket_id = t.id
 		LEFT JOIN quotes q ON q.id = t.quote_id
-		LEFT JOIN quote_filaments qf ON qf.quote_id = q.id
+		LEFT JOIN quote_filaments qf ON qf.quote_id = q.id AND sf.ticket_id IS NULL
 		LEFT JOIN filaments f ON f.id = qf.filament_id
 		WHERE o.deleted_at IS NULL AND o.completed_at >= ? AND o.completed_at < ?
-		ORDER BY o.completed_at DESC, o.id DESC, t.id, qf.id`, startAt, endAt)
+		ORDER BY o.completed_at DESC, o.id DESC, t.id, COALESCE(sf.position, qf.id)`, startAt, endAt)
 	if err != nil {
 		return domain.ProductionReport{}, err
 	}

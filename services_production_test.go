@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -8,7 +9,7 @@ import (
 	"ledger/internal/domain"
 )
 
-func TestProductionServiceKeepsLiveQuoteAndArchivesReportableOrder(t *testing.T) {
+func TestProductionServiceKeepsLiveQuoteUntilArchivingAndReportsSnapshot(t *testing.T) {
 	service := newTestQuoteService(t)
 	printer, tariff, filament := seedQuoteService(t, service)
 	quote, err := service.SaveQuote(domain.QuoteEditor{
@@ -98,6 +99,30 @@ func TestProductionServiceKeepsLiveQuoteAndArchivesReportableOrder(t *testing.T)
 	}
 	if report.Orders[0].EstimatedPrintHours != 2 || len(report.Orders[0].Filaments) != 1 || report.Orders[0].Filaments[0].WeightG != 40 {
 		t.Fatalf("archived order report did not use current quote estimates: %+v", report)
+	}
+
+	archivedSnapshot := archived[0].Tickets[0]
+	reportOrder := report.Orders[0]
+	if err := service.DeleteQuote(quote.ID); err != nil {
+		t.Fatalf("deleting an archived-order quote failed: %v", err)
+	}
+	reportAfterDelete, err := service.GenerateProductionReport(start, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(reportOrder, reportAfterDelete.Orders[0]) {
+		t.Fatalf("deleting the quote changed the archived report:\nbefore=%+v\nafter=%+v", reportOrder, reportAfterDelete.Orders[0])
+	}
+	archivedAfterDelete, err := service.ListArchivedProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(archivedAfterDelete) != 1 || len(archivedAfterDelete[0].Tickets) != 1 ||
+		!reflect.DeepEqual(archivedSnapshot, archivedAfterDelete[0].Tickets[0]) {
+		t.Fatalf("deleting the quote changed the archive screen: before=%+v after=%+v", archivedSnapshot, archivedAfterDelete)
+	}
+	if _, err := service.GetQuote(quote.ID); err == nil {
+		t.Fatal("quote still exists after deletion")
 	}
 }
 

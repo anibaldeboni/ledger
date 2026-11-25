@@ -17,13 +17,16 @@ type ProductionFilamentUsage struct {
 	WeightG        float64 `json:"weightG"`
 }
 
-// ProductionTicket is one execution of a live-linked quote in an order.
+// ProductionTicket is one execution of a quote in an order. QuoteName and
+// Filaments follow the live quote until the order is archived, when they are
+// frozen; AgreedPrice is frozen when the ticket is added.
 type ProductionTicket struct {
 	ID                  int64                     `json:"id"`
 	OrderID             int64                     `json:"orderId"`
 	QuoteID             int64                     `json:"quoteId"`
 	QuoteName           string                    `json:"quoteName"`
 	ColumnID            int64                     `json:"columnId"`
+	AgreedPrice         float64                   `json:"agreedPrice"`
 	EstimatedPrintHours float64                   `json:"estimatedPrintHours"`
 	Filaments           []ProductionFilamentUsage `json:"filaments"`
 	CreatedAt           string                    `json:"createdAt"`
@@ -49,7 +52,8 @@ type ProductionStageDuration struct {
 	DurationSeconds int64  `json:"durationSeconds"`
 }
 
-// ProductionTicketReport contains one ticket's lifecycle and live quote estimates.
+// ProductionTicketReport contains one ticket's lifecycle and its quote
+// estimates, which are live until the order is archived and frozen afterwards.
 type ProductionTicketReport struct {
 	TicketID            int64                     `json:"ticketId"`
 	QuoteID             int64                     `json:"quoteId"`
