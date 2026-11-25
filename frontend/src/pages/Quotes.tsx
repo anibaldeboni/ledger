@@ -39,6 +39,7 @@ import {
 } from "../components/ui/table";
 import { brl, dt } from "../lib/format";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
+import { isQuoteLinked } from "../lib/production-board";
 import {
   filterByName,
   filterQuotesByName,
@@ -326,7 +327,9 @@ function QuoteOrderPopover({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([]);
+  const [linkedOverrides, setLinkedOverrides] = useState<
+    Record<number, boolean>
+  >({});
   const [newOrderName, setNewOrderName] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [actionError, setActionError, clearActionError] = useActionError();
@@ -344,61 +347,38 @@ function QuoteOrderPopover({
     setOpen(nextOpen);
     if (!nextOpen) return;
     setSearch("");
-    setSelectedOrderIds([]);
+    setLinkedOverrides({});
     setNewOrderName("");
     setStatus(null);
     clearActionError();
     if (!ordersLoading) onRefreshOrders();
   }
 
-  async function addToSelectedOrders() {
-    const orderIds = [...selectedOrderIds];
-    if (orderIds.length === 0) return;
+  function isLinked(order: ProductionOrder) {
+    return isQuoteLinked(order, quote.id, linkedOverrides);
+  }
+
+  async function toggleOrder(orderId: number, checked: boolean) {
     clearActionError();
-    setStatus(t("quotes.addingToOrders"));
-
-    const result = await runExclusive(async () => {
-      let added = 0;
-      const failed: unknown[] = [];
-      for (const orderId of orderIds) {
-        try {
+    setStatus(null);
+    setLinkedOverrides((current) => ({ ...current, [orderId]: checked }));
+    try {
+      const done = await runExclusive(async () => {
+        if (checked) {
           await LedgerService.AddProductionTicket(orderId, quote.id);
-          added += 1;
-        } catch (error) {
-          failed.push(error);
+        } else {
+          await LedgerService.RemoveProductionQuoteFromOrder(orderId, quote.id);
         }
+        return true;
+      });
+      if (done) {
+        onRefreshOrders();
+        return;
       }
-      return { added, failed };
-    });
-    if (!result) {
-      setStatus(null);
-      return;
+    } catch (error) {
+      setActionError(error);
     }
-
-    setSelectedOrderIds([]);
-    onRefreshOrders();
-    if (result.failed.length > 0) {
-      setActionError(result.failed[0]);
-      if (result.added > 0) {
-        setStatus(
-          t("quotes.partiallyAddedOrders", {
-            added: result.added,
-            failed: result.failed.length,
-          }),
-        );
-      } else {
-        setStatus(null);
-      }
-      return;
-    }
-    setStatus(
-      t(
-        result.added === 1
-          ? "quotes.addedToOneOrder"
-          : "quotes.addedToManyOrders",
-        { count: result.added },
-      ),
-    );
+    setLinkedOverrides((current) => ({ ...current, [orderId]: !checked }));
   }
 
   async function createOrderAndAddQuote(event: FormEvent<HTMLFormElement>) {
@@ -438,15 +418,6 @@ function QuoteOrderPopover({
     }
   }
 
-  function toggleOrder(orderId: number, checked: boolean) {
-    clearActionError();
-    setStatus(null);
-    setSelectedOrderIds((current) => {
-      if (!checked) return current.filter((id) => id !== orderId);
-      return current.includes(orderId) ? current : [...current, orderId];
-    });
-  }
-
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={changeOpen}>
       <Button asChild variant="outline" size="icon-lg" className="size-11">
@@ -484,7 +455,7 @@ function QuoteOrderPopover({
           <Separator />
           <FieldSet className="gap-2">
             <FieldLegend variant="label">{t("quotes.openOrders")}</FieldLegend>
-            {ordersLoading ? (
+            {ordersLoading && openOrders.length === 0 ? (
               <p
                 className="text-sm text-muted-foreground"
                 role="status"
@@ -518,7 +489,7 @@ function QuoteOrderPopover({
                       >
                         <Checkbox
                           id={checkboxId}
-                          checked={selectedOrderIds.includes(order.id)}
+                          checked={isLinked(order)}
                           disabled={busy || ordersLoading}
                           onCheckedChange={(checked) =>
                             toggleOrder(order.id, checked === true)
@@ -537,22 +508,6 @@ function QuoteOrderPopover({
               </div>
             )}
           </FieldSet>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-11 w-full"
-            disabled={busy || ordersLoading || selectedOrderIds.length === 0}
-            onClick={addToSelectedOrders}
-          >
-            {selectedOrderIds.length === 0
-              ? t("quotes.selectOrdersToAdd")
-              : selectedOrderIds.length === 1
-                ? t("quotes.addSelectedOrder")
-                : t("quotes.addSelectedOrders", {
-                    count: selectedOrderIds.length,
-                  })}
-          </Button>
           <Separator />
           <form onSubmit={createOrderAndAddQuote}>
             <FieldGroup className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">

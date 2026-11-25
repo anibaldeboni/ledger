@@ -44,6 +44,10 @@ func (s *LedgerService) AddProductionTicket(orderID, quoteID int64) (domain.Prod
 	return s.store.AddProductionTicket(orderID, quoteID)
 }
 
+func (s *LedgerService) RemoveProductionQuoteFromOrder(orderID, quoteID int64) error {
+	return s.store.RemoveProductionQuoteFromOrder(orderID, quoteID)
+}
+
 func (s *LedgerService) MoveProductionTicket(ticketID, columnID int64) error {
 	return s.store.MoveProductionTicket(ticketID, columnID)
 }

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { filterByName } from "../../src/lib/search.ts";
+import {
+  isQuoteLinked,
+  orderHasQuote,
+} from "../../src/lib/production-board.ts";
+import type { ProductionOrder } from "../../bindings/ledger/internal/domain/models.ts";
 import { marginPercentFromPrice } from "../../src/lib/quote-pricing.ts";
 import { fixedCostValue } from "../../src/lib/quote-fixed-cost.ts";
 
@@ -88,15 +93,56 @@ assert.match(
   /filterByName\(\s*openOrders,\s*search,\s*\(order\)\s*=>\s*order\.title,?\s*\)/,
   "the popover filters orders with the quote-list name search behavior",
 );
-assert.match(
-  quotePage,
-  /<Checkbox[\s\S]*?checked=\{selectedOrderIds\.includes\(order\.id\)\}/,
-  "each production order is independently selectable",
+assert.equal(
+  orderHasQuote({ id: 7, tickets: [{ quoteId: 3 }, { quoteId: 9 }] } as unknown as ProductionOrder, 9),
+  true,
+  "an order that already contains the quote is detected from its tickets",
+);
+assert.equal(
+  orderHasQuote({ id: 8, tickets: null } as unknown as ProductionOrder, 9),
+  false,
+  "an order without tickets does not contain the quote",
+);
+assert.equal(
+  orderHasQuote({ id: 9, tickets: [{ quoteId: 3 }] } as unknown as ProductionOrder, 9),
+  false,
+  "an order with other quotes does not contain the quote",
+);
+const linkedOrder = { id: 9, tickets: [{ quoteId: 3 }] } as unknown as ProductionOrder;
+assert.equal(
+  isQuoteLinked(linkedOrder, 3, {}),
+  true,
+  "a checkbox starts checked when the order already contains the quote",
+);
+assert.equal(
+  isQuoteLinked(linkedOrder, 3, { 9: false }),
+  false,
+  "unchecking overrides the linked state before the server confirms",
+);
+assert.equal(
+  isQuoteLinked({ id: 9, tickets: null } as unknown as ProductionOrder, 3, { 9: true }),
+  true,
+  "checking overrides the unlinked state before the server confirms",
 );
 assert.match(
   quotePage,
-  /for \(const orderId of orderIds\)[\s\S]*?LedgerService\.AddProductionTicket\(orderId, quote\.id\)/,
-  "the selected quote is added to every selected open order",
+  /<Checkbox[\s\S]*?checked=\{isLinked\(order\)\}/,
+  "each order checkbox reflects whether it already contains the quote",
+);
+assert.match(
+  quotePage,
+  /if \(checked\) \{\s*await LedgerService\.AddProductionTicket\(orderId, quote\.id\);\s*\} else \{\s*await LedgerService\.RemoveProductionQuoteFromOrder\(orderId, quote\.id\);/,
+  "checking adds and unchecking removes the quote on that order",
+);
+assert.match(
+  quotePage,
+  /setLinkedOverrides\(\(current\) => \(\{ \.\.\.current, \[orderId\]: !checked \}\)\)/,
+  "a refused toggle returns the checkbox to the server state",
+);
+assert.doesNotMatch(
+  quotePage,
+  /addSelectedOrders|addSelectedOrder|selectOrdersToAdd|addToSelectedOrders/,
+  "the popover no longer needs a separate add-selected button",
 );
 assert.match(
   quotePage,
@@ -127,21 +173,29 @@ for (const [locale, translations] of locales) {
     "noOpenOrders",
     "noMatchingOrders",
     "loadingOrders",
-    "addingToOrders",
     "creatingOrder",
-    "addSelectedOrder",
-    "addSelectedOrders",
-    "selectOrdersToAdd",
     "createOrderLabel",
     "createOrderPlaceholder",
     "createOrderAndAddTooltip",
-    "addedToOneOrder",
-    "addedToManyOrders",
-    "partiallyAddedOrders",
     "createdOrderAndAdded",
     "createdOrderButAddFailed",
   ]) {
     assert.ok(translations.quotes[key], `${locale} has quotes.${key}`);
+  }
+  for (const key of [
+    "addingToOrders",
+    "addSelectedOrder",
+    "addSelectedOrders",
+    "selectOrdersToAdd",
+    "addedToOneOrder",
+    "addedToManyOrders",
+    "partiallyAddedOrders",
+  ]) {
+    assert.equal(
+      translations.quotes[key],
+      undefined,
+      `${locale} no longer has the removed quotes.${key}`,
+    );
   }
 }
 assert.equal(

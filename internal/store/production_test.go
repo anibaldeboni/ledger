@@ -2,6 +2,7 @@ package store
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -239,6 +240,141 @@ func TestProductionTicketStageHistoryAndOccupiedColumnDeletion(t *testing.T) {
 	}
 	if closed != 1 {
 		t.Fatalf("stage move closed %d previous entries, want 1", closed)
+	}
+}
+
+func TestProductionRemoveQuoteFromOrderKeepsStartedExecutions(t *testing.T) {
+	s := newTestStore(t)
+	columns, err := s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstColumn := columnByKey(t, columns, "todo")
+	productionColumn := columnByKey(t, columns, "in_production")
+
+	quote := saveProductionQuote(t, s, "Toggle quote")
+	bystander := saveProductionQuote(t, s, "Bystander quote")
+	order, err := s.CreateProductionOrder("Toggle order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddProductionTicket(order.ID, quote.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddProductionTicket(order.ID, bystander.ID); err != nil {
+		t.Fatal(err)
+	}
+	var historyBefore int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, first.ID).Scan(&historyBefore); err != nil {
+		t.Fatal(err)
+	}
+	if historyBefore == 0 {
+		t.Fatal("a newly added ticket should already record its first stage")
+	}
+
+	if err := s.RemoveProductionQuoteFromOrder(order.ID, quote.ID); err != nil {
+		t.Fatalf("removing a not-started quote should succeed: %v", err)
+	}
+	orders, err := s.ListProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(orders) != 1 || len(orders[0].Tickets) != 1 || orders[0].Tickets[0].QuoteID != bystander.ID {
+		t.Fatalf("removing the quote should unlink only its executions: %+v", orders)
+	}
+	var history int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, first.ID).Scan(&history); err != nil {
+		t.Fatal(err)
+	}
+	if history != 0 {
+		t.Fatalf("removed ticket kept %d stage-history rows", history)
+	}
+	if err := s.DeleteQuote(quote.ID); err != nil {
+		t.Fatalf("removing the quote from its only order should allow deleting it: %v", err)
+	}
+	if err := s.RemoveProductionQuoteFromOrder(order.ID, quote.ID); err != nil {
+		t.Fatalf("removing an unlinked quote should be a no-op: %v", err)
+	}
+	orders, err = s.ListProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(orders) != 1 || len(orders[0].Tickets) != 1 || orders[0].Tickets[0].QuoteID != bystander.ID {
+		t.Fatalf("the no-op removal must not touch other quotes: %+v", orders)
+	}
+
+	started := saveProductionQuote(t, s, "Started quote")
+	ticket, err := s.AddProductionTicket(order.ID, started.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MoveProductionTicket(ticket.ID, productionColumn.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveProductionQuoteFromOrder(order.ID, started.ID); !errors.Is(err, ErrProductionTicketStarted) {
+		t.Fatalf("a started execution must be refused with ErrProductionTicketStarted; got %v", err)
+	}
+	if err := s.MoveProductionTicket(ticket.ID, firstColumn.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveProductionQuoteFromOrder(order.ID, started.ID); !errors.Is(err, ErrProductionTicketStarted) {
+		t.Fatalf("an execution moved back to the first stage still counts as started; got %v", err)
+	}
+	var recorded int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, ticket.ID).Scan(&recorded); err != nil {
+		t.Fatal(err)
+	}
+	if recorded < 2 {
+		t.Fatalf("the started execution lost its recorded stage time: %d rows", recorded)
+	}
+	orders, err = s.ListProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(orders) != 1 || len(orders[0].Tickets) != 2 {
+		t.Fatalf("refused removals must keep every ticket: %+v", orders)
+	}
+
+	finished := saveProductionQuote(t, s, "Finished order quote")
+	done, err := s.CreateProductionOrder("Finished order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddProductionTicket(done.ID, finished.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CompleteProductionOrder(done.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveProductionQuoteFromOrder(done.ID, finished.ID); !errors.Is(err, ErrProductionOrderAlreadyCompleted) {
+		t.Fatalf("completed orders must refuse removal with ErrProductionOrderAlreadyCompleted; got %v", err)
+	}
+	if err := s.ArchiveProductionOrder(done.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveProductionQuoteFromOrder(done.ID, finished.ID); !errors.Is(err, ErrProductionOrderUnavailable) {
+		t.Fatalf("archived orders must refuse removal with ErrProductionOrderUnavailable; got %v", err)
+	}
+
+	deleted, err := s.CreateProductionOrder("Deleted order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddProductionTicket(deleted.ID, finished.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteProductionOrder(deleted.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveProductionQuoteFromOrder(deleted.ID, finished.ID); !errors.Is(err, ErrProductionOrderUnavailable) {
+		t.Fatalf("soft-deleted orders must refuse removal with ErrProductionOrderUnavailable; got %v", err)
+	}
+	if err := s.RemoveProductionQuoteFromOrder(999999, finished.ID); !errors.Is(err, ErrProductionOrderUnavailable) {
+		t.Fatalf("missing orders must refuse removal with ErrProductionOrderUnavailable; got %v", err)
 	}
 }
 

@@ -122,6 +122,10 @@ export function MoveProductionTicket(ticketID: number, columnID: number): $Cance
     return $Call.ByID(4156627934, ticketID, columnID);
 }
 
+export function RemoveProductionQuoteFromOrder(orderID: number, quoteID: number): $CancellablePromise<void> {
+    return $Call.ByID(1563096639, orderID, quoteID);
+}
+
 export function ReorderProductionColumns(ids: number[] | null): $CancellablePromise<void> {
     return $Call.ByID(2076032911, ids);
 }

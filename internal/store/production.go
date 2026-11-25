@@ -16,6 +16,7 @@ var (
 	ErrProductionOrderNotComplete      = errors.New("Somente pedidos concluídos podem ser arquivados.")
 	ErrProductionOrderUnavailable      = errors.New("Este pedido não está disponível para produção.")
 	ErrProductionOrderAlreadyCompleted = errors.New("Este pedido já está concluído.")
+	ErrProductionTicketStarted         = errors.New("Este orçamento já está em produção neste pedido e não pode ser removido.")
 	ErrProductionQuoteLinked           = errors.New("Não é possível excluir este orçamento porque ele está vinculado a um pedido.")
 )
 
@@ -344,6 +345,66 @@ func (s *Store) AddProductionTicket(orderID, quoteID int64) (domain.ProductionTi
 		CreatedAt:           now,
 		UpdatedAt:           now,
 	}, nil
+}
+
+// RemoveProductionQuoteFromOrder unlinks a quote's executions from an order.
+// The whole removal is refused when any execution has recorded stage time,
+// current or historical, because that time feeds the production report.
+func (s *Store) RemoveProductionQuoteFromOrder(orderID, quoteID int64) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var archivedAt, deletedAt, completedAt sql.NullString
+	if err := tx.QueryRow(`SELECT archived_at, deleted_at, completed_at FROM production_orders WHERE id = ?`, orderID).Scan(&archivedAt, &deletedAt, &completedAt); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrProductionOrderUnavailable
+		}
+		return err
+	}
+	if archivedAt.Valid || deletedAt.Valid {
+		return ErrProductionOrderUnavailable
+	}
+	if completedAt.Valid {
+		return ErrProductionOrderAlreadyCompleted
+	}
+
+	var firstColumnID int64
+	if err := tx.QueryRow(`
+		SELECT id FROM production_columns WHERE deleted_at IS NULL
+		ORDER BY CASE WHEN system_key = 'todo' THEN 0 ELSE 1 END, position, id LIMIT 1`).Scan(&firstColumnID); err != nil {
+		return err
+	}
+	// Count recorded time outside the first stage so a ticket moved forward and
+	// then back is still treated as started.
+	var started int
+	if err := tx.QueryRow(`
+		SELECT COUNT(*) FROM production_ticket_stage_history h
+		JOIN production_tickets t ON t.id = h.ticket_id
+		WHERE t.order_id = ? AND t.quote_id = ? AND h.column_id <> ?`, orderID, quoteID, firstColumnID).Scan(&started); err != nil {
+		return err
+	}
+	if started > 0 {
+		return ErrProductionTicketStarted
+	}
+
+	if _, err := tx.Exec(`
+		DELETE FROM production_ticket_stage_history
+		WHERE ticket_id IN (SELECT id FROM production_tickets WHERE order_id = ? AND quote_id = ?)`, orderID, quoteID); err != nil {
+		return err
+	}
+	result, err := tx.Exec(`DELETE FROM production_tickets WHERE order_id = ? AND quote_id = ?`, orderID, quoteID)
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected > 0 {
+		if _, err := tx.Exec(`UPDATE production_orders SET updated_at = ? WHERE id = ?`, productionNow(), orderID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func loadProductionQuote(tx *sql.Tx, quoteID int64) (string, []domain.ProductionFilamentUsage, float64, error) {
