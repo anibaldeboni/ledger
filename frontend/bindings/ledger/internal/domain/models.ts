@@ -153,7 +153,9 @@ export interface ProductionStageDuration {
 }
 
 /**
- * ProductionTicket is one execution of a live-linked quote in an order.
+ * ProductionTicket is one execution of a quote in an order. QuoteName and
+ * Filaments follow the live quote until the order is archived, when they are
+ * frozen; AgreedPrice is frozen when the ticket is added.
  */
 export interface ProductionTicket {
     "id": number;
@@ -161,6 +163,7 @@ export interface ProductionTicket {
     "quoteId": number;
     "quoteName": string;
     "columnId": number;
+    "agreedPrice": number;
     "estimatedPrintHours": number;
     "filaments": ProductionFilamentUsage[] | null;
     "createdAt": string;
@@ -168,7 +171,8 @@ export interface ProductionTicket {
 }
 
 /**
- * ProductionTicketReport contains one ticket's lifecycle and live quote estimates.
+ * ProductionTicketReport contains one ticket's lifecycle and its quote
+ * estimates, which are live until the order is archived and frozen afterwards.
  */
 export interface ProductionTicketReport {
     "ticketId": number;

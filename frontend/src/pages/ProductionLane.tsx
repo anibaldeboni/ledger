@@ -68,7 +68,7 @@ export default function ProductionLane({
     null,
   );
   const tickets = order.tickets ?? [];
-  const orderTotal = getProductionOrderTotal(order, quotes, columns);
+  const orderTotal = getProductionOrderTotal(order, columns);
 
   async function addTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

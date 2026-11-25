@@ -1,7 +1,6 @@
 import type {
   ProductionColumn,
   ProductionOrder,
-  QuoteSummary,
 } from "../../bindings/ledger/internal/domain/models";
 import { filterByName } from "./search.ts";
 
@@ -54,20 +53,14 @@ export function isQuoteLinked(
 
 export function getProductionOrderTotal(
   order: ProductionOrder,
-  quotes: QuoteSummary[],
   columns: ProductionColumn[],
 ): number {
-  const pricesByQuoteId = new Map(
-    quotes.map((quote) => [quote.id, quote.finalPrice]),
-  );
   const cancelledColumnId = columns.find(
     (column) => column.systemKey === "cancelled",
   )?.id;
   return (order.tickets ?? []).reduce(
     (total, ticket) =>
-      ticket.columnId === cancelledColumnId
-        ? total
-        : total + (pricesByQuoteId.get(ticket.quoteId) ?? 0),
+      ticket.columnId === cancelledColumnId ? total : total + ticket.agreedPrice,
     0,
   );
 }
