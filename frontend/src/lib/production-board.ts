@@ -39,16 +39,20 @@ export function filterAndSortProductionOrders(
   });
 }
 
-export function orderHasQuote(order: ProductionOrder, quoteId: number): boolean {
-  return (order.tickets ?? []).some((ticket) => ticket.quoteId === quoteId);
-}
-
-export function isQuoteLinked(
+export function countQuoteTickets(
   order: ProductionOrder,
   quoteId: number,
-  overrides: Record<number, boolean>,
-): boolean {
-  return overrides[order.id] ?? orderHasQuote(order, quoteId);
+): number {
+  return (order.tickets ?? []).filter((ticket) => ticket.quoteId === quoteId)
+    .length;
+}
+
+export function quoteCountFor(
+  order: ProductionOrder,
+  quoteId: number,
+  overrides: Record<number, number>,
+): number {
+  return overrides[order.id] ?? countQuoteTickets(order, quoteId);
 }
 
 export function getProductionOrderTotal(

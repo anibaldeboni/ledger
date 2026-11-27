@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { filterByName } from "../../src/lib/search.ts";
 import {
-  isQuoteLinked,
-  orderHasQuote,
+  countQuoteTickets,
+  quoteCountFor,
 } from "../../src/lib/production-board.ts";
 import type { ProductionOrder } from "../../bindings/ledger/internal/domain/models.ts";
 import { marginPercentFromPrice } from "../../src/lib/quote-pricing.ts";
@@ -94,60 +94,81 @@ assert.match(
   "the popover filters orders with the quote-list name search behavior",
 );
 assert.equal(
-  orderHasQuote({ id: 7, tickets: [{ quoteId: 3 }, { quoteId: 9 }] } as unknown as ProductionOrder, 9),
-  true,
-  "an order that already contains the quote is detected from its tickets",
+  countQuoteTickets({ id: 8, tickets: null } as unknown as ProductionOrder, 9),
+  0,
+  "an order without tickets has no execution of the quote",
 );
 assert.equal(
-  orderHasQuote({ id: 8, tickets: null } as unknown as ProductionOrder, 9),
-  false,
-  "an order without tickets does not contain the quote",
+  countQuoteTickets(
+    {
+      id: 7,
+      tickets: [{ quoteId: 3 }, { quoteId: 9 }, { quoteId: 9 }],
+    } as unknown as ProductionOrder,
+    9,
+  ),
+  2,
+  "every execution of the quote counts and other quotes are ignored",
+);
+const countedOrder = { id: 9, tickets: [{ quoteId: 3 }] } as unknown as ProductionOrder;
+assert.equal(
+  quoteCountFor(countedOrder, 3, {}),
+  1,
+  "the count starts from the order's tickets",
 );
 assert.equal(
-  orderHasQuote({ id: 9, tickets: [{ quoteId: 3 }] } as unknown as ProductionOrder, 9),
-  false,
-  "an order with other quotes does not contain the quote",
-);
-const linkedOrder = { id: 9, tickets: [{ quoteId: 3 }] } as unknown as ProductionOrder;
-assert.equal(
-  isQuoteLinked(linkedOrder, 3, {}),
-  true,
-  "a checkbox starts checked when the order already contains the quote",
+  quoteCountFor(countedOrder, 3, { 9: 0 }),
+  0,
+  "the minus button overrides the count before the server confirms",
 );
 assert.equal(
-  isQuoteLinked(linkedOrder, 3, { 9: false }),
-  false,
-  "unchecking overrides the linked state before the server confirms",
-);
-assert.equal(
-  isQuoteLinked({ id: 9, tickets: null } as unknown as ProductionOrder, 3, { 9: true }),
-  true,
-  "checking overrides the unlinked state before the server confirms",
+  quoteCountFor({ id: 9, tickets: null } as unknown as ProductionOrder, 3, { 9: 2 }),
+  2,
+  "the plus button overrides the count before the server confirms",
 );
 assert.match(
   quotePage,
-  /<Checkbox[\s\S]*?checked=\{isLinked\(order\)\}/,
-  "each order checkbox reflects whether it already contains the quote",
+  /inputMode="numeric"[\s\S]*?readOnly[\s\S]*?value=\{count\}/,
+  "each order shows its execution count in a read-only input",
 );
 assert.match(
   quotePage,
-  /if \(checked\) \{\s*await LedgerService\.AddProductionTicket\(orderId, quote\.id\);\s*\} else \{\s*await LedgerService\.RemoveProductionQuoteFromOrder\(orderId, quote\.id\);/,
-  "checking adds and unchecking removes the quote on that order",
+  /onClick=\{\(\) => changeCount\(order, -1\)\}/,
+  "the minus button removes one execution",
 );
 assert.match(
   quotePage,
-  /setLinkedOverrides\(\(current\) => \(\{ \.\.\.current, \[orderId\]: !checked \}\)\)/,
-  "a refused toggle returns the checkbox to the server state",
+  /onClick=\{\(\) => changeCount\(order, 1\)\}/,
+  "the plus button adds one execution",
+);
+assert.match(
+  quotePage,
+  /if \(delta > 0\) \{\s*await LedgerService\.AddProductionTicket\(order\.id, quote\.id\);\s*\} else \{\s*await LedgerService\.RemoveProductionQuoteFromOrder\(/,
+  "increasing adds and decreasing removes one execution on that order",
+);
+assert.match(
+  quotePage,
+  /quotes\.removeFromOrderFailed/,
+  "a refused removal explains which quote and order failed",
+);
+assert.match(
+  quotePage,
+  /delete next\[order\.id\]/,
+  "a failed change returns the count to the server state",
 );
 assert.doesNotMatch(
   quotePage,
-  /addSelectedOrders|addSelectedOrder|selectOrdersToAdd|addToSelectedOrders/,
-  "the popover no longer needs a separate add-selected button",
+  /<Checkbox|addSelectedOrders|addSelectedOrder|selectOrdersToAdd|addToSelectedOrders/,
+  "the popover no longer uses checkboxes or a separate add-selected button",
 );
 assert.match(
   quotePage,
   /const order = await LedgerService\.CreateProductionOrder\(title\);[\s\S]*?await LedgerService\.AddProductionTicket\(order\.id, quote\.id\);/,
   "creating an order also adds the selected quote to it",
+);
+assert.match(
+  quotePage,
+  /async function createOrderAndAddQuote[\s\S]*?setFailure\(null\);/,
+  "the new-order flow clears a stale failure header from an earlier action",
 );
 assert.match(
   quotePage,
@@ -173,6 +194,11 @@ for (const [locale, translations] of locales) {
     "noOpenOrders",
     "noMatchingOrders",
     "loadingOrders",
+    "executionCount",
+    "decreaseExecution",
+    "increaseExecution",
+    "addToOrderFailed",
+    "removeFromOrderFailed",
     "creatingOrder",
     "createOrderLabel",
     "createOrderPlaceholder",

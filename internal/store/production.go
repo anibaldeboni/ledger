@@ -353,9 +353,10 @@ func (s *Store) AddProductionTicket(orderID, quoteID int64) (domain.ProductionTi
 	}, nil
 }
 
-// RemoveProductionQuoteFromOrder unlinks a quote's executions from an order.
-// The whole removal is refused when any execution has recorded stage time,
-// current or historical, because that time feeds the production report.
+// RemoveProductionQuoteFromOrder removes one execution of a quote from an
+// order, but only while that execution is still in the entry stage and has no
+// stage time recorded elsewhere; recorded time feeds the production report.
+// It refuses when every remaining execution already left the entry stage.
 func (s *Store) RemoveProductionQuoteFromOrder(orderID, quoteID int64) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -383,32 +384,38 @@ func (s *Store) RemoveProductionQuoteFromOrder(orderID, quoteID int64) error {
 		ORDER BY CASE WHEN system_key = 'todo' THEN 0 ELSE 1 END, position, id LIMIT 1`).Scan(&firstColumnID); err != nil {
 		return err
 	}
-	// Count recorded time outside the first stage so a ticket moved forward and
-	// then back is still treated as started.
-	var started int
-	if err := tx.QueryRow(`
-		SELECT COUNT(*) FROM production_ticket_stage_history h
-		JOIN production_tickets t ON t.id = h.ticket_id
-		WHERE t.order_id = ? AND t.quote_id = ? AND h.column_id <> ?`, orderID, quoteID, firstColumnID).Scan(&started); err != nil {
-		return err
-	}
-	if started > 0 {
-		return ErrProductionTicketStarted
-	}
 
-	if _, err := tx.Exec(`
-		DELETE FROM production_ticket_stage_history
-		WHERE ticket_id IN (SELECT id FROM production_tickets WHERE order_id = ? AND quote_id = ?)`, orderID, quoteID); err != nil {
-		return err
+	var ticketID int64
+	err = tx.QueryRow(`
+		SELECT t.id FROM production_tickets t
+		WHERE t.order_id = ? AND t.quote_id = ? AND t.column_id = ?
+			AND NOT EXISTS (
+				SELECT 1 FROM production_ticket_stage_history h
+				WHERE h.ticket_id = t.id AND h.column_id <> ?
+			)
+		ORDER BY t.id DESC LIMIT 1`, orderID, quoteID, firstColumnID, firstColumnID).Scan(&ticketID)
+	if errors.Is(err, sql.ErrNoRows) {
+		var linked int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM production_tickets WHERE order_id = ? AND quote_id = ?`, orderID, quoteID).Scan(&linked); err != nil {
+			return err
+		}
+		if linked > 0 {
+			return ErrProductionTicketStarted
+		}
+		return tx.Commit()
 	}
-	result, err := tx.Exec(`DELETE FROM production_tickets WHERE order_id = ? AND quote_id = ?`, orderID, quoteID)
 	if err != nil {
 		return err
 	}
-	if affected, _ := result.RowsAffected(); affected > 0 {
-		if _, err := tx.Exec(`UPDATE production_orders SET updated_at = ? WHERE id = ?`, productionNow(), orderID); err != nil {
-			return err
-		}
+
+	if _, err := tx.Exec(`DELETE FROM production_ticket_stage_history WHERE ticket_id = ?`, ticketID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM production_tickets WHERE id = ?`, ticketID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE production_orders SET updated_at = ? WHERE id = ?`, productionNow(), orderID); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

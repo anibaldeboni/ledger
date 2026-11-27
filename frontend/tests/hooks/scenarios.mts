@@ -143,7 +143,8 @@ submissionRenderer.unmount();
 // Keep the one-line quote-delete error path covered without importing Wails IPC.
 const quotes = readFileSync(new URL("../../src/pages/Quotes.tsx", import.meta.url), "utf8");
 assert.match(quotes, /catch \(e\) \{\s*setActionError\(e\);/);
-assert.match(quotes, /role="alert">\s*\{actionError\}\s*<\/p>/);
+assert.match(quotes, /role="alert"/);
+assert.match(quotes, /<p>\{actionError\}<\/p>/);
 
 // Every insert-capable settings form and the inline category form must use the guard.
 const settings = readFileSync(new URL("../../src/pages/Settings.tsx", import.meta.url), "utf8");

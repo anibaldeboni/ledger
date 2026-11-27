@@ -375,7 +375,7 @@ func TestProductionTicketStageHistoryAndOccupiedColumnDeletion(t *testing.T) {
 	}
 }
 
-func TestProductionRemoveQuoteFromOrderKeepsStartedExecutions(t *testing.T) {
+func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T) {
 	s := newTestStore(t)
 	columns, err := s.ListProductionColumns()
 	if err != nil {
@@ -394,10 +394,12 @@ func TestProductionRemoveQuoteFromOrderKeepsStartedExecutions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddProductionTicket(order.ID, quote.ID); err != nil {
+	second, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddProductionTicket(order.ID, bystander.ID); err != nil {
+	bystanderTicket, err := s.AddProductionTicket(order.ID, bystander.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
 	var historyBefore int
@@ -409,21 +411,47 @@ func TestProductionRemoveQuoteFromOrderKeepsStartedExecutions(t *testing.T) {
 	}
 
 	if err := s.RemoveProductionQuoteFromOrder(order.ID, quote.ID); err != nil {
-		t.Fatalf("removing a not-started quote should succeed: %v", err)
+		t.Fatalf("removing one unstarted execution should succeed: %v", err)
 	}
-	orders, err := s.ListProductionOrders()
-	if err != nil {
+	var firstExists, secondExists, bystanderHistory int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_tickets WHERE id = ?`, first.ID).Scan(&firstExists); err != nil {
 		t.Fatal(err)
 	}
-	if len(orders) != 1 || len(orders[0].Tickets) != 1 || orders[0].Tickets[0].QuoteID != bystander.ID {
-		t.Fatalf("removing the quote should unlink only its executions: %+v", orders)
-	}
-	var history int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, first.ID).Scan(&history); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_tickets WHERE id = ?`, second.ID).Scan(&secondExists); err != nil {
 		t.Fatal(err)
 	}
-	if history != 0 {
-		t.Fatalf("removed ticket kept %d stage-history rows", history)
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, bystanderTicket.ID).Scan(&bystanderHistory); err != nil {
+		t.Fatal(err)
+	}
+	if firstExists != 1 || secondExists != 0 {
+		t.Fatalf("each click should remove exactly one execution: first=%d second=%d", firstExists, secondExists)
+	}
+	if bystanderHistory == 0 {
+		t.Fatal("removing a quote must not touch another quote's history")
+	}
+	var removedHistory int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, second.ID).Scan(&removedHistory); err != nil {
+		t.Fatal(err)
+	}
+	if removedHistory != 0 {
+		t.Fatalf("removed ticket kept %d stage-history rows", removedHistory)
+	}
+
+	if err := s.RemoveProductionQuoteFromOrder(order.ID, quote.ID); err != nil {
+		t.Fatalf("removing the last unstarted execution should succeed: %v", err)
+	}
+	var linked int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_tickets WHERE order_id = ? AND quote_id = ?`, order.ID, quote.ID).Scan(&linked); err != nil {
+		t.Fatal(err)
+	}
+	if linked != 0 {
+		t.Fatalf("the quote should be fully unlinked, %d tickets left", linked)
+	}
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, first.ID).Scan(&removedHistory); err != nil {
+		t.Fatal(err)
+	}
+	if removedHistory != 0 {
+		t.Fatalf("removed ticket kept %d stage-history rows", removedHistory)
 	}
 	if err := s.DeleteQuote(quote.ID); err != nil {
 		t.Fatalf("removing the quote from its only order should allow deleting it: %v", err)
@@ -431,33 +459,47 @@ func TestProductionRemoveQuoteFromOrderKeepsStartedExecutions(t *testing.T) {
 	if err := s.RemoveProductionQuoteFromOrder(order.ID, quote.ID); err != nil {
 		t.Fatalf("removing an unlinked quote should be a no-op: %v", err)
 	}
-	orders, err = s.ListProductionOrders()
+	orders, err := s.ListProductionOrders()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(orders) != 1 || len(orders[0].Tickets) != 1 || orders[0].Tickets[0].QuoteID != bystander.ID {
+	if len(orders) != 1 || len(orders[0].Tickets) != 1 || orders[0].Tickets[0].ID != bystanderTicket.ID {
 		t.Fatalf("the no-op removal must not touch other quotes: %+v", orders)
 	}
 
 	started := saveProductionQuote(t, s, "Started quote")
-	ticket, err := s.AddProductionTicket(order.ID, started.ID)
+	startedTicket, err := s.AddProductionTicket(order.ID, started.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MoveProductionTicket(ticket.ID, productionColumn.ID); err != nil {
+	pendingTicket, err := s.AddProductionTicket(order.ID, started.ID)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if err := s.MoveProductionTicket(startedTicket.ID, productionColumn.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveProductionQuoteFromOrder(order.ID, started.ID); err != nil {
+		t.Fatalf("an unstarted execution should be removable while another is in production: %v", err)
+	}
+	var pendingExists int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_tickets WHERE id = ?`, pendingTicket.ID).Scan(&pendingExists); err != nil {
+		t.Fatal(err)
+	}
+	if pendingExists != 0 {
+		t.Fatal("the pending execution should be the one removed")
 	}
 	if err := s.RemoveProductionQuoteFromOrder(order.ID, started.ID); !errors.Is(err, ErrProductionTicketStarted) {
 		t.Fatalf("a started execution must be refused with ErrProductionTicketStarted; got %v", err)
 	}
-	if err := s.MoveProductionTicket(ticket.ID, firstColumn.ID); err != nil {
+	if err := s.MoveProductionTicket(startedTicket.ID, firstColumn.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RemoveProductionQuoteFromOrder(order.ID, started.ID); !errors.Is(err, ErrProductionTicketStarted) {
 		t.Fatalf("an execution moved back to the first stage still counts as started; got %v", err)
 	}
 	var recorded int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, ticket.ID).Scan(&recorded); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, startedTicket.ID).Scan(&recorded); err != nil {
 		t.Fatal(err)
 	}
 	if recorded < 2 {

@@ -5,6 +5,7 @@ import {
   ArrowUp,
   BetweenHorizontalStart,
   Check,
+  Minus,
   Pencil,
   Plus,
   Send,
@@ -18,7 +19,6 @@ import type {
 } from "../../bindings/ledger/internal/domain/models";
 import { PageHeader } from "../components/page-header";
 import { Button } from "../components/ui/button";
-import { Checkbox } from "../components/ui/checkbox";
 import {
   Field,
   FieldGroup,
@@ -39,7 +39,7 @@ import {
 } from "../components/ui/table";
 import { brl, dt } from "../lib/format";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
-import { isQuoteLinked } from "../lib/production-board";
+import { quoteCountFor } from "../lib/production-board";
 import {
   filterByName,
   filterQuotesByName,
@@ -327,9 +327,13 @@ function QuoteOrderPopover({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [linkedOverrides, setLinkedOverrides] = useState<
-    Record<number, boolean>
-  >({});
+  const [countOverrides, setCountOverrides] = useState<Record<number, number>>(
+    {},
+  );
+  const [failure, setFailure] = useState<{
+    action: "add" | "remove";
+    order: ProductionOrder;
+  } | null>(null);
   const [newOrderName, setNewOrderName] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [actionError, setActionError, clearActionError] = useActionError();
@@ -347,27 +351,37 @@ function QuoteOrderPopover({
     setOpen(nextOpen);
     if (!nextOpen) return;
     setSearch("");
-    setLinkedOverrides({});
+    setCountOverrides({});
+    setFailure(null);
     setNewOrderName("");
     setStatus(null);
     clearActionError();
     if (!ordersLoading) onRefreshOrders();
   }
 
-  function isLinked(order: ProductionOrder) {
-    return isQuoteLinked(order, quote.id, linkedOverrides);
+  function countFor(order: ProductionOrder) {
+    return quoteCountFor(order, quote.id, countOverrides);
   }
 
-  async function toggleOrder(orderId: number, checked: boolean) {
+  async function changeCount(order: ProductionOrder, delta: 1 | -1) {
+    const current = countFor(order);
+    if (delta < 0 && current === 0) return;
     clearActionError();
+    setFailure(null);
     setStatus(null);
-    setLinkedOverrides((current) => ({ ...current, [orderId]: checked }));
+    setCountOverrides((existing) => ({
+      ...existing,
+      [order.id]: current + delta,
+    }));
     try {
       const done = await runExclusive(async () => {
-        if (checked) {
-          await LedgerService.AddProductionTicket(orderId, quote.id);
+        if (delta > 0) {
+          await LedgerService.AddProductionTicket(order.id, quote.id);
         } else {
-          await LedgerService.RemoveProductionQuoteFromOrder(orderId, quote.id);
+          await LedgerService.RemoveProductionQuoteFromOrder(
+            order.id,
+            quote.id,
+          );
         }
         return true;
       });
@@ -376,9 +390,14 @@ function QuoteOrderPopover({
         return;
       }
     } catch (error) {
+      setFailure({ action: delta > 0 ? "add" : "remove", order });
       setActionError(error);
     }
-    setLinkedOverrides((current) => ({ ...current, [orderId]: !checked }));
+    setCountOverrides((existing) => {
+      const next = { ...existing };
+      delete next[order.id];
+      return next;
+    });
   }
 
   async function createOrderAndAddQuote(event: FormEvent<HTMLFormElement>) {
@@ -386,6 +405,7 @@ function QuoteOrderPopover({
     const title = newOrderName.trim();
     if (!title) return;
     clearActionError();
+    setFailure(null);
     setStatus(t("quotes.creatingOrder"));
 
     try {
@@ -479,7 +499,8 @@ function QuoteOrderPopover({
               <div className="max-h-48 overflow-y-auto pr-1">
                 <FieldGroup className="gap-1">
                   {filteredOrders.map((order) => {
-                    const checkboxId = `quote-${quote.id}-order-${order.id}`;
+                    const countId = `quote-${quote.id}-order-${order.id}-count`;
+                    const count = countFor(order);
                     return (
                       <Field
                         key={order.id}
@@ -487,20 +508,63 @@ function QuoteOrderPopover({
                         data-disabled={busy || ordersLoading || undefined}
                         className="min-h-11 rounded-md px-2 hover:bg-accent/50"
                       >
-                        <Checkbox
-                          id={checkboxId}
-                          checked={isLinked(order)}
-                          disabled={busy || ordersLoading}
-                          onCheckedChange={(checked) =>
-                            toggleOrder(order.id, checked === true)
-                          }
-                        />
                         <FieldLabel
-                          htmlFor={checkboxId}
-                          className="min-h-11 min-w-0 flex-1 cursor-pointer items-center break-words"
+                          htmlFor={countId}
+                          className="min-h-11 min-w-0 flex-1 cursor-default items-center break-words"
                         >
                           {order.title}
                         </FieldLabel>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-lg"
+                            className="size-11"
+                            aria-label={t("quotes.decreaseExecution", {
+                              quote: quote.name,
+                              order: order.title,
+                            })}
+                            title={t("quotes.decreaseExecution", {
+                              quote: quote.name,
+                              order: order.title,
+                            })}
+                            disabled={busy || ordersLoading || count === 0}
+                            onClick={() => changeCount(order, -1)}
+                          >
+                            <Minus aria-hidden="true" />
+                          </Button>
+                          <Input
+                            id={countId}
+                            name={countId}
+                            inputMode="numeric"
+                            readOnly
+                            value={count}
+                            aria-label={t("quotes.executionCount", {
+                              quote: quote.name,
+                              order: order.title,
+                            })}
+                            className="h-11 w-10 shrink-0 px-0 text-center tabular-nums"
+                            disabled={busy || ordersLoading}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-lg"
+                            className="size-11"
+                            aria-label={t("quotes.increaseExecution", {
+                              quote: quote.name,
+                              order: order.title,
+                            })}
+                            title={t("quotes.increaseExecution", {
+                              quote: quote.name,
+                              order: order.title,
+                            })}
+                            disabled={busy || ordersLoading}
+                            onClick={() => changeCount(order, 1)}
+                          >
+                            <Plus aria-hidden="true" />
+                          </Button>
+                        </div>
                       </Field>
                     );
                   })}
@@ -554,9 +618,22 @@ function QuoteOrderPopover({
             </p>
           ) : null}
           {actionError ? (
-            <p className="text-sm text-destructive" role="alert">
-              {actionError}
-            </p>
+            <div
+              className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+              role="alert"
+            >
+              {failure ? (
+                <p className="font-medium">
+                  {t(
+                    failure.action === "add"
+                      ? "quotes.addToOrderFailed"
+                      : "quotes.removeFromOrderFailed",
+                    { quote: quote.name, order: failure.order.title },
+                  )}
+                </p>
+              ) : null}
+              <p>{actionError}</p>
+            </div>
           ) : null}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
