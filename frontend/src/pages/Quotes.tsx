@@ -23,7 +23,6 @@ import {
   Field,
   FieldGroup,
   FieldLabel,
-  FieldLegend,
   FieldSet,
 } from "../components/ui/field";
 import { Input } from "../components/ui/input";
