@@ -5,37 +5,43 @@
       "source": "martinholovsky/claude-skills-generator",
       "sourceType": "github",
       "skillPath": "skills/sqlite/SKILL.md",
-      "computedHash": "6f28d3eb81bf26f421adcc2e3b5585eadec597f715f0e91f9eb04fa95e68db12"
+      "computedHash": "6f28d3eb81bf26f421adcc2e3b5585eadec597f715f0e91f9eb04fa95e68db12",
+      "commit": "1086ef25672acba2916220c6ce032a612cd9dc98"
     },
     "shadcn": {
       "source": "shadcn-ui/ui",
       "sourceType": "github",
       "skillPath": "skills/shadcn/SKILL.md",
-      "computedHash": "388962d16c7a4f13aaeee0d8f128e50a87df8553d42ef7988c39c0e1c74a40e8"
+      "computedHash": "388962d16c7a4f13aaeee0d8f128e50a87df8553d42ef7988c39c0e1c74a40e8",
+      "commit": "0e5b2e621a9ee4cf6a604bbe6c5c0d5b70561eb4"
     },
     "tailwind-css-patterns": {
       "source": "giuseppe-trisciuoglio/developer-kit",
       "sourceType": "github",
       "skillPath": "plugins/developer-kit-typescript/skills/tailwind-css-patterns/SKILL.md",
-      "computedHash": "9f84955f461d236a7ec7adf52934ce8389406f2d28e63b7e25bd2d134d5e50d2"
+      "computedHash": "9f84955f461d236a7ec7adf52934ce8389406f2d28e63b7e25bd2d134d5e50d2",
+      "commit": "fe73fb33a09ee6562eeec7415a3f9a3bcf795177"
     },
     "ui-ux-pro-max": {
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github",
       "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
-      "computedHash": "ff6863fc7c1be035b294703b2e7c90b2197548985ca4cb98f58740a7e84dc0cc"
+      "computedHash": "e960cc1c18fed7c3a88e4c2129157e35939e5e039b44b1e8d6b333fafa7653bb",
+      "commit": "11ca2b3bdd555649f278ee348c32a9302b24dcf1"
     },
     "vercel-composition-patterns": {
       "source": "vercel-labs/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/composition-patterns/SKILL.md",
-      "computedHash": "f711ed8b16162eaa712abbcdbbae6c926f86c57e60127735fecc3ad0dd85b3fa"
+      "computedHash": "f711ed8b16162eaa712abbcdbbae6c926f86c57e60127735fecc3ad0dd85b3fa",
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb"
     },
     "wails3": {
       "source": "mirai3103/aiodb-studio",
       "sourceType": "github",
       "skillPath": ".agents/skills/wails3/SKILL.md",
-      "computedHash": "b68ce14336d51d893afb05ca0eabdf0a1d2145b48a3c6e4e3d35291b1c7cd269"
+      "computedHash": "b68ce14336d51d893afb05ca0eabdf0a1d2145b48a3c6e4e3d35291b1c7cd269",
+      "commit": "1c7b6e0782cc2bb35170ee0fa5c7fe665233709f"
     }
   }
 }
