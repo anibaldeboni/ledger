@@ -1,0 +1,10 @@
+{
+  "mcp": {
+    "servers": {
+      "wails3": {
+        "type": "remote",
+        "url": "http://127.0.0.1:9099/mcp"
+      }
+    }
+  }
+}
