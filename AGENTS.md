@@ -1,0 +1,17 @@
+# Stack
+
+Backend: Golang
+Frontend: React + Tailwind
+App package: Wails 3
+
+# Skills
+
+For ui design you should use `ui-ux-pro-max` `web-design-guidelines` `frontend-ui-engineering`
+React and component development use `vercel-composition-patterns` `shadcn` `vercel-react-best-practices` `api-and-interface-design`
+Tailwind best practices use `tailwind-css-patterns`
+Database queries creation, optmization and analyses use `SQLite Database Expert`
+Wails3 development and best practices use `wails3`
+
+# Testing
+
+Running make starts the wails3 mcp and the app. You should use this MCP to interact with the app and test the UI
