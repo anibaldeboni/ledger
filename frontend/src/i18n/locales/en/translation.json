@@ -180,9 +180,9 @@
   },
   "quotes": {
     "title": "Quotes",
-    "searchPlaceholder": "Search quotes...",
+    "searchPlaceholder": "Search by quote name...",
     "searchLabel": "Search quotes by name",
-    "create": "Create a new quote",
+    "create": "Create quote",
     "addToOrder": "Add quote “{{quote}}” to an order",
     "orderSearchPlaceholder": "Search orders…",
     "openOrders": "Open orders",

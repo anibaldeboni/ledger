@@ -148,7 +148,7 @@ export default function Quotes({
           <>
             <Input
               type="search"
-              className="h-11 w-full sm:w-64"
+              className="h-11 w-full sm:w-84"
               placeholder={t("quotes.searchPlaceholder")}
               aria-label={t("quotes.searchLabel")}
               value={search}
@@ -157,13 +157,14 @@ export default function Quotes({
             <Button
               type="button"
               variant="cta"
-              size="icon-lg"
-              className="size-11 shrink-0"
+              size="lg"
+              className="min-h-11"
               aria-label={t("quotes.create")}
               title={t("quotes.create")}
               onClick={onNew}
             >
-              <Plus aria-hidden="true" />
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              {t("quotes.create")}
             </Button>
           </>
         }

@@ -180,9 +180,9 @@
   },
   "quotes": {
     "title": "Orçamentos",
-    "searchPlaceholder": "Buscar orçamento...",
+    "searchPlaceholder": "Procure pelo nome do orçamento...",
     "searchLabel": "Buscar orçamento pelo nome",
-    "create": "Criar novo orçamento",
+    "create": "Criar orçamento",
     "addToOrder": "Adicionar o orçamento “{{quote}}” a um pedido",
     "orderSearchPlaceholder": "Buscar pedido...",
     "openOrders": "Pedidos em aberto",

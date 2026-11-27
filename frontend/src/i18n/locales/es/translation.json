@@ -180,7 +180,7 @@
   },
   "quotes": {
     "title": "Presupuestos",
-    "searchPlaceholder": "Buscar presupuestos...",
+    "searchPlaceholder": "Buscar presupuestos por nombre...",
     "searchLabel": "Buscar presupuestos por nombre",
     "create": "Crear un presupuesto",
     "addToOrder": "Agregar el presupuesto “{{quote}}” a un pedido",
