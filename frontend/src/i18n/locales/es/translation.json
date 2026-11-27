@@ -203,6 +203,7 @@
     "empty": "Aún no hay presupuestos. Crea el primero para calcular el precio de una impresión.",
     "noResults": "No se encontraron presupuestos para “{{term}}”.",
     "item": "presupuesto {{name}}",
+    "sendItemToProduction": "Enviar presupuesto a producción",
     "sort": {
       "ascending": "ascendente",
       "descending": "descendente",

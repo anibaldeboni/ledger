@@ -457,6 +457,10 @@ function QuoteOrderPopover({
           align="end"
           sideOffset={6}
         >
+          <FieldLabel className="text-sm font-semibold">
+            {t("quotes.sendItemToProduction")}
+          </FieldLabel>
+          <Separator />
           <FieldGroup className="gap-3">
             <Field>
               <Input
@@ -472,9 +476,9 @@ function QuoteOrderPopover({
               />
             </Field>
           </FieldGroup>
-          <Separator />
+
           <FieldSet className="gap-2">
-            <FieldLegend variant="label">{t("quotes.openOrders")}</FieldLegend>
+            {/* <FieldLegend variant="label">{t("quotes.openOrders")}</FieldLegend> */}
             {ordersLoading && openOrders.length === 0 ? (
               <p
                 className="text-sm text-muted-foreground"
@@ -517,9 +521,9 @@ function QuoteOrderPopover({
                         <div className="flex shrink-0 items-center gap-1">
                           <Button
                             type="button"
-                            variant="outline"
-                            size="icon-lg"
-                            className="size-11"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="size-6 hover:text-destructive disabled:text-foreground/50"
                             aria-label={t("quotes.decreaseExecution", {
                               quote: quote.name,
                               order: order.title,
@@ -543,14 +547,14 @@ function QuoteOrderPopover({
                               quote: quote.name,
                               order: order.title,
                             })}
-                            className="h-11 w-10 shrink-0 px-0 text-center tabular-nums"
+                            className="h-10 w-10 shrink-0 px-0 text-center tabular-nums"
                             disabled={busy || ordersLoading}
                           />
                           <Button
                             type="button"
-                            variant="outline"
-                            size="icon-lg"
-                            className="size-11"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="size-6 hover:text-primary disabled:text-foreground/50"
                             aria-label={t("quotes.increaseExecution", {
                               quote: quote.name,
                               order: order.title,

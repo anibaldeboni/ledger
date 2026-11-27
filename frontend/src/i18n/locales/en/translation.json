@@ -203,6 +203,7 @@
     "empty": "No quotes yet. Create the first one to calculate a print price.",
     "noResults": "No quotes found for “{{term}}”.",
     "item": "quote {{name}}",
+    "sendItemToProduction": "Send quote to production",
     "sort": {
       "ascending": "ascending",
       "descending": "descending",
