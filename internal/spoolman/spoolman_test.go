@@ -119,4 +119,5 @@ func fil(name, material, color string, weight float64, filPrice *float64) Filame
 	return f
 }
 
-func ptr(f float64) *float64 { return &f }
+//go:fix inline
+func ptr(f float64) *float64 { return new(f) }

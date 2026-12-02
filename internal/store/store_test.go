@@ -232,7 +232,6 @@ func TestSaveQuoteUsesAdjustedSalePriceAndRecalculatesMargin(t *testing.T) {
 		{name: "sale below cost", priceFactor: 0.5, wantMargin: -100},
 	}
 	for _, tc := range tests {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			s := newTestStore(t)
 			printer := domainPrinter()
