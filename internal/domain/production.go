@@ -10,11 +10,14 @@ type ProductionColumn struct {
 }
 
 // ProductionFilamentUsage is the current quote estimate for one filament.
+// PricePerKg is populated only by production reports, from the current
+// filament catalog price, and is used to estimate material cost.
 type ProductionFilamentUsage struct {
 	FilamentID     int64   `json:"filamentId"`
 	Name           string  `json:"name"`
 	PrintTimeHours float64 `json:"printTimeHours"`
 	WeightG        float64 `json:"weightG"`
+	PricePerKg     float64 `json:"pricePerKg"`
 }
 
 // ProductionTicket is one execution of a quote in an order. QuoteName and
@@ -58,6 +61,9 @@ type ProductionTicketReport struct {
 	TicketID            int64                     `json:"ticketId"`
 	QuoteID             int64                     `json:"quoteId"`
 	QuoteName           string                    `json:"quoteName"`
+	ColumnID            int64                     `json:"columnId"`
+	AgreedPrice         float64                   `json:"agreedPrice"`
+	Cancelled           bool                      `json:"cancelled"`
 	EstimatedPrintHours float64                   `json:"estimatedPrintHours"`
 	Filaments           []ProductionFilamentUsage `json:"filaments"`
 	StageDurations      []ProductionStageDuration `json:"stageDurations"`

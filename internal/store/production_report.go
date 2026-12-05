@@ -46,14 +46,17 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 	rows, err := tx.Query(`
 		SELECT o.id, o.title, o.created_at, o.completed_at,
 			t.id, t.quote_ref_id, COALESCE(t.quote_name_snapshot, q.name),
+			COALESCE(t.column_id, 0), COALESCE(t.agreed_price, 0), COALESCE(c.system_key, ''),
 			COALESCE(sf.filament_id, qf.filament_id), COALESCE(sf.filament_name, f.name),
-			COALESCE(sf.print_time_hours, qf.print_time_hours), COALESCE(sf.weight_g, qf.weight_g)
+			COALESCE(sf.print_time_hours, qf.print_time_hours), COALESCE(sf.weight_g, qf.weight_g),
+			COALESCE(f.price_per_kg, 0)
 		FROM production_orders o
 		LEFT JOIN production_tickets t ON t.order_id = o.id
+		LEFT JOIN production_columns c ON c.id = t.column_id
 		LEFT JOIN production_ticket_filament_snapshots sf ON sf.ticket_id = t.id
 		LEFT JOIN quotes q ON q.id = t.quote_id
 		LEFT JOIN quote_filaments qf ON qf.quote_id = q.id AND sf.ticket_id IS NULL
-		LEFT JOIN filaments f ON f.id = qf.filament_id
+		LEFT JOIN filaments f ON f.id = COALESCE(sf.filament_id, qf.filament_id)
 		WHERE o.deleted_at IS NULL AND o.completed_at >= ? AND o.completed_at < ?
 		ORDER BY o.completed_at DESC, o.id DESC, t.id, COALESCE(sf.position, qf.id)`, startAt, endAt)
 	if err != nil {
@@ -62,12 +65,15 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 	for rows.Next() {
 		var orderID int64
 		var title, createdAt, completedAt string
-		var ticketID, quoteID, filamentID sql.NullInt64
-		var quoteName, filamentName sql.NullString
-		var printTime, weight sql.NullFloat64
+		var ticketID, quoteID, columnID, filamentID sql.NullInt64
+		var agreedPrice sql.NullFloat64
+		var systemKey, quoteName, filamentName sql.NullString
+		var printTime, weight, pricePerKg sql.NullFloat64
 		if err := rows.Scan(
 			&orderID, &title, &createdAt, &completedAt,
-			&ticketID, &quoteID, &quoteName, &filamentID, &filamentName, &printTime, &weight,
+			&ticketID, &quoteID, &quoteName,
+			&columnID, &agreedPrice, &systemKey,
+			&filamentID, &filamentName, &printTime, &weight, &pricePerKg,
 		); err != nil {
 			rows.Close()
 			return domain.ProductionReport{}, err
@@ -108,6 +114,9 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 				TicketID:       ticketID.Int64,
 				QuoteID:        quoteID.Int64,
 				QuoteName:      quoteName.String,
+				ColumnID:       columnID.Int64,
+				AgreedPrice:    agreedPrice.Float64,
+				Cancelled:      systemKey.String == "cancelled",
 				Filaments:      []domain.ProductionFilamentUsage{},
 				StageDurations: []domain.ProductionStageDuration{},
 			}
@@ -126,8 +135,8 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 		ticket := &order.Tickets[location.ticketIndex]
 		ticket.EstimatedPrintHours += hours
 		order.EstimatedPrintHours += hours
-		addProductionFilament(&ticket.Filaments, ticketFilamentPositions[ticketID.Int64], filamentID.Int64, filamentName.String, hours, grams)
-		addProductionFilament(&order.Filaments, orderFilamentPositions[orderID], filamentID.Int64, filamentName.String, hours, grams)
+		addProductionFilament(&ticket.Filaments, ticketFilamentPositions[ticketID.Int64], filamentID.Int64, filamentName.String, hours, grams, pricePerKg.Float64)
+		addProductionFilament(&order.Filaments, orderFilamentPositions[orderID], filamentID.Int64, filamentName.String, hours, grams, pricePerKg.Float64)
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
@@ -212,7 +221,7 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 	return report, nil
 }
 
-func addProductionFilament(usages *[]domain.ProductionFilamentUsage, positions map[int64]int, id int64, name string, hours, grams float64) {
+func addProductionFilament(usages *[]domain.ProductionFilamentUsage, positions map[int64]int, id int64, name string, hours, grams, pricePerKg float64) {
 	if position, ok := positions[id]; ok {
 		(*usages)[position].PrintTimeHours += hours
 		(*usages)[position].WeightG += grams
@@ -224,5 +233,6 @@ func addProductionFilament(usages *[]domain.ProductionFilamentUsage, positions m
 		Name:           name,
 		PrintTimeHours: hours,
 		WeightG:        grams,
+		PricePerKg:     pricePerKg,
 	})
 }

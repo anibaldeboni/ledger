@@ -126,6 +126,87 @@ func TestProductionServiceKeepsLiveQuoteUntilArchivingAndReportsSnapshot(t *test
 	}
 }
 
+func TestProductionReportExposesTicketCommercialsAndFilamentPrice(t *testing.T) {
+	service := newTestQuoteService(t)
+	printer, tariff, filament := seedQuoteService(t, service)
+	quote, err := service.SaveQuote(domain.QuoteEditor{
+		Name:          "Priced quote",
+		PrinterID:     printer.ID,
+		TariffID:      tariff.ID,
+		MarginPercent: 20,
+		Filaments:     []domain.QuoteEditorFilament{{FilamentID: filament.ID, PrintTime: "1h", WeightG: 100}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	order, err := service.CreateProductionOrder("Pedido comercial")
+	if err != nil {
+		t.Fatal(err)
+	}
+	produced, err := service.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancelledTicket, err := service.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	columns, err := service.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var completion, cancelled domain.ProductionColumn
+	for _, column := range columns {
+		switch column.SystemKey {
+		case "completed":
+			completion = column
+		case "cancelled":
+			cancelled = column
+		}
+	}
+	if completion.ID == 0 || cancelled.ID == 0 {
+		t.Fatalf("system stages were not seeded: %+v", columns)
+	}
+	if err := service.MoveProductionTicket(produced.ID, completion.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.MoveProductionTicket(cancelledTicket.ID, cancelled.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.CompleteProductionOrder(order.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	start := time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)
+	end := time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
+	report, err := service.GenerateProductionReport(start, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Orders) != 1 || len(report.Orders[0].Tickets) != 2 {
+		t.Fatalf("report should include both order tickets: %+v", report)
+	}
+	tickets := report.Orders[0].Tickets
+	if tickets[0].TicketID != produced.ID || tickets[1].TicketID != cancelledTicket.ID {
+		t.Fatalf("report tickets are out of creation order: %+v", tickets)
+	}
+	if tickets[0].ColumnID != completion.ID || tickets[0].Cancelled {
+		t.Fatalf("produced ticket should be reported in the completion stage: %+v", tickets[0])
+	}
+	if tickets[0].AgreedPrice != produced.AgreedPrice || tickets[1].AgreedPrice != cancelledTicket.AgreedPrice {
+		t.Fatalf("report lost the agreed price: %+v", tickets)
+	}
+	if tickets[1].ColumnID != cancelled.ID || !tickets[1].Cancelled {
+		t.Fatalf("cancelled-stage ticket should be flagged as cancelled: %+v", tickets[1])
+	}
+	if len(tickets[0].Filaments) != 1 || tickets[0].Filaments[0].PricePerKg != filament.PricePerKg {
+		t.Fatalf("ticket filaments lost the current price per kg: %+v", tickets[0].Filaments)
+	}
+	if len(report.Orders[0].Filaments) != 1 || report.Orders[0].Filaments[0].PricePerKg != filament.PricePerKg {
+		t.Fatalf("order filaments lost the current price per kg: %+v", report.Orders[0].Filaments)
+	}
+}
+
 func TestProductionServiceRejectsInvalidReportRange(t *testing.T) {
 	service := newTestQuoteService(t)
 	if _, err := service.GenerateProductionReport("2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z"); err == nil {
