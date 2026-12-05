@@ -124,14 +124,14 @@
       "description": "Read-only refuter for provider-issued review findings",
       "hidden": true,
       "mode": "subagent",
-      "model": "opencode-go/muse-spark-1.3-contributor",
+      "model": "opencode-go/deepseek-v4.1-flash",
       "permission": {
         "edit": "deny",
         "task": "deny",
         "write": "deny"
       },
       "prompt": "Evaluate only the Go-issued review refuter task. Inspect only the frozen candidate through the provided commands. Do not edit files or delegate. Return only the requested result.",
-      "variant": "high"
+      "variant": "max"
     },
     "review-reliability": {
       "description": "R3 Reliability reviewer — behavior-first tests, coverage value, edge cases, determinism, contracts, and regressions.",
