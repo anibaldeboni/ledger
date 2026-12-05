@@ -6,6 +6,13 @@ import {
   buildProductionReportRange,
   type ProductionReportCsvLabels,
 } from "../../src/lib/production-report.ts";
+import {
+  buildItemDistribution,
+  summarizeProductionReport,
+  summarizeReportFilaments,
+  summarizeReportQuotes,
+  summarizeReportStages,
+} from "../../src/lib/production-report-summary.ts";
 
 const labels: ProductionReportCsvLabels = {
   headers: {
@@ -28,6 +35,8 @@ const labels: ProductionReportCsvLabels = {
     stageDurationSeconds: "Stage duration (seconds)",
     orderEstimatedFilaments: "Order estimated filament usage",
     ticketEstimatedFilaments: "Ticket estimated filament usage",
+    ticketAgreedPrice: "Ticket agreed price",
+    ticketCancelled: "Ticket cancelled",
   },
   rows: { summary: "Summary", order: "Order", ticket: "Ticket", stage: "Stage" },
 };
@@ -44,14 +53,17 @@ const report: ProductionReport = {
       completedAt: "2026-04-30T12:00:00Z",
       orderDurationSeconds: 90061,
       estimatedPrintHours: 2.25,
-      filaments: [{ filamentId: 1, name: 'PLA "White"', printTimeHours: 2.25, weightG: 50.5 }],
+      filaments: [{ filamentId: 1, name: 'PLA "White"', printTimeHours: 2.25, weightG: 50.5, pricePerKg: 800 }],
       tickets: [
         {
           ticketId: 70,
           quoteId: 700,
           quoteName: 'Bracket, "A"',
+          columnId: 4,
+          agreedPrice: 120,
+          cancelled: false,
           estimatedPrintHours: 2.25,
-          filaments: [{ filamentId: 1, name: 'PLA "White"', printTimeHours: 2.25, weightG: 50.5 }],
+          filaments: [{ filamentId: 1, name: 'PLA "White"', printTimeHours: 2.25, weightG: 50.5, pricePerKg: 800 }],
           stageDurations: [
             { columnId: 1, columnName: "To-do", position: 0, durationSeconds: 3600 },
             { columnId: 4, columnName: "Completed", position: 3, durationSeconds: 7200 },
@@ -103,6 +115,135 @@ for (const formula of ["=1+1", "+1+1", "-1+1", "@SUM(1,1)", " \t=1+1", "\x01=1+1
 const multilineReport = { ...report, orders: [{ ...emptyOrder, title: 'Name, "quoted"\ncontinued' }] };
 const multilineCsv = buildProductionReportCsv(multilineReport, "2026-04-30", "2026-05-01", labels);
 assert.ok(multilineCsv.includes('"Name, ""quoted""\ncontinued"'), "CSV preserves line breaks and escapes quotes in one field");
+assert.ok(rows[0].includes("Ticket agreed price"), "CSV header includes the ticket agreed price");
+assert.ok(rows[0].includes("Ticket cancelled"), "CSV header includes the ticket cancelled flag");
+assert.ok(csv.includes(",120,false"), "CSV includes the ticket agreed price and cancelled flag as raw data");
+
+function isoAt(year: number, monthIndex: number, day: number, hour = 12): string {
+  return new Date(year, monthIndex, day, hour, 0, 0).toISOString();
+}
+
+const summaryReport: ProductionReport = {
+  startAt: isoAt(2026, 4, 4),
+  endAt: isoAt(2026, 4, 7),
+  cancelledOrderCount: 1,
+  orders: [
+    {
+      orderId: 1,
+      title: "Pedido A",
+      createdAt: isoAt(2026, 4, 2),
+      completedAt: isoAt(2026, 4, 4),
+      orderDurationSeconds: 172800,
+      estimatedPrintHours: 5,
+      filaments: [],
+      tickets: [
+        {
+          ticketId: 11,
+          quoteId: 101,
+          quoteName: "Suporte A",
+          columnId: 4,
+          agreedPrice: 100,
+          cancelled: false,
+          estimatedPrintHours: 2,
+          filaments: [{ filamentId: 1, name: "PLA", printTimeHours: 2, weightG: 100, pricePerKg: 1000 }],
+          stageDurations: [
+            { columnId: 1, columnName: "To-do", position: 0, durationSeconds: 3600 },
+            { columnId: 4, columnName: "Concluído", position: 3, durationSeconds: 7200 },
+          ],
+        },
+        {
+          ticketId: 12,
+          quoteId: 101,
+          quoteName: "Suporte A",
+          columnId: 5,
+          agreedPrice: 50,
+          cancelled: true,
+          estimatedPrintHours: 3,
+          filaments: [{ filamentId: 1, name: "PLA", printTimeHours: 3, weightG: 50, pricePerKg: 1000 }],
+          stageDurations: [],
+        },
+      ],
+    },
+    {
+      orderId: 2,
+      title: "Pedido B",
+      createdAt: isoAt(2026, 4, 2),
+      completedAt: isoAt(2026, 4, 6),
+      orderDurationSeconds: 345600,
+      estimatedPrintHours: 4,
+      filaments: [],
+      tickets: [
+        {
+          ticketId: 21,
+          quoteId: 102,
+          quoteName: "Suporte B",
+          columnId: 4,
+          agreedPrice: 300,
+          cancelled: false,
+          estimatedPrintHours: 4,
+          filaments: [{ filamentId: 2, name: "PETG", printTimeHours: 4, weightG: 200, pricePerKg: 500 }],
+          stageDurations: [{ columnId: 1, columnName: "To-do", position: 0, durationSeconds: 1800 }],
+        },
+      ],
+    },
+  ],
+};
+
+const summary = summarizeProductionReport(summaryReport);
+assert.equal(summary.completedOrderCount, 2, "summary counts completed orders");
+assert.equal(summary.producedItemCount, 2, "summary counts produced items and skips cancelled tickets");
+assert.equal(summary.cancelledOrderCount, 1, "summary keeps the cancelled-order count");
+assert.equal(summary.totalRevenue, 400, "summary sums agreed prices of produced tickets");
+assert.equal(summary.averageOrderTicket, 200, "average ticket divides revenue by completed orders");
+assert.equal(summary.totalPrintHours, 6, "summary sums estimated print hours of produced tickets");
+assert.equal(summary.materialCost, 200, "material cost uses grams and the current price per kg");
+assert.equal(summary.grossMargin, 200, "gross margin is revenue minus material cost");
+assert.equal(summary.grossMarginPercent, 50, "gross margin percent divides margin by revenue");
+assert.equal(summary.revenuePerPrintHour, 400 / 6, "revenue per print hour divides revenue by produced hours");
+assert.equal(summary.averageLeadTimeSeconds, 259200, "average lead time averages order durations");
+assert.equal(summary.medianLeadTimeSeconds, 259200, "median lead time averages the two middle durations");
+assert.equal(summary.cancellationRate, 1 / 3, "cancellation rate divides cancelled by completed plus cancelled");
+
+const filaments = summarizeReportFilaments(summaryReport);
+assert.deepEqual(filaments.map((filament) => filament.filamentId), [2, 1], "filaments are sorted by summarized weight");
+assert.equal(filaments[0].weightG, 200);
+assert.equal(filaments[0].materialCost, 100);
+assert.equal(filaments[1].weightG, 100, "cancelled-ticket filament usage is excluded");
+assert.equal(filaments[1].materialCost, 100);
+
+const stages = summarizeReportStages(summaryReport);
+assert.equal(stages[0].columnId, 1);
+assert.equal(stages[0].totalSeconds, 5400, "stage durations are summed across produced tickets");
+assert.equal(stages[0].averageSeconds, 2700, "stage average divides by produced items");
+assert.equal(stages[1].columnId, 4);
+assert.equal(stages[1].totalSeconds, 7200);
+assert.equal(stages[1].averageSeconds, 3600);
+
+const quotes = summarizeReportQuotes(summaryReport, 5);
+assert.deepEqual(quotes.map((quote) => quote.quoteId), [102, 101], "quotes are ranked by count then revenue");
+assert.equal(quotes[0].ticketCount, 1);
+assert.equal(quotes[0].revenue, 300);
+assert.equal(summarizeReportQuotes(summaryReport, 1).length, 1, "quote ranking honors the limit");
+
+const dailyBuckets = buildItemDistribution(summaryReport, "2026-05-04", "2026-05-06", "day", "pt-BR");
+assert.deepEqual(dailyBuckets.map((bucket) => bucket.itemCount), [1, 0, 1], "daily distribution fills empty days");
+assert.equal(dailyBuckets[0].key, "2026-05-04");
+assert.equal(dailyBuckets[0].label, "04/05");
+const weeklyBuckets = buildItemDistribution(summaryReport, "2026-05-04", "2026-05-06", "week", "pt-BR");
+assert.equal(weeklyBuckets.length, 1, "one week bucket covers a single-week range");
+assert.equal(weeklyBuckets[0].itemCount, 2);
+const weeklyRange = buildItemDistribution(summaryReport, "2026-05-04", "2026-05-12", "week", "pt-BR");
+assert.deepEqual(weeklyRange.map((bucket) => bucket.key), ["2026-05-04", "2026-05-11"]);
+assert.deepEqual(weeklyRange.map((bucket) => bucket.itemCount), [2, 0]);
+
+const emptySummary = summarizeProductionReport({ startAt: "", endAt: "", cancelledOrderCount: 0, orders: [] });
+assert.equal(emptySummary.completedOrderCount, 0);
+assert.equal(emptySummary.averageOrderTicket, 0);
+assert.equal(emptySummary.grossMarginPercent, null, "margin percent is unknown without revenue");
+assert.equal(emptySummary.revenuePerPrintHour, null, "revenue per hour is unknown without print hours");
+assert.equal(emptySummary.cancellationRate, null, "cancellation rate is unknown without orders");
+assert.deepEqual(summarizeReportFilaments({ startAt: "", endAt: "", cancelledOrderCount: 0, orders: [] }), []);
+assert.equal(buildItemDistribution({ startAt: "", endAt: "", cancelledOrderCount: 0, orders: [] }, "2026-05-04", "2026-05-04", "day", "pt-BR").length, 1);
 
 const locales = ["pt-BR", "en", "es"] as const;
 const catalogs = Object.fromEntries(locales.map((locale) => [

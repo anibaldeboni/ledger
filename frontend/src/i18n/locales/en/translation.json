@@ -138,7 +138,9 @@
           "ticketEstimatedFilaments": "Ticket estimated filaments",
           "stageId": "Stage ID",
           "stageName": "Stage",
-          "stageDurationSeconds": "Cumulative stage duration (seconds)"
+          "stageDurationSeconds": "Cumulative stage duration (seconds)",
+          "ticketAgreedPrice": "Ticket agreed price",
+          "ticketCancelled": "Ticket cancelled"
         },
         "rows": {
           "summary": "Summary",

@@ -19,14 +19,16 @@ export type ProductionReportCsvColumn =
   | "ticketEstimatedFilaments"
   | "stageId"
   | "stageName"
-  | "stageDurationSeconds";
+  | "stageDurationSeconds"
+  | "ticketAgreedPrice"
+  | "ticketCancelled";
 
 export type ProductionReportCsvLabels = {
   headers: Record<ProductionReportCsvColumn, string>;
   rows: { summary: string; order: string; ticket: string; stage: string };
 };
 
-type CsvValue = string | number | undefined;
+type CsvValue = string | number | boolean | undefined;
 type CsvRow = Partial<Record<ProductionReportCsvColumn, CsvValue>>;
 
 const csvColumns: ProductionReportCsvColumn[] = [
@@ -49,6 +51,8 @@ const csvColumns: ProductionReportCsvColumn[] = [
   "stageId",
   "stageName",
   "stageDurationSeconds",
+  "ticketAgreedPrice",
+  "ticketCancelled",
 ];
 
 export function buildProductionReportRange(
@@ -104,6 +108,8 @@ export function buildProductionReportCsv(
         quoteName: ticket.quoteName,
         ticketEstimatedPrintHours: ticket.estimatedPrintHours,
         ticketEstimatedFilaments: formatFilaments(ticket.filaments),
+        ticketAgreedPrice: ticket.agreedPrice,
+        ticketCancelled: ticket.cancelled,
       };
       const stages = ticket.stageDurations ?? [];
       if (stages.length === 0) {
@@ -127,7 +133,7 @@ export function buildProductionReportCsv(
   return `\uFEFF${csvRows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
 }
 
-function localDate(value: string): Date | null {
+export function localDate(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return null;
   const year = Number(match[1]);

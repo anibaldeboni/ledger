@@ -138,7 +138,9 @@
           "ticketEstimatedFilaments": "Filamentos estimados del ticket",
           "stageId": "ID de la etapa",
           "stageName": "Etapa",
-          "stageDurationSeconds": "Duración acumulada de la etapa (segundos)"
+          "stageDurationSeconds": "Duración acumulada de la etapa (segundos)",
+          "ticketAgreedPrice": "Precio acordado del ticket",
+          "ticketCancelled": "Ticket cancelado"
         },
         "rows": {
           "summary": "Resumen",
