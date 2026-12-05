@@ -41,14 +41,14 @@ export default function App() {
   }
 
   return (
-    <div className="grid min-h-svh grid-rows-[auto_1fr] bg-background text-foreground md:h-svh md:grid-cols-[15rem_minmax(0,1fr)] md:grid-rows-1">
+    <div className="grid min-h-svh grid-rows-[auto_1fr] bg-background text-foreground md:h-svh md:grid-cols-[15rem_minmax(0,1fr)] md:grid-rows-1 print:block print:h-auto">
       <a
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
         href="#main-content"
       >
         {t("common.skipToContent")}
       </a>
-      <nav className="flex min-w-0 flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground md:min-h-0 md:border-b-0 md:border-r">
+      <nav className="flex min-w-0 flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground md:min-h-0 md:border-b-0 md:border-r print:hidden">
         <div className="flex items-center gap-3 px-4 py-3 md:px-5 md:py-5">
           <img
             className="size-10 shrink-0 rounded-lg border border-border bg-white object-contain p-1"
@@ -125,7 +125,7 @@ export default function App() {
           </label>
         </div>
       </nav>
-      <main id="main-content" className="min-h-0 min-w-0 px-4 py-6 sm:px-6 sm:py-8 md:overflow-y-auto lg:px-8">
+      <main id="main-content" className="min-h-0 min-w-0 px-4 py-6 sm:px-6 sm:py-8 md:overflow-y-auto lg:px-8 print:overflow-visible print:p-0">
         <div className={view.page === "production" ? "w-full" : "mx-auto w-full max-w-7xl"}>
           {view.page === "quotes" ? (
             <Quotes

@@ -259,6 +259,8 @@ const productionScreens = [
   "../../src/pages/ProductionArchive.tsx",
   "../../src/pages/ProductionReports.tsx",
   "../../src/pages/ProductionReportOrderCard.tsx",
+  "../../src/pages/ProductionReportSummary.tsx",
+  "../../src/pages/ProductionReportCharts.tsx",
   "../../src/pages/ProductionFilamentEstimates.tsx",
 ];
 function hasTranslation(catalog: unknown, key: string): boolean {

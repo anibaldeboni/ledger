@@ -12,7 +12,7 @@ export default function ProductionWorkspace() {
     <Tabs defaultValue="board" className="w-full">
       <TabsList
         variant="line"
-        className="mb-5 h-auto w-fit max-w-full flex-wrap justify-start gap-1 overflow-visible bg-transparent p-1"
+        className="mb-5 h-auto w-fit max-w-full flex-wrap justify-start gap-1 overflow-visible bg-transparent p-1 print:hidden"
         aria-label={t("production.viewTabs")}
       >
         <TabsTrigger value="board">{t("production.boardTab")}</TabsTrigger>

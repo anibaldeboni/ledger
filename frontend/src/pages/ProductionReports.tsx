@@ -1,17 +1,20 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Download } from "lucide-react";
+import { Download, FileText, List } from "lucide-react";
+import { Window as WailsWindow } from "@wailsio/runtime";
 import { LedgerService } from "../../bindings/ledger";
 import type { ProductionReport } from "../../bindings/ledger/internal/domain/models";
 import { PageHeader } from "../components/page-header";
 import { Button } from "../components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { useActionError, useSubmission } from "../lib/hooks";
 import { buildProductionReportCsv, buildProductionReportRange, type ProductionReportCsvLabels } from "../lib/production-report";
+import ProductionReportCharts from "./ProductionReportCharts";
 import ProductionReportOrderCard from "./ProductionReportOrderCard";
+import ProductionReportSummary from "./ProductionReportSummary";
 
 export default function ProductionReports() {
   const { t, i18n } = useTranslation();
@@ -20,6 +23,7 @@ export default function ProductionReports() {
   const [endDate, setEndDate] = useState("");
   const [periodError, setPeriodError] = useState<string | null>(null);
   const [report, setReport] = useState<ProductionReport | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [actionError, setActionError, clearActionError] = useActionError();
   const { busy, run } = useSubmission();
 
@@ -56,6 +60,14 @@ export default function ProductionReports() {
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
+  async function exportPdf() {
+    try {
+      await WailsWindow.Print();
+    } catch {
+      window.print();
+    }
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -63,7 +75,7 @@ export default function ProductionReports() {
         description={t("production.reports.description")}
       />
 
-      <form className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={generate}>
+      <form className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end print:hidden" onSubmit={generate}>
         <FieldGroup className="grid gap-4 sm:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="production-report-start">{t("production.reports.startDate")}</FieldLabel>
@@ -114,45 +126,62 @@ export default function ProductionReports() {
 
       {actionError ? <p className="text-sm text-destructive" role="alert">{actionError}</p> : null}
       {report ? (
-        <>
-          <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
-            {t("production.reports.selectedPeriod", { start: startDate, end: endDate })}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Card size="sm">
-              <CardHeader>
-                <CardDescription>{t("production.reports.completedOrderCount")}</CardDescription>
-                <CardTitle>{report.orders?.length ?? 0}</CardTitle>
-              </CardHeader>
-            </Card>
-            <Card size="sm">
-              <CardHeader>
-                <CardDescription>{t("production.reports.cancelledOrderCount")}</CardDescription>
-                <CardTitle>{report.cancelledOrderCount}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">{t("production.reports.cancelledOrderExplanation")}</p>
-              </CardContent>
-            </Card>
-          </div>
-          <div className="flex justify-end">
-            <Button type="button" variant="outline" size="lg" className="min-h-11" onClick={exportCsv}>
-              <Download data-icon="inline-start" aria-hidden="true" />
-              {t("production.reports.exportCsv")}
-            </Button>
-          </div>
-          {report.orders?.length ? (
-            <div className="grid gap-4">
-              {report.orders.map((order) => (
-                <ProductionReportOrderCard key={order.orderId} order={order} locale={locale} />
-              ))}
+        <div className="grid gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
+              {t("production.reports.selectedPeriod", { start: startDate, end: endDate })}
+            </p>
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <Button type="button" variant="outline" size="lg" className="min-h-11" onClick={exportCsv}>
+                <Download data-icon="inline-start" aria-hidden="true" />
+                {t("production.reports.exportCsv")}
+              </Button>
+              <Button type="button" variant="outline" size="lg" className="min-h-11" onClick={() => void exportPdf()}>
+                <FileText data-icon="inline-start" aria-hidden="true" />
+                {t("production.reports.exportPdf")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="min-h-11"
+                onClick={() => setDetailsOpen(true)}
+              >
+                <List data-icon="inline-start" aria-hidden="true" />
+                {t("production.reports.viewDetails")}
+              </Button>
             </div>
-          ) : (
+          </div>
+
+          <ProductionReportSummary report={report} locale={locale} />
+          <ProductionReportCharts report={report} startDate={startDate} endDate={endDate} locale={locale} />
+
+          {report.orders?.length ? null : (
             <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground" role="status">
               {t("production.reports.noCompletedOrders")}
             </div>
           )}
-        </>
+
+          <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+            <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-4xl print:hidden">
+              <DialogHeader>
+                <DialogTitle>{t("production.reports.detailsTitle")}</DialogTitle>
+                <DialogDescription>
+                  {t("production.reports.detailsDescription", { start: startDate, end: endDate })}
+                </DialogDescription>
+              </DialogHeader>
+              {report.orders?.length ? (
+                <div className="grid gap-4">
+                  {report.orders.map((order) => (
+                    <ProductionReportOrderCard key={order.orderId} order={order} locale={locale} />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t("production.reports.noCompletedOrders")}</p>
+              )}
+            </DialogContent>
+          </Dialog>
+        </div>
       ) : null}
     </div>
   );
