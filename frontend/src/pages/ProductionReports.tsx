@@ -8,7 +8,7 @@ import type { ProductionReport } from "../../bindings/ledger/internal/domain/mod
 import { PageHeader } from "../components/page-header";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "../components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { useActionError, useSubmission } from "../lib/hooks";
 import { buildProductionReportCsv, buildProductionReportRange, type ProductionReportCsvLabels } from "../lib/production-report";
@@ -75,53 +75,53 @@ export default function ProductionReports() {
         description={t("production.reports.description")}
       />
 
-      <form className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end print:hidden" onSubmit={generate}>
-        <FieldGroup className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="production-report-start">{t("production.reports.startDate")}</FieldLabel>
-            <Input
-              id="production-report-start"
-              name="production-report-start"
-              type="date"
-              autoComplete="off"
-              value={startDate}
-              onChange={(event) => {
-                setStartDate(event.target.value);
-                setReport(null);
-                setPeriodError(null);
-                clearActionError();
-              }}
-              className="h-11"
-              disabled={busy}
-              required
-            />
-          </Field>
-          <Field data-invalid={Boolean(periodError)}>
-            <FieldLabel htmlFor="production-report-end">{t("production.reports.endDate")}</FieldLabel>
-            <Input
-              id="production-report-end"
-              name="production-report-end"
-              type="date"
-              autoComplete="off"
-              value={endDate}
-              onChange={(event) => {
-                setEndDate(event.target.value);
-                setReport(null);
-                setPeriodError(null);
-                clearActionError();
-              }}
-              className="h-11"
-              disabled={busy}
-              aria-invalid={Boolean(periodError)}
-              required
-            />
-            <FieldDescription>{t("production.reports.endDateInclusive")}</FieldDescription>
-            {periodError ? <FieldError>{periodError}</FieldError> : null}
-          </Field>
-        </FieldGroup>
-        <Button type="submit" size="lg" className="min-h-11" disabled={busy || !startDate || !endDate}>
+      <form className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end print:hidden" onSubmit={generate}>
+        <Field className="w-full sm:w-fit">
+          <FieldLabel htmlFor="production-report-start">{t("production.reports.startDate")}</FieldLabel>
+          <Input
+            id="production-report-start"
+            name="production-report-start"
+            type="date"
+            autoComplete="off"
+            value={startDate}
+            onChange={(event) => {
+              setStartDate(event.target.value);
+              setReport(null);
+              setPeriodError(null);
+              clearActionError();
+            }}
+            className="h-11"
+            disabled={busy}
+            required
+          />
+        </Field>
+        <Field className="w-full sm:w-fit" data-invalid={Boolean(periodError)}>
+          <FieldLabel htmlFor="production-report-end">{t("production.reports.endDate")}</FieldLabel>
+          <Input
+            id="production-report-end"
+            name="production-report-end"
+            type="date"
+            autoComplete="off"
+            value={endDate}
+            onChange={(event) => {
+              setEndDate(event.target.value);
+              setReport(null);
+              setPeriodError(null);
+              clearActionError();
+            }}
+            className="h-11"
+            disabled={busy}
+            aria-invalid={Boolean(periodError)}
+            required
+          />
+        </Field>
+        <Button type="submit" size="lg" className="min-h-11 w-fit" disabled={busy || !startDate || !endDate}>
           {busy ? t("production.reports.generating") : t("production.reports.generate")}
         </Button>
+        <div className="grid w-full basis-full gap-1">
+          <FieldDescription>{t("production.reports.endDateInclusive")}</FieldDescription>
+          {periodError ? <FieldError>{periodError}</FieldError> : null}
+        </div>
       </form>
 
       {actionError ? <p className="text-sm text-destructive" role="alert">{actionError}</p> : null}
