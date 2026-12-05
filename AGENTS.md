@@ -1,7 +1,7 @@
 # Stack
 
 Backend: Golang
-Frontend: React + Tailwind
+Frontend: React + Tailwind + shadcn
 App package: Wails 3
 
 # Skills
@@ -14,4 +14,4 @@ Wails3 development and best practices use `wails3`
 
 # Testing
 
-Running make starts the wails3 mcp and the app. You should use this MCP to interact with the app and test the UI
+Running `make dev` starts the wails3 mcp and the app. You should use this MCP to interact with the app and test the UI
