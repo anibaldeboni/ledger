@@ -4,6 +4,7 @@ import { Calculator, Factory, Moon, Settings as SettingsIcon, Sun } from "lucide
 import appIcon from "../../assets/app.png";
 import { languageOptions } from "./i18n";
 import { Button } from "./components/ui/button";
+import { Field, FieldLabel } from "./components/ui/field";
 import { NativeSelect } from "./components/ui/native-select";
 import ProductionWorkspace from "./pages/ProductionWorkspace";
 import Quotes from "./pages/Quotes";
@@ -106,11 +107,13 @@ export default function App() {
             {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
             <span>{t(themeAction)}</span>
           </Button>
-          <label
-            className="grid w-full max-w-xs gap-1 text-sm text-muted-foreground"
-            htmlFor="language-select"
-          >
-            <span>{t("language.label")}</span>
+          <Field className="w-full max-w-xs gap-1">
+            <FieldLabel
+              htmlFor="language-select"
+              className="font-normal text-muted-foreground"
+            >
+              {t("language.label")}
+            </FieldLabel>
             <NativeSelect
               id="language-select"
               value={i18n.resolvedLanguage ?? i18n.language}
@@ -122,7 +125,7 @@ export default function App() {
                 </option>
               ))}
             </NativeSelect>
-          </label>
+          </Field>
         </div>
       </nav>
       <main id="main-content" className="min-h-0 min-w-0 px-4 py-6 sm:px-6 sm:py-8 md:overflow-y-auto lg:px-8 print:overflow-visible print:p-0">

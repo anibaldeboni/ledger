@@ -421,36 +421,41 @@ function TicketCard({
               <ul className="mt-1 grid gap-1 px-1 pb-1">
                 {filaments.map((filament, index) => (
                   <li key={`${filament.filamentId}:${index}`}>
-                    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-background/40">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <Checkbox
-                          checked={filament.printed}
-                          disabled={busy}
-                          onCheckedChange={(checked) => {
-                            void onToggleFilament(
-                              ticket.id,
-                              filament.filamentId,
-                              checked === true,
-                            );
-                          }}
-                        />
-                        <span
-                          className={
-                            filament.printed
-                              ? "min-w-0 break-words text-muted-foreground line-through"
-                              : "min-w-0 break-words"
-                          }
-                        >
+                    <Field
+                      orientation="horizontal"
+                      className="min-h-11 gap-3 rounded-md px-2 py-2 hover:bg-background/40"
+                    >
+                      <Checkbox
+                        id={`filament-${ticket.id}-${filament.filamentId}-${index}`}
+                        checked={filament.printed}
+                        disabled={busy}
+                        onCheckedChange={(checked) => {
+                          void onToggleFilament(
+                            ticket.id,
+                            filament.filamentId,
+                            checked === true,
+                          );
+                        }}
+                      />
+                      <FieldLabel
+                        htmlFor={`filament-${ticket.id}-${filament.filamentId}-${index}`}
+                        className={`min-w-0 cursor-pointer font-normal ${
+                          filament.printed
+                            ? "text-muted-foreground line-through"
+                            : ""
+                        }`}
+                      >
+                        <span className="min-w-0 break-words">
                           {filament.name}
                         </span>
-                      </span>
+                      </FieldLabel>
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                         {filament.weightG.toLocaleString(locale, {
                           maximumFractionDigits: 1,
                         })}{" "}
                         g
                       </span>
-                    </label>
+                    </Field>
                   </li>
                 ))}
               </ul>

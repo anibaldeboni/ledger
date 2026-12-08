@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import { PageHeader } from "../components/page-header";
+import { ColorSwatch } from "../components/color-swatch";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
@@ -471,11 +472,7 @@ function FilamentsSection({ refreshKey }: { refreshKey: number }) {
                 {(list.data ?? []).map((f) => (
                   <TableRow key={f.id}>
                     <TableCell>
-                      <span
-                        className="block size-4 rounded-full border border-border"
-                        style={{ backgroundColor: f.color || undefined }}
-                        aria-hidden="true"
-                      />
+                      <ColorSwatch color={f.color} />
                     </TableCell>
                     <TableCell className="font-medium">{f.name}</TableCell>
                     <TableCell className="text-muted-foreground">{f.material || "—"}</TableCell>

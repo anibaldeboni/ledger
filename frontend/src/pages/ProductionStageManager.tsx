@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
 import type { ProductionColumn } from "../../bindings/ledger/internal/domain/models";
 import { Card, CardContent, CardHeader } from "../components/ui/card";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
@@ -164,9 +165,9 @@ function StageEditor({
             <Trash2 data-icon="inline-start" aria-hidden="true" />
           </Button>
           {completionStage ? (
-            <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+            <Badge variant="secondary" className="h-auto px-2 py-1">
               {t("production.columns.protected")}
-            </span>
+            </Badge>
           ) : null}
         </div>
       </form>

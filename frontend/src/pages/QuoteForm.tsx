@@ -10,6 +10,7 @@ import {
   type Tariff,
 } from "../../bindings/ledger/internal/domain/models";
 import { PageHeader } from "../components/page-header";
+import { ColorSwatch } from "../components/color-swatch";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
@@ -362,11 +363,7 @@ export default function QuoteForm({
                     {t("quoteForm.options.chooseFilament")}
                   </FieldLabel>
                   <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      className="size-4 shrink-0 rounded-full border border-border"
-                      style={fil?.color ? { backgroundColor: fil.color } : undefined}
-                      aria-hidden="true"
-                    />
+                    <ColorSwatch color={fil?.color} />
                     <NativeSelect
                       id={`quote-filament-${i}`}
                       value={p.filamentId}
