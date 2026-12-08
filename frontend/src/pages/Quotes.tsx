@@ -19,6 +19,7 @@ import type {
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
 import { Alert, AlertDescription } from "../components/ui/alert";
+import { IconButton } from "../components/icon-button";
 import { Button } from "../components/ui/button";
 import {
   Field,
@@ -167,7 +168,6 @@ export default function Quotes({
               size="lg"
               className="min-h-11"
               aria-label={t("quotes.create")}
-              title={t("quotes.create")}
               onClick={onNew}
             >
               <Plus data-icon="inline-start" aria-hidden="true" />
@@ -241,21 +241,18 @@ export default function Quotes({
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <Button
+                      <IconButton
                         type="button"
                         variant="ghost"
                         size="icon-lg"
                         className="size-11"
-                        aria-label={t("common.editItem", {
-                          item: t("quotes.item", { name: q.name }),
-                        })}
-                        title={t("common.editItem", {
+                        label={t("common.editItem", {
                           item: t("quotes.item", { name: q.name }),
                         })}
                         onClick={() => onEdit(q.id)}
                       >
                         <Pencil aria-hidden="true" />
-                      </Button>
+                      </IconButton>
                       <QuoteOrderPopover
                         quote={q}
                         orders={productionOrders.data ?? []}
@@ -264,37 +261,31 @@ export default function Quotes({
                         onRefreshOrders={productionOrders.reload}
                       />
                       {confirmId === q.id ? (
-                        <Button
+                        <IconButton
                           type="button"
                           variant="destructive"
                           size="icon-lg"
                           className="size-11"
-                          aria-label={t("common.confirmDeleteItem", {
-                            item: t("quotes.item", { name: q.name }),
-                          })}
-                          title={t("common.confirmDeleteItem", {
+                          label={t("common.confirmDeleteItem", {
                             item: t("quotes.item", { name: q.name }),
                           })}
                           onClick={() => remove(q.id)}
                         >
                           <Check aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                       ) : (
-                        <Button
+                        <IconButton
                           type="button"
                           variant="destructive"
                           size="icon-lg"
                           className="size-11"
-                          aria-label={t("common.deleteItem", {
-                            item: t("quotes.item", { name: q.name }),
-                          })}
-                          title={t("common.deleteItem", {
+                          label={t("common.deleteItem", {
                             item: t("quotes.item", { name: q.name }),
                           })}
                           onClick={() => setConfirmId(q.id)}
                         >
                           <Trash2 aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                       )}
                     </div>
                   </TableCell>
@@ -437,16 +428,18 @@ function QuoteOrderPopover({
 
   return (
     <Popover open={open} onOpenChange={changeOpen}>
-      <Button asChild variant="outline" size="icon-lg" className="size-11">
-        <PopoverTrigger
-          type="button"
-          aria-label={t("quotes.addToOrder", { quote: quote.name })}
-          title={t("quotes.addToOrder", { quote: quote.name })}
-          disabled={busy}
-        >
+      <IconButton
+        asChild
+        variant="outline"
+        size="icon-lg"
+        className="size-11"
+        label={t("quotes.addToOrder", { quote: quote.name })}
+        disabled={busy}
+      >
+        <PopoverTrigger type="button">
           <Send aria-hidden="true" />
         </PopoverTrigger>
-      </Button>
+      </IconButton>
       <PopoverContent
         className="max-h-[calc(100vh-2rem)] w-80 max-w-[calc(100vw-2rem)] gap-4 overflow-y-auto p-4"
         side="bottom"
@@ -513,16 +506,12 @@ function QuoteOrderPopover({
                         {order.title}
                       </FieldLabel>
                       <div className="flex shrink-0 items-center gap-1">
-                        <Button
+                        <IconButton
                           type="button"
                           variant="ghost"
                           size="icon-sm"
                           className="size-6 hover:text-destructive disabled:text-foreground/50"
-                          aria-label={t("quotes.decreaseExecution", {
-                            quote: quote.name,
-                            order: order.title,
-                          })}
-                          title={t("quotes.decreaseExecution", {
+                          label={t("quotes.decreaseExecution", {
                             quote: quote.name,
                             order: order.title,
                           })}
@@ -530,7 +519,7 @@ function QuoteOrderPopover({
                           onClick={() => changeCount(order, -1)}
                         >
                           <Minus aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                         <Input
                           id={countId}
                           name={countId}
@@ -544,16 +533,12 @@ function QuoteOrderPopover({
                           className="h-10 w-10 shrink-0 px-0 text-center tabular-nums"
                           disabled={busy || ordersLoading}
                         />
-                        <Button
+                        <IconButton
                           type="button"
                           variant="ghost"
                           size="icon-sm"
                           className="size-6 hover:text-primary disabled:text-foreground/50"
-                          aria-label={t("quotes.increaseExecution", {
-                            quote: quote.name,
-                            order: order.title,
-                          })}
-                          title={t("quotes.increaseExecution", {
+                          label={t("quotes.increaseExecution", {
                             quote: quote.name,
                             order: order.title,
                           })}
@@ -561,7 +546,7 @@ function QuoteOrderPopover({
                           onClick={() => changeCount(order, 1)}
                         >
                           <Plus aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                       </div>
                     </Field>
                   );
@@ -593,17 +578,16 @@ function QuoteOrderPopover({
                 }}
               />
             </Field>
-            <Button
+            <IconButton
               type="submit"
               variant="default"
               size="icon"
               className="size-11 shrink-0"
-              aria-label={t("quotes.createOrderAndAddTooltip")}
-              title={t("quotes.createOrderAndAddTooltip")}
+              label={t("quotes.createOrderAndAddTooltip")}
               disabled={busy || !newOrderName.trim()}
             >
               <BetweenHorizontalStart aria-hidden="true" />
-            </Button>
+            </IconButton>
           </FieldGroup>
         </form>
         {status ? (

@@ -11,10 +11,12 @@ import {
 } from "../../bindings/ledger/internal/domain/models";
 import { PageHeader } from "../components/page-header";
 import { ColorSwatch } from "../components/color-swatch";
+import { IconButton } from "../components/icon-button";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { NativeSelect } from "../components/ui/native-select";
 import { brl } from "../lib/format";
 import { parseNum } from "../lib/format";
@@ -391,22 +393,26 @@ export default function QuoteForm({
                 </Field>
                 <Field data-invalid={invalidTime || undefined}>
                   <FieldLabel htmlFor={`quote-duration-${i}`}>{t("quoteForm.fields.duration")}</FieldLabel>
-                  <Input
-                    id={`quote-duration-${i}`}
-                    className="h-11"
-                    aria-invalid={invalidTime}
-                    value={p.time}
-                    placeholder="1h57m"
-                    title={t("quoteForm.printTimeHint")}
-                    spellCheck={false}
-                    onChange={(e) =>
-                      setPlates((ps) =>
-                        ps.map((row, j) =>
-                          j === i ? { ...row, time: e.target.value } : row,
-                        ),
-                      )
-                    }
-                  />
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Input
+                        id={`quote-duration-${i}`}
+                        className="h-11"
+                        aria-invalid={invalidTime}
+                        value={p.time}
+                        placeholder="1h57m"
+                        spellCheck={false}
+                        onChange={(e) =>
+                          setPlates((ps) =>
+                            ps.map((row, j) =>
+                              j === i ? { ...row, time: e.target.value } : row,
+                            ),
+                          )
+                        }
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent>{t("quoteForm.printTimeHint")}</TooltipContent>
+                  </Tooltip>
                 </Field>
                 <Field data-invalid={invalidWeight || undefined}>
                   <FieldLabel htmlFor={`quote-weight-${i}`}>{t("quoteForm.fields.weight")}</FieldLabel>
@@ -426,32 +432,30 @@ export default function QuoteForm({
                     }
                   />
                 </Field>
-                <Button
+                <IconButton
                   type="button"
                   variant="destructive"
                   size="icon-lg"
                   className="size-11 justify-self-end"
-                  aria-label={t("quoteForm.removeFilament")}
-                  title={t("quoteForm.removeFilament")}
+                  label={t("quoteForm.removeFilament")}
                   onClick={() => setPlates((ps) => ps.filter((_, j) => j !== i))}
                 >
                   <Trash2 aria-hidden="true" />
-                </Button>
+                </IconButton>
               </div>
             );
           })}
           <div className="flex flex-wrap items-center gap-3">
-            <Button
+            <IconButton
               type="button"
               variant="outline"
               size="icon-lg"
               className="size-11"
-              aria-label={t("quoteForm.addFilament")}
-              title={t("quoteForm.addFilament")}
+              label={t("quoteForm.addFilament")}
               onClick={() => setPlates((ps) => [...ps, { ...emptyPlate }])}
             >
               <Plus aria-hidden="true" />
-            </Button>
+            </IconButton>
             {plates.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("quoteForm.needFilament")}</p>
             ) : null}
@@ -503,30 +507,28 @@ export default function QuoteForm({
                   }
                 />
               </Field>
-              <Button
+              <IconButton
                 type="button"
                 variant="destructive"
                 size="icon-lg"
                 className="size-11 justify-self-end"
-                aria-label={t("quoteForm.removeCost")}
-                title={t("quoteForm.removeCost")}
+                label={t("quoteForm.removeCost")}
                 onClick={() => setFixed((fs) => fs.filter((_, j) => j !== i))}
               >
                 <Trash2 aria-hidden="true" />
-              </Button>
+              </IconButton>
             </div>
           ))}
-          <Button
+          <IconButton
             type="button"
             variant="outline"
             size="icon-lg"
             className="size-11"
-            title={t("quoteForm.addCost")}
-            aria-label={t("quoteForm.addCost")}
+            label={t("quoteForm.addCost")}
             onClick={() => setFixed((fs) => [...fs, { categoryId: 0, value: "" }])}
           >
             <Plus aria-hidden="true" />
-          </Button>
+          </IconButton>
           <FieldGroup className="grid gap-4 border-t border-border pt-4 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end">
             <Field>
               <FieldLabel htmlFor="quote-new-category">{t("quoteForm.fields.newCategory")}</FieldLabel>

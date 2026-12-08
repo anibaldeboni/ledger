@@ -25,7 +25,9 @@ import type {
 import { brl } from "../lib/format";
 import { getProductionOrderTotal } from "../lib/production-board";
 import { Badge } from "../components/ui/badge";
+import { IconButton } from "../components/icon-button";
 import { Button } from "../components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { Checkbox } from "../components/ui/checkbox";
 import {
   Collapsible,
@@ -144,17 +146,23 @@ export default function ProductionLane({
             data-icon="inline-start"
             aria-hidden="true"
           />
-          <span
-            className="min-w-0 break-words"
-            title={t("production.createdAt", {
-              date: formatTimestamp(order.createdAt, locale),
-            })}
-            aria-label={t("production.createdAt", {
-              date: formatTimestamp(order.createdAt, locale),
-            })}
-          >
-            {formatTimestamp(order.createdAt, locale)}
-          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                className="min-w-0 break-words"
+                aria-label={t("production.createdAt", {
+                  date: formatTimestamp(order.createdAt, locale),
+                })}
+              >
+                {formatTimestamp(order.createdAt, locale)}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t("production.createdAt", {
+                date: formatTimestamp(order.createdAt, locale),
+              })}
+            </TooltipContent>
+          </Tooltip>
         </p>
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
           <RotateCcwClock
@@ -163,17 +171,23 @@ export default function ProductionLane({
             data-icon="inline-start"
             aria-hidden="true"
           />
-          <span
-            className="min-w-0 break-words"
-            title={t("production.updatedAt", {
-              date: formatTimestamp(order.updatedAt, locale),
-            })}
-            aria-label={t("production.updatedAt", {
-              date: formatTimestamp(order.updatedAt, locale),
-            })}
-          >
-            {formatTimestamp(order.updatedAt, locale)}
-          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                className="min-w-0 break-words"
+                aria-label={t("production.updatedAt", {
+                  date: formatTimestamp(order.updatedAt, locale),
+                })}
+              >
+                {formatTimestamp(order.updatedAt, locale)}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t("production.updatedAt", {
+                date: formatTimestamp(order.updatedAt, locale),
+              })}
+            </TooltipContent>
+          </Tooltip>
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
           {t("production.ticketCount", { count: tickets.length })}
@@ -467,21 +481,18 @@ function TicketCard({
         <div className="flex justify-end">
           <DropdownMenu open={moveMenuOpen} onOpenChange={setMoveMenuOpen}>
             <DropdownMenuTrigger asChild>
-              <Button
+              <IconButton
                 type="button"
                 variant="ghost"
                 size="icon-lg"
                 className="size-11"
-                aria-label={t("production.moveTicketLabel", {
-                  quote: ticket.quoteName,
-                })}
-                title={t("production.moveTicketLabel", {
+                label={t("production.moveTicketLabel", {
                   quote: ticket.quoteName,
                 })}
                 disabled={busy || movableColumns.length === 0}
               >
                 <ArrowLeftRight aria-hidden="true" />
-              </Button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"

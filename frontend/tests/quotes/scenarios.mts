@@ -73,16 +73,16 @@ const deleteAction = quotePage.indexOf("{confirmId === q.id ? (", addAction);
 assert.ok(editAction < addAction && addAction < deleteAction, "the Send action sits immediately after edit and before delete");
 assert.match(
   quotePage,
-  /<Button asChild variant="outline" size="icon-lg" className="size-11">\s*<PopoverPrimitive\.Trigger[\s\S]*?aria-label=\{t\("quotes\.addToOrder"/,
-  "the Send trigger is accessible and meets the shared action touch target",
+  /<IconButton\s+asChild\s+variant="outline"\s+size="icon-lg"\s+className="size-11"\s+label=\{t\("quotes\.addToOrder"[\s\S]*?<PopoverTrigger type="button">/,
+  "the Send trigger exposes its tooltip and meets the shared action touch target",
 );
-assert.match(quotePage, /<PopoverPrimitive\.Portal>[\s\S]*?<PopoverPrimitive\.Content[\s\S]*?align="end"/, "the popover is portaled and aligned to its trigger");
+assert.match(quotePage, /<PopoverContent[\s\S]*?align="end"/, "the popover is aligned to its trigger through the shared component");
 assert.match(
   quotePage,
-  /<PopoverPrimitive\.Content[\s\S]*?quotes\.orderSearchPlaceholder[\s\S]*?quotes\.openOrders/,
+  /<PopoverContent[\s\S]*?quotes\.orderSearchPlaceholder[\s\S]*?quotes\.openOrders/,
   "the popover exposes its order search and open-orders section",
 );
-assert.match(quotePage, /max-w-\[calc\(100vw-2rem\)\][\s\S]*?bg-popover/, "the popover uses responsive Tailwind styling");
+assert.match(quotePage, /max-w-\[calc\(100vw-2rem\)\]/, "the popover uses responsive Tailwind styling");
 assert.match(
   quotePage,
   /const openOrders = orders\.filter\([\s\S]*?!order\.completedAt[\s\S]*?!order\.archivedAt[\s\S]*?\);/,
@@ -172,7 +172,7 @@ assert.match(
 );
 assert.match(
   quotePage,
-  /title=\{t\("quotes\.createOrderAndAddTooltip"\)\}/,
+  /label=\{t\("quotes\.createOrderAndAddTooltip"\)\}/,
   "the new-order action exposes its tooltip",
 );
 

@@ -207,12 +207,12 @@ assert.match(laneText, /t\("production\.orderTotal"\)/, "the order total has a l
 assert.match(laneText, /brl\(orderTotal,\s*locale\)/, "the order total uses the app's currency formatter");
 assert.match(
   laneText,
-  /<p className="mt-2 flex items-center gap-1\.5 text-xs text-muted-foreground">\s*<ShieldPlus[\s\S]*?className="shrink-0"[\s\S]*?aria-hidden="true"[\s\S]*?\/>\s*<span\s+className="min-w-0 break-words"[\s\S]*?formatTimestamp\(order\.createdAt, locale\)\}/,
+  /<p className="mt-2 flex items-center gap-1\.5 text-xs text-muted-foreground">\s*<ShieldPlus[\s\S]*?className="shrink-0"[\s\S]*?aria-hidden="true"[\s\S]*?\/>\s*<Tooltip>[\s\S]*?<span\s+className="min-w-0 break-words"[\s\S]*?formatTimestamp\(order\.createdAt, locale\)\}/,
   "the creation date sits beside its icon",
 );
 assert.match(
   laneText,
-  /<p className="mt-2 flex items-center gap-1\.5 text-xs text-muted-foreground">\s*<RotateCcwClock[\s\S]*?className="shrink-0"[\s\S]*?aria-hidden="true"[\s\S]*?\/>\s*<span\s+className="min-w-0 break-words"[\s\S]*?formatTimestamp\(order\.updatedAt, locale\)\}/,
+  /<p className="mt-2 flex items-center gap-1\.5 text-xs text-muted-foreground">\s*<RotateCcwClock[\s\S]*?className="shrink-0"[\s\S]*?aria-hidden="true"[\s\S]*?\/>\s*<Tooltip>[\s\S]*?<span\s+className="min-w-0 break-words"[\s\S]*?formatTimestamp\(order\.updatedAt, locale\)\}/,
   "the update date sits beside its icon",
 );
 assert.match(
@@ -288,7 +288,7 @@ const ticketCardText = laneText.slice(laneText.indexOf("function TicketCard("));
 assert.match(ticketCardText, /ArrowLeftRight/, "each ticket uses the stage-move icon");
 assert.match(
   ticketCardText,
-  /<DropdownMenuTrigger asChild>\s*<Button(?=[^>]*\bvariant="ghost")(?=[^>]*\bsize="icon-lg")(?=[^>]*\bclassName="size-11")[^>]*>/,
+  /<DropdownMenuTrigger asChild>\s*<IconButton(?=[^>]*\bvariant="ghost")(?=[^>]*\bsize="icon-lg")(?=[^>]*\bclassName="size-11")[^>]*>/,
   "the stage menu trigger receives the shared touch-target styling",
 );
 assert.match(ticketCardText, /<DropdownMenuContent[\s\S]*?align="end"/, "the stage menu escapes the board's scroll clipping");
@@ -296,7 +296,7 @@ assert.match(ticketCardText, /<DropdownMenuItem[\s\S]*?onSelect=/, "each destina
 assert.doesNotMatch(ticketCardText, /PopoverPrimitive/, "the hand-rolled Radix popover is replaced by the shadcn menu");
 assert.match(ticketCardText, /columns\.filter\(\s*\(column\)\s*=>\s*column\.id\s*!==\s*ticket\.columnId,?\s*\)/, "the stage menu lists only destination stages");
 assert.match(ticketCardText, /onMoveTicket\(\s*orderId,\s*ticket\.id,\s*column\.id\s*\)/, "choosing a destination moves the ticket");
-assert.match(ticketCardText, /aria-label=\{t\(\s*"production\.moveTicketLabel"/, "the icon-only trigger has an accessible name");
+assert.match(ticketCardText, /label=\{t\(\s*"production\.moveTicketLabel"/, "the icon-only trigger has an accessible name");
 assert.doesNotMatch(ticketCardText, /production-ticket-stage-select|<select\b/, "the visible move select is removed");
 assert.match(ticketCardText, /className="w-auto min-w-48 max-w-\[min\(20rem,calc\(100vw-2rem\)\)\]"/, "the portaled stage menu is responsive and uses semantic colors");
 assert.match(ticketCardText, /<DropdownMenuItem[\s\S]*?className="min-h-11 whitespace-normal"/, "stage actions remain touch-friendly and readable");

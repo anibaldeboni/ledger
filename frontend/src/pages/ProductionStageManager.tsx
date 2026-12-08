@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
 import type { ProductionColumn } from "../../bindings/ledger/internal/domain/models";
 import { Card, CardContent, CardHeader } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
+import { IconButton } from "../components/icon-button";
 import { Button } from "../components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
@@ -124,46 +125,44 @@ function StageEditor({
           </Field>
         </FieldGroup>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
+          <IconButton
             type="button"
             variant="ghost"
             size="icon-lg"
             className="size-11"
-            aria-label={t("production.columns.moveEarlier", { name: column.name })}
-            title={t("production.columns.moveEarlier", { name: column.name })}
+            label={t("production.columns.moveEarlier", { name: column.name })}
             disabled={busy || index === 0}
             onClick={() => onMove(index, -1)}
           >
             <ArrowUp data-icon="inline-start" aria-hidden="true" />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
             type="button"
             variant="ghost"
             size="icon-lg"
             className="size-11"
-            aria-label={t("production.columns.moveLater", { name: column.name })}
-            title={t("production.columns.moveLater", { name: column.name })}
+            label={t("production.columns.moveLater", { name: column.name })}
             disabled={busy || index === count - 1}
             onClick={() => onMove(index, 1)}
           >
             <ArrowDown data-icon="inline-start" aria-hidden="true" />
-          </Button>
+          </IconButton>
           <Button type="submit" variant="outline" size="lg" className="min-h-11" disabled={busy || !canSave}>
             <Save data-icon="inline-start" aria-hidden="true" />
             {t("common.save")}
           </Button>
-          <Button
+          <IconButton
             type="button"
             variant="destructive"
             size="icon-lg"
             className="size-11"
-            aria-label={t("production.columns.deleteLabel", { name: column.name })}
-            title={completionStage ? t("production.columns.completionProtected") : t("production.columns.deleteLabel", { name: column.name })}
+            label={t("production.columns.deleteLabel", { name: column.name })}
+            tooltip={completionStage ? t("production.columns.completionProtected") : t("production.columns.deleteLabel", { name: column.name })}
             disabled={busy || completionStage}
             onClick={() => onDelete(column)}
           >
             <Trash2 data-icon="inline-start" aria-hidden="true" />
-          </Button>
+          </IconButton>
           {completionStage ? (
             <Badge variant="secondary" className="h-auto px-2 py-1">
               {t("production.columns.protected")}

@@ -11,6 +11,7 @@ import {
 import { LedgerService } from "../../bindings/ledger";
 import { PageHeader } from "../components/page-header";
 import { ColorSwatch } from "../components/color-swatch";
+import { IconButton } from "../components/icon-button";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../components/ui/field";
@@ -40,13 +41,12 @@ function DeleteButton({
     ? t("common.confirmDeleteItem", { item })
     : t("common.deleteItem", { item });
   return (
-    <Button
+    <IconButton
+      label={label}
       type="button"
       variant="destructive"
       size="icon-lg"
       className="size-11"
-      aria-label={label}
-      title={label}
       onClick={() => {
         if (armed) onConfirm();
         else setArmed(true);
@@ -58,7 +58,7 @@ function DeleteButton({
       ) : (
         <Trash2 aria-hidden="true" />
       )}
-    </Button>
+    </IconButton>
   );
 }
 
@@ -166,13 +166,12 @@ function PrintersSection() {
                     <TableCell className="text-right tabular-nums">{p.powerWatts.toLocaleString(locale)}</TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
-                        <Button
+                        <IconButton
                           type="button"
                           variant="outline"
                           size="icon-lg"
                           className="size-11"
-                          aria-label={t("common.editItem", { item: t("settings.items.printer", { name: p.name }) })}
-                          title={t("common.editItem", { item: t("settings.items.printer", { name: p.name }) })}
+                          label={t("common.editItem", { item: t("settings.items.printer", { name: p.name }) })}
                           onClick={() =>
                             setForm({
                               id: p.id,
@@ -185,7 +184,7 @@ function PrintersSection() {
                           }
                         >
                           <Pencil aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                         <DeleteButton
                           item={t("settings.items.printer", { name: p.name })}
                           onConfirm={() => remove(p.id)}
@@ -338,17 +337,16 @@ function TariffsSection() {
                     <TableCell className="text-right tabular-nums">{brl(tariff.kwhPrice, locale)}</TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
-                        <Button
+                        <IconButton
                           type="button"
                           variant="outline"
                           size="icon-lg"
                           className="size-11"
-                          aria-label={t("common.editItem", { item: t("settings.items.tariff", { name: tariff.name }) })}
-                          title={t("common.editItem", { item: t("settings.items.tariff", { name: tariff.name }) })}
+                          label={t("common.editItem", { item: t("settings.items.tariff", { name: tariff.name }) })}
                           onClick={() => setForm({ id: tariff.id, name: tariff.name, kwh: String(tariff.kwhPrice) })}
                         >
                           <Pencil aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                         <DeleteButton
                           item={t("settings.items.tariff", { name: tariff.name })}
                           onConfirm={() => remove(tariff.id)}
@@ -482,13 +480,12 @@ function FilamentsSection({ refreshKey }: { refreshKey: number }) {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
-                        <Button
+                        <IconButton
                           type="button"
                           variant="outline"
                           size="icon-lg"
                           className="size-11"
-                          aria-label={t("common.editItem", { item: t("settings.items.filament", { name: f.name }) })}
-                          title={t("common.editItem", { item: t("settings.items.filament", { name: f.name }) })}
+                          label={t("common.editItem", { item: t("settings.items.filament", { name: f.name }) })}
                           onClick={() =>
                             setForm({
                               id: f.id,
@@ -500,7 +497,7 @@ function FilamentsSection({ refreshKey }: { refreshKey: number }) {
                           }
                         >
                           <Pencil aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                         <DeleteButton
                           item={t("settings.items.filament", { name: f.name })}
                           onConfirm={() => remove(f.id)}
@@ -655,41 +652,38 @@ function SpoolmanSection({ onImported }: { onImported: () => void }) {
             />
           </Field>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
+            <IconButton
               type="button"
               variant="outline"
               size="icon-lg"
               className="size-11"
-              title={t("settings.spoolman.save")}
-              aria-label={t("settings.spoolman.save")}
+              label={t("settings.spoolman.save")}
               onClick={persist}
             >
               <Save aria-hidden="true" />
-            </Button>
-            <Button
+            </IconButton>
+            <IconButton
               type="button"
               variant="outline"
               size="icon-lg"
               className="size-11"
-              title={t("settings.spoolman.testConnection")}
-              aria-label={t("settings.spoolman.testConnection")}
+              label={t("settings.spoolman.testConnection")}
               disabled={busy || !value.trim()}
               onClick={test}
             >
               <PhoneOutgoing aria-hidden="true" />
-            </Button>
-            <Button
+            </IconButton>
+            <IconButton
               type="button"
               variant="cta"
               size="icon-lg"
               className="size-11"
-              title={t("settings.spoolman.import")}
-              aria-label={t("settings.spoolman.import")}
+              label={t("settings.spoolman.import")}
               disabled={busy || !value.trim()}
               onClick={importSpools}
             >
               <CloudSync aria-hidden="true" />
-            </Button>
+            </IconButton>
           </div>
         </FieldGroup>
         <p className="text-sm text-muted-foreground">{t("settings.spoolman.hint")}</p>
@@ -761,17 +755,16 @@ function CostCategoriesSection() {
                     <TableCell className="text-right tabular-nums">{brl(c.defaultValue, locale)}</TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
-                        <Button
+                        <IconButton
                           type="button"
                           variant="outline"
                           size="icon-lg"
                           className="size-11"
-                          aria-label={t("common.editItem", { item: t("settings.items.category", { name: c.name }) })}
-                          title={t("common.editItem", { item: t("settings.items.category", { name: c.name }) })}
+                          label={t("common.editItem", { item: t("settings.items.category", { name: c.name }) })}
                           onClick={() => setForm({ id: c.id, name: c.name, value: String(c.defaultValue) })}
                         >
                           <Pencil aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                         <DeleteButton
                           item={t("settings.items.category", { name: c.name })}
                           onConfirm={() => remove(c.id)}
