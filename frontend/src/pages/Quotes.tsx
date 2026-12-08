@@ -11,7 +11,6 @@ import {
   Send,
   Trash2,
 } from "lucide-react";
-import { Popover as PopoverPrimitive } from "radix-ui";
 import { LedgerService } from "../../bindings/ledger";
 import type {
   ProductionOrder,
@@ -29,6 +28,11 @@ import {
   FieldSet,
 } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "../components/ui/popover";
 import { Separator } from "../components/ui/separator";
 import {
   Table,
@@ -432,205 +436,203 @@ function QuoteOrderPopover({
   }
 
   return (
-    <PopoverPrimitive.Root open={open} onOpenChange={changeOpen}>
+    <Popover open={open} onOpenChange={changeOpen}>
       <Button asChild variant="outline" size="icon-lg" className="size-11">
-        <PopoverPrimitive.Trigger
+        <PopoverTrigger
           type="button"
           aria-label={t("quotes.addToOrder", { quote: quote.name })}
           title={t("quotes.addToOrder", { quote: quote.name })}
           disabled={busy}
         >
           <Send aria-hidden="true" />
-        </PopoverPrimitive.Trigger>
+        </PopoverTrigger>
       </Button>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          className="z-50 flex max-h-[calc(100vh-2rem)] w-80 max-w-[calc(100vw-2rem)] flex-col gap-4 overflow-y-auto rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg"
-          side="bottom"
-          align="end"
-          sideOffset={6}
-        >
-          <FieldLabel className="text-sm font-semibold">
-            {t("quotes.sendItemToProduction")}
-          </FieldLabel>
-          <Separator />
-          <FieldGroup className="gap-3">
-            <Field>
-              <Input
-                id={`quote-order-search-${quote.id}`}
-                name={`quote-order-search-${quote.id}`}
-                type="search"
-                autoComplete="off"
-                placeholder={t("quotes.orderSearchPlaceholder")}
-                value={search}
-                disabled={busy || ordersLoading}
-                className="h-11"
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </Field>
-          </FieldGroup>
+      <PopoverContent
+        className="max-h-[calc(100vh-2rem)] w-80 max-w-[calc(100vw-2rem)] gap-4 overflow-y-auto p-4"
+        side="bottom"
+        align="end"
+        sideOffset={6}
+      >
+        <FieldLabel className="text-sm font-semibold">
+          {t("quotes.sendItemToProduction")}
+        </FieldLabel>
+        <Separator />
+        <FieldGroup className="gap-3">
+          <Field>
+            <Input
+              id={`quote-order-search-${quote.id}`}
+              name={`quote-order-search-${quote.id}`}
+              type="search"
+              autoComplete="off"
+              placeholder={t("quotes.orderSearchPlaceholder")}
+              value={search}
+              disabled={busy || ordersLoading}
+              className="h-11"
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </Field>
+        </FieldGroup>
 
-          <FieldSet className="gap-2">
-            {/* <FieldLegend variant="label">{t("quotes.openOrders")}</FieldLegend> */}
-            {ordersLoading && openOrders.length === 0 ? (
-              <p
-                className="text-sm text-muted-foreground"
-                role="status"
-                aria-live="polite"
-              >
-                {t("quotes.loadingOrders")}
-              </p>
-            ) : ordersError ? (
-              <FieldError>{ordersError}</FieldError>
-            ) : openOrders.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("quotes.noOpenOrders")}
-              </p>
-            ) : filteredOrders.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("quotes.noMatchingOrders")}
-              </p>
-            ) : (
-              <div className="max-h-48 overflow-y-auto pr-1">
-                <FieldGroup className="gap-1">
-                  {filteredOrders.map((order) => {
-                    const countId = `quote-${quote.id}-order-${order.id}-count`;
-                    const count = countFor(order);
-                    return (
-                      <Field
-                        key={order.id}
-                        orientation="horizontal"
-                        data-disabled={busy || ordersLoading || undefined}
-                        className="min-h-11 rounded-md px-2 hover:bg-accent/50"
-                      >
-                        <FieldLabel
-                          htmlFor={countId}
-                          className="min-h-11 min-w-0 flex-1 cursor-default items-center break-words"
-                        >
-                          {order.title}
-                        </FieldLabel>
-                        <div className="flex shrink-0 items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            className="size-6 hover:text-destructive disabled:text-foreground/50"
-                            aria-label={t("quotes.decreaseExecution", {
-                              quote: quote.name,
-                              order: order.title,
-                            })}
-                            title={t("quotes.decreaseExecution", {
-                              quote: quote.name,
-                              order: order.title,
-                            })}
-                            disabled={busy || ordersLoading || count === 0}
-                            onClick={() => changeCount(order, -1)}
-                          >
-                            <Minus aria-hidden="true" />
-                          </Button>
-                          <Input
-                            id={countId}
-                            name={countId}
-                            inputMode="numeric"
-                            readOnly
-                            value={count}
-                            aria-label={t("quotes.executionCount", {
-                              quote: quote.name,
-                              order: order.title,
-                            })}
-                            className="h-10 w-10 shrink-0 px-0 text-center tabular-nums"
-                            disabled={busy || ordersLoading}
-                          />
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            className="size-6 hover:text-primary disabled:text-foreground/50"
-                            aria-label={t("quotes.increaseExecution", {
-                              quote: quote.name,
-                              order: order.title,
-                            })}
-                            title={t("quotes.increaseExecution", {
-                              quote: quote.name,
-                              order: order.title,
-                            })}
-                            disabled={busy || ordersLoading}
-                            onClick={() => changeCount(order, 1)}
-                          >
-                            <Plus aria-hidden="true" />
-                          </Button>
-                        </div>
-                      </Field>
-                    );
-                  })}
-                </FieldGroup>
-              </div>
-            )}
-          </FieldSet>
-          <Separator />
-          <form onSubmit={createOrderAndAddQuote}>
-            <FieldGroup className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-              <Field>
-                <FieldLabel htmlFor={`quote-new-order-${quote.id}`}>
-                  {t("quotes.createOrderLabel")}
-                </FieldLabel>
-                <Input
-                  id={`quote-new-order-${quote.id}`}
-                  name={`quote-new-order-${quote.id}`}
-                  autoComplete="off"
-                  value={newOrderName}
-                  placeholder={t("quotes.createOrderPlaceholder")}
-                  disabled={busy}
-                  required
-                  className="h-11"
-                  onChange={(event) => {
-                    setNewOrderName(event.target.value);
-                    setStatus(null);
-                    clearActionError();
-                  }}
-                />
-              </Field>
-              <Button
-                type="submit"
-                variant="default"
-                size="icon"
-                className="size-11 shrink-0"
-                aria-label={t("quotes.createOrderAndAddTooltip")}
-                title={t("quotes.createOrderAndAddTooltip")}
-                disabled={busy || !newOrderName.trim()}
-              >
-                <BetweenHorizontalStart aria-hidden="true" />
-              </Button>
-            </FieldGroup>
-          </form>
-          {status ? (
+        <FieldSet className="gap-2">
+          {/* <FieldLegend variant="label">{t("quotes.openOrders")}</FieldLegend> */}
+          {ordersLoading && openOrders.length === 0 ? (
             <p
               className="text-sm text-muted-foreground"
               role="status"
               aria-live="polite"
             >
-              {status}
+              {t("quotes.loadingOrders")}
             </p>
-          ) : null}
-          {actionError ? (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {failure ? (
-                  <p className="font-medium">
-                    {t(
-                      failure.action === "add"
-                        ? "quotes.addToOrderFailed"
-                        : "quotes.removeFromOrderFailed",
-                      { quote: quote.name, order: failure.order.title },
-                    )}
-                  </p>
-                ) : null}
-                <p>{actionError}</p>
-              </AlertDescription>
+          ) : ordersError ? (
+            <FieldError>{ordersError}</FieldError>
+          ) : openOrders.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("quotes.noOpenOrders")}
+            </p>
+          ) : filteredOrders.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("quotes.noMatchingOrders")}
+            </p>
+          ) : (
+            <div className="max-h-48 overflow-y-auto pr-1">
+              <FieldGroup className="gap-1">
+                {filteredOrders.map((order) => {
+                  const countId = `quote-${quote.id}-order-${order.id}-count`;
+                  const count = countFor(order);
+                  return (
+                    <Field
+                      key={order.id}
+                      orientation="horizontal"
+                      data-disabled={busy || ordersLoading || undefined}
+                      className="min-h-11 rounded-md px-2 hover:bg-accent/50"
+                    >
+                      <FieldLabel
+                        htmlFor={countId}
+                        className="min-h-11 min-w-0 flex-1 cursor-default items-center break-words"
+                      >
+                        {order.title}
+                      </FieldLabel>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="size-6 hover:text-destructive disabled:text-foreground/50"
+                          aria-label={t("quotes.decreaseExecution", {
+                            quote: quote.name,
+                            order: order.title,
+                          })}
+                          title={t("quotes.decreaseExecution", {
+                            quote: quote.name,
+                            order: order.title,
+                          })}
+                          disabled={busy || ordersLoading || count === 0}
+                          onClick={() => changeCount(order, -1)}
+                        >
+                          <Minus aria-hidden="true" />
+                        </Button>
+                        <Input
+                          id={countId}
+                          name={countId}
+                          inputMode="numeric"
+                          readOnly
+                          value={count}
+                          aria-label={t("quotes.executionCount", {
+                            quote: quote.name,
+                            order: order.title,
+                          })}
+                          className="h-10 w-10 shrink-0 px-0 text-center tabular-nums"
+                          disabled={busy || ordersLoading}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="size-6 hover:text-primary disabled:text-foreground/50"
+                          aria-label={t("quotes.increaseExecution", {
+                            quote: quote.name,
+                            order: order.title,
+                          })}
+                          title={t("quotes.increaseExecution", {
+                            quote: quote.name,
+                            order: order.title,
+                          })}
+                          disabled={busy || ordersLoading}
+                          onClick={() => changeCount(order, 1)}
+                        >
+                          <Plus aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </Field>
+                  );
+                })}
+              </FieldGroup>
+            </div>
+          )}
+        </FieldSet>
+        <Separator />
+        <form onSubmit={createOrderAndAddQuote}>
+          <FieldGroup className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+            <Field>
+              <FieldLabel htmlFor={`quote-new-order-${quote.id}`}>
+                {t("quotes.createOrderLabel")}
+              </FieldLabel>
+              <Input
+                id={`quote-new-order-${quote.id}`}
+                name={`quote-new-order-${quote.id}`}
+                autoComplete="off"
+                value={newOrderName}
+                placeholder={t("quotes.createOrderPlaceholder")}
+                disabled={busy}
+                required
+                className="h-11"
+                onChange={(event) => {
+                  setNewOrderName(event.target.value);
+                  setStatus(null);
+                  clearActionError();
+                }}
+              />
+            </Field>
+            <Button
+              type="submit"
+              variant="default"
+              size="icon"
+              className="size-11 shrink-0"
+              aria-label={t("quotes.createOrderAndAddTooltip")}
+              title={t("quotes.createOrderAndAddTooltip")}
+              disabled={busy || !newOrderName.trim()}
+            >
+              <BetweenHorizontalStart aria-hidden="true" />
+            </Button>
+          </FieldGroup>
+        </form>
+        {status ? (
+          <p
+            className="text-sm text-muted-foreground"
+            role="status"
+            aria-live="polite"
+          >
+            {status}
+          </p>
+        ) : null}
+        {actionError ? (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {failure ? (
+                <p className="font-medium">
+                  {t(
+                    failure.action === "add"
+                      ? "quotes.addToOrderFailed"
+                      : "quotes.removeFromOrderFailed",
+                    { quote: quote.name, order: failure.order.title },
+                  )}
+                </p>
+              ) : null}
+              <p>{actionError}</p>
+            </AlertDescription>
             </Alert>
           ) : null}
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
+      </PopoverContent>
+    </Popover>
   );
 }
