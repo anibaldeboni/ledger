@@ -15,7 +15,6 @@ import {
 import { Alert, AlertDescription } from "../components/ui/alert";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader } from "../components/ui/empty";
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { NativeSelect } from "../components/ui/native-select";
@@ -32,6 +31,7 @@ import {
   TableRow,
 } from "../components/ui/table";
 import { PageHeader } from "../components/page-header";
+import { StatePanel } from "../components/state-panel";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import {
   filterAndSortProductionOrders,
@@ -99,26 +99,6 @@ type PendingAction =
       orderTitle: string;
       automatic: boolean;
     };
-
-function BoardState({
-  message,
-  busy = false,
-}: {
-  message: string;
-  busy?: boolean;
-}) {
-  return (
-    <Empty
-      className="rounded-xl border border-dashed border-border bg-card p-8"
-      role={busy ? "status" : undefined}
-      aria-busy={busy || undefined}
-    >
-      <EmptyHeader>
-        <EmptyDescription>{message}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
-}
 
 export default function ProductionBoard() {
   const { t, i18n } = useTranslation();
@@ -361,13 +341,13 @@ export default function ProductionBoard() {
       </div>
 
       {loading ? (
-        <BoardState message={t("production.loading")} busy />
+        <StatePanel message={t("production.loading")} busy />
       ) : lists.data && columns.length === 0 ? (
-        <BoardState message={t("production.noStages")} />
+        <StatePanel message={t("production.noStages")} />
       ) : lists.data && orders.length === 0 ? (
-        <BoardState message={t("production.emptyOrders")} />
+        <StatePanel message={t("production.emptyOrders")} />
       ) : lists.data && visibleOrders.length === 0 ? (
-        <BoardState message={t("production.noSearchResults")} />
+        <StatePanel message={t("production.noSearchResults")} />
       ) : lists.data ? (
         <div
           className="max-w-full overflow-auto overscroll-x-contain rounded-xl border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>[data-slot=table-container]]:overflow-visible"

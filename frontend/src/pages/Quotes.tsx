@@ -18,9 +18,12 @@ import type {
   QuoteSummary,
 } from "../../bindings/ledger/internal/domain/models";
 import { PageHeader } from "../components/page-header";
+import { StatePanel } from "../components/state-panel";
+import { Alert, AlertDescription } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import {
   Field,
+  FieldError,
   FieldGroup,
   FieldLabel,
   FieldSet,
@@ -171,30 +174,20 @@ export default function Quotes({
       />
 
       {quotes.error ? (
-        <p
-          className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-          role="alert"
-        >
-          {quotes.error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{quotes.error}</AlertDescription>
+        </Alert>
       ) : null}
       {actionError ? (
-        <p
-          className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-          role="alert"
-        >
-          {actionError}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
       ) : null}
 
       {list.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card px-6 py-10 text-center text-muted-foreground">
-          {t("quotes.empty")}
-        </div>
+        <StatePanel message={t("quotes.empty")} />
       ) : filtered.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card px-6 py-10 text-center text-muted-foreground">
-          {t("quotes.noResults", { term: search.trim() })}
-        </div>
+        <StatePanel message={t("quotes.noResults", { term: search.trim() })} />
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <Table className="min-w-[46rem]">
@@ -488,9 +481,7 @@ function QuoteOrderPopover({
                 {t("quotes.loadingOrders")}
               </p>
             ) : ordersError ? (
-              <p className="text-sm text-destructive" role="alert">
-                {ordersError}
-              </p>
+              <FieldError>{ordersError}</FieldError>
             ) : openOrders.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t("quotes.noOpenOrders")}
@@ -622,22 +613,21 @@ function QuoteOrderPopover({
             </p>
           ) : null}
           {actionError ? (
-            <div
-              className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-              role="alert"
-            >
-              {failure ? (
-                <p className="font-medium">
-                  {t(
-                    failure.action === "add"
-                      ? "quotes.addToOrderFailed"
-                      : "quotes.removeFromOrderFailed",
-                    { quote: quote.name, order: failure.order.title },
-                  )}
-                </p>
-              ) : null}
-              <p>{actionError}</p>
-            </div>
+            <Alert variant="destructive">
+              <AlertDescription>
+                {failure ? (
+                  <p className="font-medium">
+                    {t(
+                      failure.action === "add"
+                        ? "quotes.addToOrderFailed"
+                        : "quotes.removeFromOrderFailed",
+                      { quote: quote.name, order: failure.order.title },
+                    )}
+                  </p>
+                ) : null}
+                <p>{actionError}</p>
+              </AlertDescription>
+            </Alert>
           ) : null}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>

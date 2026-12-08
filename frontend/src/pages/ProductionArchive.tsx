@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { LedgerService } from "../../bindings/ledger";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { FieldError } from "../components/ui/field";
 import { PageHeader } from "../components/page-header";
+import { StatePanel } from "../components/state-panel";
 import { useAsync } from "../lib/hooks";
 import { dt } from "../lib/format";
 import ProductionFilamentEstimates from "./ProductionFilamentEstimates";
@@ -18,15 +20,11 @@ export default function ProductionArchive() {
         title={t("production.archive.title")}
         description={t("production.archive.description")}
       />
-      {archived.error ? <p className="text-sm text-destructive" role="alert">{archived.error}</p> : null}
+      {archived.error ? <FieldError>{archived.error}</FieldError> : null}
       {archived.loading && !archived.data ? (
-        <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground" role="status" aria-busy="true">
-          {t("production.loading")}
-        </div>
+        <StatePanel message={t("production.loading")} busy />
       ) : archived.data && orders.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground" role="status">
-          {t("production.archive.empty")}
-        </div>
+        <StatePanel message={t("production.archive.empty")} status />
       ) : (
         <div className="grid gap-4">
           <p className="text-sm text-muted-foreground" role="status" aria-live="polite">

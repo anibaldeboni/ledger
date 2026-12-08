@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 import type { ProductionColumn } from "../../bindings/ledger/internal/domain/models";
 import { LedgerService } from "../../bindings/ledger";
 import { PageHeader } from "../components/page-header";
+import { StatePanel } from "../components/state-panel";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../components/ui/alert-dialog";
+import { FieldError } from "../components/ui/field";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import { reorderProductionColumns } from "../lib/production-board";
 import ProductionStageManager from "./ProductionStageManager";
@@ -55,12 +57,10 @@ export default function ProductionSettings() {
     <div className="space-y-5">
       <PageHeader title={t("settings.title")} />
 
-      {columns.error ? <p className="text-sm text-destructive" role="alert">{columns.error}</p> : null}
-      {actionError ? <p className="text-sm text-destructive" role="alert">{actionError}</p> : null}
+      {columns.error ? <FieldError>{columns.error}</FieldError> : null}
+      {actionError ? <FieldError>{actionError}</FieldError> : null}
       {columns.loading && !columns.data ? (
-        <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground" role="status" aria-busy="true">
-          {t("production.loading")}
-        </div>
+        <StatePanel message={t("production.loading")} busy />
       ) : columns.data ? (
         <>
           <ProductionStageManager
@@ -72,9 +72,7 @@ export default function ProductionSettings() {
             onDelete={setPendingDelete}
           />
           {stages.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
-              {t("production.noStages")}
-            </div>
+            <StatePanel message={t("production.noStages")} />
           ) : null}
         </>
       ) : null}

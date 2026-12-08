@@ -13,7 +13,7 @@ import { PageHeader } from "../components/page-header";
 import { ColorSwatch } from "../components/color-swatch";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
-import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import {
   Table,
@@ -140,7 +140,7 @@ function PrintersSection() {
         <CardTitle>{t("settings.printers.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {err ? <p className="text-sm text-destructive" role="alert">{err}</p> : null}
+        {err ? <FieldError>{err}</FieldError> : null}
         {(list.data ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground" role="status">{t("settings.printers.empty")}</p>
         ) : (
@@ -318,7 +318,7 @@ function TariffsSection() {
         <CardTitle>{t("settings.tariffs.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {err ? <p className="text-sm text-destructive" role="alert">{err}</p> : null}
+        {err ? <FieldError>{err}</FieldError> : null}
         {(list.data ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground" role="status">{t("settings.tariffs.empty")}</p>
         ) : (
@@ -452,7 +452,7 @@ function FilamentsSection({ refreshKey }: { refreshKey: number }) {
         <CardTitle>{t("settings.filaments.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {err ? <p className="text-sm text-destructive" role="alert">{err}</p> : null}
+        {err ? <FieldError>{err}</FieldError> : null}
         {(list.data ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground" role="status">{t("settings.filaments.empty")}</p>
         ) : (
@@ -636,7 +636,7 @@ function SpoolmanSection({ onImported }: { onImported: () => void }) {
         <CardTitle>{t("settings.spoolman.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {err ? <p className="text-sm text-destructive" role="alert">{err}</p> : null}
+        {err ? <FieldError>{err}</FieldError> : null}
         {status ? (
           <p className="text-sm text-success" role="status">
             {t(status.key, { count: status.count })}
@@ -741,7 +741,7 @@ function CostCategoriesSection() {
         <CardTitle>{t("settings.categories.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {err ? <p className="text-sm text-destructive" role="alert">{err}</p> : null}
+        {err ? <FieldError>{err}</FieldError> : null}
         {(list.data ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground" role="status">{t("settings.categories.empty")}</p>
         ) : (

@@ -13,7 +13,7 @@ import { PageHeader } from "../components/page-header";
 import { ColorSwatch } from "../components/color-swatch";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
-import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { NativeSelect } from "../components/ui/native-select";
 import { brl } from "../lib/format";
@@ -295,9 +295,9 @@ export default function QuoteForm({
         }
       />
 
-      {lists.error ? <p className="text-sm text-destructive" role="alert">{lists.error}</p> : null}
-      {editing.error ? <p className="text-sm text-destructive" role="alert">{editing.error}</p> : null}
-      {actionError ? <p className="text-sm text-destructive" role="alert">{actionError}</p> : null}
+      {lists.error ? <FieldError>{lists.error}</FieldError> : null}
+      {editing.error ? <FieldError>{editing.error}</FieldError> : null}
+      {actionError ? <FieldError>{actionError}</FieldError> : null}
 
       <Card>
         <CardHeader>

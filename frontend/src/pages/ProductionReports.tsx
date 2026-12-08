@@ -6,6 +6,7 @@ import { Window as WailsWindow } from "@wailsio/runtime";
 import { LedgerService } from "../../bindings/ledger";
 import type { ProductionReport } from "../../bindings/ledger/internal/domain/models";
 import { PageHeader } from "../components/page-header";
+import { StatePanel } from "../components/state-panel";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../components/ui/field";
@@ -124,7 +125,7 @@ export default function ProductionReports() {
         </div>
       </form>
 
-      {actionError ? <p className="text-sm text-destructive" role="alert">{actionError}</p> : null}
+      {actionError ? <FieldError>{actionError}</FieldError> : null}
       {report ? (
         <div className="grid gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -157,9 +158,7 @@ export default function ProductionReports() {
           <ProductionReportCharts report={report} startDate={startDate} endDate={endDate} locale={locale} />
 
           {report.orders?.length ? null : (
-            <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground" role="status">
-              {t("production.reports.noCompletedOrders")}
-            </div>
+            <StatePanel message={t("production.reports.noCompletedOrders")} status />
           )}
 
           <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
