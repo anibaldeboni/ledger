@@ -35,6 +35,7 @@ import {
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
 import { NativeSelect } from "../components/ui/native-select";
 import { Progress } from "../components/ui/progress";
+import { TableCell, TableHead, TableRow } from "../components/ui/table";
 import {
   Card,
   CardContent,
@@ -120,10 +121,10 @@ export default function ProductionLane({
   }
 
   return (
-    <tr>
-      <th
+    <TableRow className="border-0 hover:bg-transparent">
+      <TableHead
         scope="row"
-        className="sticky left-0 z-10 w-64 min-w-64 border-r border-b border-border bg-card p-3 text-left align-top"
+        className="sticky left-0 z-10 h-auto w-64 min-w-64 whitespace-normal border-r border-b border-border bg-card p-3 text-left align-top font-normal"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 className="min-w-0 break-words text-sm font-semibold leading-5">
@@ -298,15 +299,15 @@ export default function ProductionLane({
             ) : null}
           </form>
         ) : null}
-      </th>
+      </TableHead>
       {columns.map((column) => {
         const stageTickets = tickets.filter(
           (ticket) => ticket.columnId === column.id,
         );
         return (
-          <td
+          <TableCell
             key={column.id}
-            className={`min-h-36 min-w-56 border-r border-b border-border bg-card p-3 align-top transition-colors ${dropTargetColumnId === column.id ? "bg-primary/10 ring-2 ring-inset ring-primary/30" : ""}`}
+            className={`min-h-36 min-w-56 whitespace-normal border-r border-b border-border bg-card p-3 align-top transition-colors [&:has([role=checkbox])]:pr-3 ${dropTargetColumnId === column.id ? "bg-primary/10 ring-2 ring-inset ring-primary/30" : ""}`}
             onDragEnter={() => setDropTargetColumnId(column.id)}
             onDragOver={(event) => {
               event.preventDefault();
@@ -334,10 +335,10 @@ export default function ProductionLane({
                 />
               ))}
             </div>
-          </td>
+          </TableCell>
         );
       })}
-    </tr>
+    </TableRow>
   );
 }
 

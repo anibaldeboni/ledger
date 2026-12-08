@@ -24,6 +24,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "../components/ui/popover";
+import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../components/ui/table";
 import { PageHeader } from "../components/page-header";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import {
@@ -363,30 +370,30 @@ export default function ProductionBoard() {
         <BoardState message={t("production.noSearchResults")} />
       ) : lists.data ? (
         <div
-          className="max-w-full overflow-auto overscroll-x-contain rounded-xl border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="max-w-full overflow-auto overscroll-x-contain rounded-xl border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>[data-slot=table-container]]:overflow-visible"
           role="region"
           aria-label={t("production.boardLabel")}
           tabIndex={0}
         >
-          <table className="w-max min-w-full table-fixed border-separate border-spacing-0">
-            <thead>
-              <tr>
-                <th scope="col" className="sticky left-0 top-0 z-30 w-64 min-w-64 border-r border-b border-border bg-muted px-4 py-3 text-left text-sm font-semibold text-foreground">
+          <Table className="w-max min-w-full table-fixed border-separate border-spacing-0 text-base">
+            <TableHeader className="[&_tr]:border-0">
+              <TableRow className="border-0 hover:bg-transparent">
+                <TableHead scope="col" className="sticky left-0 top-0 z-30 h-auto w-64 min-w-64 border-r border-b border-border bg-muted px-4 py-3 text-left text-sm font-semibold text-foreground">
                   {t("production.order")}
-                </th>
+                </TableHead>
                 {columns.map((column) => (
-                  <th scope="col" className="sticky top-0 z-20 min-w-56 border-r border-b border-border bg-muted px-4 py-3 text-left text-sm font-semibold text-foreground" key={column.id}>
+                  <TableHead scope="col" className="sticky top-0 z-20 h-auto min-w-56 border-r border-b border-border bg-muted px-4 py-3 text-left text-sm font-semibold text-foreground" key={column.id}>
                     <span>{column.name}</span>
                     {column.systemKey === "completed" ? (
                       <Badge variant="outline" className="mt-1 flex text-primary">
                         {t("production.columns.completionRole")}
                       </Badge>
                     ) : null}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {visibleOrders.map((order) => (
                 <ProductionLane
                   key={order.id}
@@ -438,8 +445,8 @@ export default function ProductionBoard() {
                   }
                 />
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       ) : null}
 
