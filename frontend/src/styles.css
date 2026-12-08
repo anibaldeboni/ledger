@@ -99,6 +99,19 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+@theme {
+  --animate-filament-name-marquee: filament-name-marquee 4s linear infinite;
+
+  @keyframes filament-name-marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
 .dark {
   color-scheme: dark;
   --background: #0b0e16;

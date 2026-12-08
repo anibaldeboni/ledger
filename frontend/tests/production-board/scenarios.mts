@@ -300,5 +300,16 @@ assert.match(ticketCardText, /aria-label=\{t\(\s*"production\.moveTicketLabel"/,
 assert.doesNotMatch(ticketCardText, /production-ticket-stage-select|<select\b/, "the visible move select is removed");
 assert.match(ticketCardText, /className="w-auto min-w-48 max-w-\[min\(20rem,calc\(100vw-2rem\)\)\]"/, "the portaled stage menu is responsive and uses semantic colors");
 assert.match(ticketCardText, /<DropdownMenuItem[\s\S]*?className="min-h-11 whitespace-normal"/, "stage actions remain touch-friendly and readable");
+assert.match(
+  ticketCardText,
+  /overflow-hidden contain-inline-size[\s\S]*?truncate[\s\S]*?animate-filament-name-marquee/,
+  "long filament names clip and marquee on hover instead of resizing the column",
+);
+const stylesText = await readFile(new URL("../../src/styles.css", import.meta.url), "utf8");
+assert.match(
+  stylesText,
+  /@keyframes filament-name-marquee[\s\S]*?translateX\(-50%\)/,
+  "the filament marquee loops seamlessly without reversing",
+);
 
 console.log("Production board filtering, sorting, and completion prompts passed");

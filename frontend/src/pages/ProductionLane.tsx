@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type FormEvent } from "react";
+import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowLeftRight,
@@ -445,9 +445,7 @@ function TicketCard({
                             : ""
                         }`}
                       >
-                        <span className="min-w-0 break-words">
-                          {filament.name}
-                        </span>
+                        <FilamentName name={filament.name} />
                       </FieldLabel>
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                         {filament.weightG.toLocaleString(locale, {
@@ -509,6 +507,41 @@ function TicketCard({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function FilamentName({ name }: { name: string }) {
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const [hovered, setHovered] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const marquee = hovered && overflowing;
+
+  return (
+    <span
+      className="relative block w-full overflow-hidden contain-inline-size"
+      onPointerEnter={() => {
+        const label = labelRef.current;
+        setOverflowing(!!label && label.scrollWidth > label.clientWidth);
+        setHovered(true);
+      }}
+      onPointerLeave={() => setHovered(false)}
+    >
+      <span
+        ref={labelRef}
+        className={`block truncate ${marquee ? "opacity-0" : ""}`}
+      >
+        {name}
+      </span>
+      {marquee ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 flex w-max animate-filament-name-marquee items-center"
+        >
+          <span className="whitespace-nowrap pr-6">{name}</span>
+          <span className="whitespace-nowrap pr-6">{name}</span>
+        </span>
+      ) : null}
+    </span>
   );
 }
 
