@@ -267,11 +267,11 @@ assert.match(boardText, /className="space-y-5"/, "the Kanban page uses the share
 assert.match(boardText, /<PageHeader[\s\S]*?title=\{t\("production\.title"\)\}/, "the Kanban page uses the shared page header");
 assert.match(
   boardText,
-  /<details\s+className="relative shrink-0"[\s\S]*?<summary[\s\S]*?t\("production\.createOrder"\)[\s\S]*?<\/summary>/,
-  "order creation starts with a button that reveals the floating name input",
+  /<Popover\s+open=\{createOpen\}\s+onOpenChange=\{setCreateOpen\}>[\s\S]*?<PopoverTrigger asChild>[\s\S]*?t\("production\.createOrder"\)[\s\S]*?<PopoverContent[\s\S]*?onOpenAutoFocus=\{[\s\S]*?orderTitleRef\.current\?\.focus\(\)/,
+  "order creation starts with a button that reveals the popover name input and focuses it",
 );
 assert.doesNotMatch(boardText, /open=\{true\}/, "the floating name input starts closed");
-assert.match(boardText, /id="production-create-form"[\s\S]*?className="absolute left-0 top-full z-10/, "the order-name input floats above the board content");
+assert.match(boardText, /<PopoverContent[\s\S]*?className="w-\[min\(20rem,calc\(100vw-2rem\)\)\] p-4"/, "the order-name input floats above the board content");
 assert.match(boardText, /sticky left-0 top-0 z-30/, "the floating form stacks above the sticky board header");
 assert.match(boardText, /type="search"[\s\S]*?placeholder=\{t\("production\.searchPlaceholder"\)\}/, "the order search uses localized search copy");
 assert.match(
@@ -286,14 +286,19 @@ assert.match(boardText, /max-w-full overflow-auto overscroll-x-contain/, "the bo
 assert.match(boardText, /w-max min-w-full table-fixed border-separate border-spacing-0/, "the Kanban table keeps its sticky-column geometry");
 const ticketCardText = laneText.slice(laneText.indexOf("function TicketCard("));
 assert.match(ticketCardText, /ArrowLeftRight/, "each ticket uses the stage-move icon");
-assert.match(ticketCardText, /<Button\b(?=[^>]*\basChild\b)(?=[^>]*\bvariant="ghost")(?=[^>]*\bsize="icon-lg")(?=[^>]*\bclassName="size-11")[^>]*>\s*<PopoverPrimitive\.Trigger\b/, "the Radix trigger receives the shared touch-target styling and ref");
-assert.match(ticketCardText, /PopoverPrimitive\.Portal/, "the stage popover escapes the board's scroll clipping");
-assert.match(ticketCardText, /PopoverPrimitive\.Title className="sr-only"/, "the stage popover has an accessible title");
-assert.match(ticketCardText, /columns\.filter\(\s*\(column\)\s*=>\s*column\.id\s*!==\s*ticket\.columnId,?\s*\)/, "the popover lists only destination stages");
+assert.match(
+  ticketCardText,
+  /<DropdownMenuTrigger asChild>\s*<Button(?=[^>]*\bvariant="ghost")(?=[^>]*\bsize="icon-lg")(?=[^>]*\bclassName="size-11")[^>]*>/,
+  "the stage menu trigger receives the shared touch-target styling",
+);
+assert.match(ticketCardText, /<DropdownMenuContent[\s\S]*?align="end"/, "the stage menu escapes the board's scroll clipping");
+assert.match(ticketCardText, /<DropdownMenuItem[\s\S]*?onSelect=/, "each destination is a menu item");
+assert.doesNotMatch(ticketCardText, /PopoverPrimitive/, "the hand-rolled Radix popover is replaced by the shadcn menu");
+assert.match(ticketCardText, /columns\.filter\(\s*\(column\)\s*=>\s*column\.id\s*!==\s*ticket\.columnId,?\s*\)/, "the stage menu lists only destination stages");
 assert.match(ticketCardText, /onMoveTicket\(\s*orderId,\s*ticket\.id,\s*column\.id\s*\)/, "choosing a destination moves the ticket");
 assert.match(ticketCardText, /aria-label=\{t\(\s*"production\.moveTicketLabel"/, "the icon-only trigger has an accessible name");
 assert.doesNotMatch(ticketCardText, /production-ticket-stage-select|<FieldLabel\b|<select\b/, "the visible move label and select are removed");
-assert.match(ticketCardText, /className="z-50 grid max-h-60 min-w-48 max-w-\[min\(20rem,calc\(100vw-2rem\)\)\][^"]*bg-popover/, "the portaled stage popover is responsive and uses semantic colors");
-assert.match(ticketCardText, /className="min-h-11 w-full justify-start whitespace-normal"/, "stage actions remain touch-friendly and readable");
+assert.match(ticketCardText, /className="w-auto min-w-48 max-w-\[min\(20rem,calc\(100vw-2rem\)\)\]"/, "the portaled stage menu is responsive and uses semantic colors");
+assert.match(ticketCardText, /<DropdownMenuItem[\s\S]*?className="min-h-11 whitespace-normal"/, "stage actions remain touch-friendly and readable");
 
 console.log("Production board filtering, sorting, and completion prompts passed");

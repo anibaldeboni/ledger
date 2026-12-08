@@ -4,6 +4,10 @@ Backend: Golang
 Frontend: React + Tailwind + shadcn
 App package: Wails 3
 
+# Frontend principles
+
+Must always use shadcn ui primitives to build ui components
+
 # Skills
 
 For ui design you should use `ui-ux-pro-max` `web-design-guidelines` `frontend-ui-engineering`

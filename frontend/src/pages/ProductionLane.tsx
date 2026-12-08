@@ -10,7 +10,12 @@ import {
   ShieldPlus,
   RotateCcwClock,
 } from "lucide-react";
-import { Popover as PopoverPrimitive } from "radix-ui";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
 import type {
   ProductionColumn,
   ProductionOrder,
@@ -19,6 +24,7 @@ import type {
 } from "../../bindings/ledger/internal/domain/models";
 import { brl } from "../lib/format";
 import { getProductionOrderTotal } from "../lib/production-board";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Checkbox } from "../components/ui/checkbox";
 import {
@@ -28,6 +34,7 @@ import {
 } from "../components/ui/collapsible";
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
 import { NativeSelect } from "../components/ui/native-select";
+import { Progress } from "../components/ui/progress";
 import {
   Card,
   CardContent,
@@ -122,9 +129,12 @@ export default function ProductionLane({
           <h2 className="min-w-0 break-words text-sm font-semibold leading-5">
             {order.title}
           </h2>
-          <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs font-medium tabular-nums text-muted-foreground">
+          <Badge
+            variant="secondary"
+            className="h-auto shrink-0 px-2 py-1 tabular-nums"
+          >
             #{order.id}
-          </span>
+          </Badge>
         </div>
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
           <ShieldPlus
@@ -349,7 +359,7 @@ function TicketCard({
   onToggleFilament: Props["onToggleFilament"];
 }) {
   const { t } = useTranslation();
-  const [movePopoverOpen, setMovePopoverOpen] = useState(false);
+  const [moveMenuOpen, setMoveMenuOpen] = useState(false);
   const movableColumns = columns.filter(
     (column) => column.id !== ticket.columnId,
   );
@@ -400,15 +410,11 @@ function TicketCard({
                   className="shrink-0 transition-transform group-data-[state=open]:rotate-180"
                 />
               </span>
-              <span
-                className="block h-1.5 overflow-hidden rounded-full bg-background"
+              <Progress
+                value={progressPercent}
                 aria-hidden="true"
-              >
-                <span
-                  className="block h-full rounded-full bg-primary transition-[width]"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </span>
+                className="h-1.5 bg-background"
+              />
             </CollapsibleTrigger>
             <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
               <ul className="mt-1 grid gap-1 px-1 pb-1">
@@ -455,13 +461,13 @@ function TicketCard({
           </p>
         )}
         <div className="flex justify-end">
-          <PopoverPrimitive.Root
-            open={movePopoverOpen}
-            onOpenChange={setMovePopoverOpen}
-          >
-            <Button asChild variant="ghost" size="icon-lg" className="size-11">
-              <PopoverPrimitive.Trigger
+          <DropdownMenu open={moveMenuOpen} onOpenChange={setMoveMenuOpen}>
+            <DropdownMenuTrigger asChild>
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-lg"
+                className="size-11"
                 aria-label={t("production.moveTicketLabel", {
                   quote: ticket.quoteName,
                 })}
@@ -471,37 +477,29 @@ function TicketCard({
                 disabled={busy || movableColumns.length === 0}
               >
                 <ArrowLeftRight aria-hidden="true" />
-              </PopoverPrimitive.Trigger>
-            </Button>
-            <PopoverPrimitive.Portal>
-              <PopoverPrimitive.Content
-                className="z-50 grid max-h-60 min-w-48 max-w-[min(20rem,calc(100vw-2rem))] gap-1 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
-                side="bottom"
-                align="end"
-                sideOffset={6}
-              >
-                <PopoverPrimitive.Title className="sr-only">
-                  {t("production.moveTicketLabel", { quote: ticket.quoteName })}
-                </PopoverPrimitive.Title>
-                {movableColumns.map((column) => (
-                  <Button
-                    key={column.id}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="min-h-11 w-full justify-start whitespace-normal"
-                    disabled={busy}
-                    onClick={async () => {
-                      if (await onMoveTicket(orderId, ticket.id, column.id))
-                        setMovePopoverOpen(false);
-                    }}
-                  >
-                    {column.name}
-                  </Button>
-                ))}
-              </PopoverPrimitive.Content>
-            </PopoverPrimitive.Portal>
-          </PopoverPrimitive.Root>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              sideOffset={6}
+              className="w-auto min-w-48 max-w-[min(20rem,calc(100vw-2rem))]"
+            >
+              {movableColumns.map((column) => (
+                <DropdownMenuItem
+                  key={column.id}
+                  className="min-h-11 whitespace-normal"
+                  disabled={busy}
+                  onSelect={async (event) => {
+                    event.preventDefault();
+                    if (await onMoveTicket(orderId, ticket.id, column.id))
+                      setMoveMenuOpen(false);
+                  }}
+                >
+                  {column.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </CardContent>
     </Card>
