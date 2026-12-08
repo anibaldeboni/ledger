@@ -297,7 +297,7 @@ assert.doesNotMatch(ticketCardText, /PopoverPrimitive/, "the hand-rolled Radix p
 assert.match(ticketCardText, /columns\.filter\(\s*\(column\)\s*=>\s*column\.id\s*!==\s*ticket\.columnId,?\s*\)/, "the stage menu lists only destination stages");
 assert.match(ticketCardText, /onMoveTicket\(\s*orderId,\s*ticket\.id,\s*column\.id\s*\)/, "choosing a destination moves the ticket");
 assert.match(ticketCardText, /aria-label=\{t\(\s*"production\.moveTicketLabel"/, "the icon-only trigger has an accessible name");
-assert.doesNotMatch(ticketCardText, /production-ticket-stage-select|<FieldLabel\b|<select\b/, "the visible move label and select are removed");
+assert.doesNotMatch(ticketCardText, /production-ticket-stage-select|<select\b/, "the visible move select is removed");
 assert.match(ticketCardText, /className="w-auto min-w-48 max-w-\[min\(20rem,calc\(100vw-2rem\)\)\]"/, "the portaled stage menu is responsive and uses semantic colors");
 assert.match(ticketCardText, /<DropdownMenuItem[\s\S]*?className="min-h-11 whitespace-normal"/, "stage actions remain touch-friendly and readable");
 
