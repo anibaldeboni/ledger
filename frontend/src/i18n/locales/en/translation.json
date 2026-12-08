@@ -52,6 +52,7 @@
     "quoteId": "Quote #{{id}}",
     "estimatedPrintHours": "Estimated print time: {{hours}} h",
     "estimatedFilaments": "Estimated filaments",
+    "filamentProgress": "Filaments · {{printed}} of {{total}} printed",
     "noFilamentEstimate": "No filament estimate available.",
     "moveTicket": "Move to stage",
     "moveTicketLabel": "Move {{quote}} to another stage",

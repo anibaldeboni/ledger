@@ -203,13 +203,16 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 			t.id, t.quote_ref_id, t.column_id, t.created_at, t.updated_at,
 			COALESCE(t.quote_name_snapshot, q.name), t.agreed_price,
 			COALESCE(sf.filament_id, qf.filament_id), COALESCE(sf.filament_name, f.name),
-			COALESCE(sf.print_time_hours, qf.print_time_hours), COALESCE(sf.weight_g, qf.weight_g)
+			COALESCE(sf.print_time_hours, qf.print_time_hours), COALESCE(sf.weight_g, qf.weight_g),
+			pf.ticket_id IS NOT NULL
 		FROM production_orders o
 		LEFT JOIN production_tickets t ON t.order_id = o.id
 		LEFT JOIN production_ticket_filament_snapshots sf ON sf.ticket_id = t.id
 		LEFT JOIN quotes q ON q.id = t.quote_id
 		LEFT JOIN quote_filaments qf ON qf.quote_id = q.id AND sf.ticket_id IS NULL
 		LEFT JOIN filaments f ON f.id = qf.filament_id
+		LEFT JOIN production_ticket_printed_filaments pf
+			ON pf.ticket_id = t.id AND pf.filament_id = COALESCE(sf.filament_id, qf.filament_id)
 		WHERE %s
 		ORDER BY %s, t.id, COALESCE(sf.position, qf.id)`, filter, orderBy)
 	rows, err := s.db.Query(query)
@@ -232,10 +235,11 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		var filamentID sql.NullInt64
 		var filamentLabel sql.NullString
 		var printTime, weight sql.NullFloat64
+		var printed int64
 		if err := rows.Scan(
 			&orderID, &order.Title, &order.CreatedAt, &order.UpdatedAt, &completedAt, &archivedAt,
 			&ticketID, &quoteID, &columnID, &ticketCreatedAt, &ticketUpdatedAt, &quoteName, &agreedPrice,
-			&filamentID, &filamentLabel, &printTime, &weight,
+			&filamentID, &filamentLabel, &printTime, &weight, &printed,
 		); err != nil {
 			return nil, err
 		}
@@ -277,6 +281,7 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		if position, ok := filamentPositions[ticketID.Int64][filamentID.Int64]; ok {
 			ticket.Filaments[position].PrintTimeHours += printTime.Float64
 			ticket.Filaments[position].WeightG += weight.Float64
+			ticket.Filaments[position].Printed = ticket.Filaments[position].Printed || printed != 0
 		} else {
 			filamentPositions[ticketID.Int64][filamentID.Int64] = len(ticket.Filaments)
 			ticket.Filaments = append(ticket.Filaments, domain.ProductionFilamentUsage{
@@ -284,6 +289,7 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 				Name:           filamentLabel.String,
 				PrintTimeHours: printTime.Float64,
 				WeightG:        weight.Float64,
+				Printed:        printed != 0,
 			})
 		}
 	}
@@ -483,12 +489,9 @@ func (s *Store) MoveProductionTicket(ticketID, columnID int64) error {
 	if archivedAt.Valid || deletedAt.Valid {
 		return ErrProductionOrderUnavailable
 	}
-	var targetExists bool
-	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM production_columns WHERE id = ? AND deleted_at IS NULL)`, columnID).Scan(&targetExists); err != nil {
+	var targetKey string
+	if err := tx.QueryRow(`SELECT COALESCE(system_key, '') FROM production_columns WHERE id = ? AND deleted_at IS NULL`, columnID).Scan(&targetKey); err != nil {
 		return err
-	}
-	if !targetExists {
-		return sql.ErrNoRows
 	}
 	if currentColumnID == columnID {
 		return tx.Commit()
@@ -533,7 +536,71 @@ func (s *Store) MoveProductionTicket(ticketID, columnID int64) error {
 	if _, err := tx.Exec(`UPDATE production_tickets SET column_id = ?, updated_at = ? WHERE id = ?`, columnID, now, ticketID); err != nil {
 		return err
 	}
+	if targetKey == "printed" || targetKey == "completed" {
+		if err := markTicketFilamentsPrinted(tx, ticketID, now); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.Exec(`INSERT INTO production_ticket_stage_history (ticket_id, column_id, entered_at) VALUES (?, ?, ?)`, ticketID, columnID, now); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE production_orders SET updated_at = ? WHERE id = ?`, now, orderID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// markTicketFilamentsPrinted records every filament estimate of one ticket as
+// printed. It is idempotent and keeps the first printed_at of each filament.
+func markTicketFilamentsPrinted(tx *sql.Tx, ticketID int64, now string) error {
+	_, err := tx.Exec(`
+		INSERT INTO production_ticket_printed_filaments (ticket_id, filament_id, printed_at)
+		SELECT DISTINCT ?, COALESCE(sf.filament_id, qf.filament_id), ?
+		FROM production_tickets t
+		LEFT JOIN production_ticket_filament_snapshots sf ON sf.ticket_id = t.id
+		LEFT JOIN quotes q ON q.id = t.quote_id
+		LEFT JOIN quote_filaments qf ON qf.quote_id = q.id AND sf.ticket_id IS NULL
+		WHERE t.id = ? AND COALESCE(sf.filament_id, qf.filament_id) IS NOT NULL
+		ON CONFLICT(ticket_id, filament_id) DO NOTHING`, ticketID, now, ticketID)
+	return err
+}
+
+// SetProductionFilamentPrinted toggles the print mark of one filament on a
+// ticket that is still on the active board.
+func (s *Store) SetProductionFilamentPrinted(ticketID, filamentID int64, printed bool) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var orderID int64
+	var archivedAt, deletedAt sql.NullString
+	if err := tx.QueryRow(`
+		SELECT t.order_id, o.archived_at, o.deleted_at
+		FROM production_tickets t JOIN production_orders o ON o.id = t.order_id
+		WHERE t.id = ?`, ticketID).Scan(&orderID, &archivedAt, &deletedAt); err != nil {
+		return err
+	}
+	if archivedAt.Valid || deletedAt.Valid {
+		return ErrProductionOrderUnavailable
+	}
+	now := productionNow()
+	var result sql.Result
+	if printed {
+		result, err = tx.Exec(`
+			INSERT INTO production_ticket_printed_filaments (ticket_id, filament_id, printed_at)
+			VALUES (?, ?, ?) ON CONFLICT(ticket_id, filament_id) DO NOTHING`, ticketID, filamentID, now)
+	} else {
+		result, err = tx.Exec(`DELETE FROM production_ticket_printed_filaments WHERE ticket_id = ? AND filament_id = ?`, ticketID, filamentID)
+	}
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return tx.Commit()
+	}
+	if _, err := tx.Exec(`UPDATE production_tickets SET updated_at = ? WHERE id = ?`, now, ticketID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`UPDATE production_orders SET updated_at = ? WHERE id = ?`, now, orderID); err != nil {

@@ -154,6 +154,10 @@ export function SaveTariff(t: domain$0.Tariff): $CancellablePromise<domain$0.Tar
     return $Call.ByID(564528823, t);
 }
 
+export function SetProductionFilamentPrinted(ticketID: number, filamentID: number, printed: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2361325589, ticketID, filamentID, printed);
+}
+
 export function SetSpoolmanURL(url: string): $CancellablePromise<void> {
     return $Call.ByID(440104362, url);
 }

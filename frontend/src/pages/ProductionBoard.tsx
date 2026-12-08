@@ -398,6 +398,15 @@ export default function ProductionBoard() {
                     )
                   }
                   onMoveTicket={moveTicket}
+                  onToggleFilament={(ticketId, filamentId, printed) =>
+                    perform(() =>
+                      LedgerService.SetProductionFilamentPrinted(
+                        ticketId,
+                        filamentId,
+                        printed,
+                      ),
+                    )
+                  }
                   onDeleteOrder={(selected) =>
                     setPendingAction({
                       kind: "deleteOrder",

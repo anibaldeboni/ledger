@@ -52,6 +52,10 @@ func (s *LedgerService) MoveProductionTicket(ticketID, columnID int64) error {
 	return s.store.MoveProductionTicket(ticketID, columnID)
 }
 
+func (s *LedgerService) SetProductionFilamentPrinted(ticketID, filamentID int64, printed bool) error {
+	return s.store.SetProductionFilamentPrinted(ticketID, filamentID, printed)
+}
+
 func (s *LedgerService) DeleteProductionOrder(id int64) error {
 	return s.store.DeleteProductionOrder(id)
 }

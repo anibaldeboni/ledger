@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Archive,
   Check,
+  ChevronDown,
   Plus,
   Trash2,
   ShieldPlus,
@@ -19,6 +20,12 @@ import type {
 import { brl } from "../lib/format";
 import { getProductionOrderTotal } from "../lib/production-board";
 import { Button } from "../components/ui/button";
+import { Checkbox } from "../components/ui/checkbox";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "../components/ui/collapsible";
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
 import { NativeSelect } from "../components/ui/native-select";
 import {
@@ -43,6 +50,11 @@ type Props = {
     ticketId: number,
     columnId: number,
   ) => Promise<boolean>;
+  onToggleFilament: (
+    ticketId: number,
+    filamentId: number,
+    printed: boolean,
+  ) => Promise<boolean>;
   onDeleteOrder: (order: ProductionOrder) => void;
   onCompleteOrder: (order: ProductionOrder) => void;
   onArchiveOrder: (order: ProductionOrder) => void;
@@ -58,6 +70,7 @@ export default function ProductionLane({
   onToggleAddTicket,
   onAddTicket,
   onMoveTicket,
+  onToggleFilament,
   onDeleteOrder,
   onCompleteOrder,
   onArchiveOrder,
@@ -307,6 +320,7 @@ export default function ProductionLane({
                   busy={busy}
                   orderId={order.id}
                   onMoveTicket={onMoveTicket}
+                  onToggleFilament={onToggleFilament}
                 />
               ))}
             </div>
@@ -324,6 +338,7 @@ function TicketCard({
   busy,
   orderId,
   onMoveTicket,
+  onToggleFilament,
 }: {
   ticket: ProductionTicket;
   columns: ProductionColumn[];
@@ -331,12 +346,22 @@ function TicketCard({
   busy: boolean;
   orderId: number;
   onMoveTicket: Props["onMoveTicket"];
+  onToggleFilament: Props["onToggleFilament"];
 }) {
   const { t } = useTranslation();
   const [movePopoverOpen, setMovePopoverOpen] = useState(false);
   const movableColumns = columns.filter(
     (column) => column.id !== ticket.columnId,
   );
+  const filaments = ticket.filaments ?? [];
+  const printedCount = filaments.filter((filament) => filament.printed).length;
+  const progressPercent = filaments.length
+    ? (printedCount / filaments.length) * 100
+    : 0;
+  const filamentProgress = t("production.filamentProgress", {
+    printed: printedCount,
+    total: filaments.length,
+  });
 
   return (
     <Card
@@ -365,23 +390,65 @@ function TicketCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
-        {ticket.filaments?.length ? (
-          <ul
-            className="grid gap-1 text-xs"
-            aria-label={t("production.estimatedFilaments")}
-          >
-            {ticket.filaments.map((filament, index) => (
-              <li key={`${filament.filamentId}:${index}`}>
-                <span className="min-w-0 break-words">{filament.name} </span>
-                <span className="shrink-0 tabular-nums">
-                  {filament.weightG.toLocaleString(locale, {
-                    maximumFractionDigits: 1,
-                  })}{" "}
-                  g
-                </span>
-              </li>
-            ))}
-          </ul>
+        {filaments.length ? (
+          <Collapsible className="group rounded-md bg-muted py-1.5 text-xs">
+            <CollapsibleTrigger className="flex min-h-11 w-full cursor-pointer flex-col justify-center gap-1.5 px-3 text-left">
+              <span className="flex items-center justify-between gap-2">
+                <span className="min-w-0 text-left">{filamentProgress}</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="shrink-0 transition-transform group-data-[state=open]:rotate-180"
+                />
+              </span>
+              <span
+                className="block h-1.5 overflow-hidden rounded-full bg-background"
+                aria-hidden="true"
+              >
+                <span
+                  className="block h-full rounded-full bg-primary transition-[width]"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </span>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+              <ul className="mt-1 grid gap-1 px-1 pb-1">
+                {filaments.map((filament, index) => (
+                  <li key={`${filament.filamentId}:${index}`}>
+                    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-background/40">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Checkbox
+                          checked={filament.printed}
+                          disabled={busy}
+                          onCheckedChange={(checked) => {
+                            void onToggleFilament(
+                              ticket.id,
+                              filament.filamentId,
+                              checked === true,
+                            );
+                          }}
+                        />
+                        <span
+                          className={
+                            filament.printed
+                              ? "min-w-0 break-words text-muted-foreground line-through"
+                              : "min-w-0 break-words"
+                          }
+                        >
+                          {filament.name}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {filament.weightG.toLocaleString(locale, {
+                          maximumFractionDigits: 1,
+                        })}{" "}
+                        g
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
         ) : (
           <p className="text-xs text-muted-foreground">
             {t("production.noFilamentEstimate")}

@@ -847,6 +847,7 @@ func TestProductionDownMigrationRemovesOnlyProductionData(t *testing.T) {
 		t.Fatal(err)
 	}
 	downs := []string{
+		"migrations/000005_production_printed_filaments.down.sql",
 		"migrations/000004_production_quote_snapshots.down.sql",
 		"migrations/000002_production_kanban.down.sql",
 	}
@@ -1088,4 +1089,286 @@ func hashProductionDatabase(t *testing.T, s *Store) [32]byte {
 		t.Fatal(err)
 	}
 	return sha256.Sum256(data)
+}
+
+func TestProductionPrintedFilamentsFollowStagesAndManualToggle(t *testing.T) {
+	s := newTestStore(t)
+	quote := saveProductionQuote(t, s, "Printed quote")
+	extra := domain.Filament{Name: "Production PETG", PricePerKg: 1000}
+	if err := s.SaveFilament(&extra); err != nil {
+		t.Fatal(err)
+	}
+	quote, err := s.GetQuote(quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstID := quote.Filaments[0].FilamentID
+	quote.Filaments = append(quote.Filaments,
+		domain.QuoteFilament{FilamentID: firstID, PrintTimeHours: 0.5, WeightG: 10},
+		domain.QuoteFilament{FilamentID: extra.ID, PrintTimeHours: 1, WeightG: 30},
+	)
+	if err := s.SaveQuote(&quote); err != nil {
+		t.Fatal(err)
+	}
+	secondID := extra.ID
+
+	order, err := s.CreateProductionOrder("Printed order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	columns, err := s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	boardTicket := func(t *testing.T, orders []domain.ProductionOrder) domain.ProductionTicket {
+		t.Helper()
+		for _, candidateOrder := range orders {
+			for _, candidate := range candidateOrder.Tickets {
+				if candidate.ID == ticket.ID {
+					return candidate
+				}
+			}
+		}
+		t.Fatalf("ticket %d not found in %+v", ticket.ID, orders)
+		return domain.ProductionTicket{}
+	}
+	state := func(t *testing.T, filaments []domain.ProductionFilamentUsage) map[int64]bool {
+		t.Helper()
+		got := make(map[int64]bool)
+		for _, filament := range filaments {
+			got[filament.FilamentID] = filament.Printed
+		}
+		return got
+	}
+	assertBoardState := func(t *testing.T, want map[int64]bool) {
+		t.Helper()
+		orders, err := s.ListProductionOrders()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := boardTicket(t, orders).Filaments
+		if len(got) != 2 {
+			t.Fatalf("duplicate quote lines were not merged into 2 filaments: %+v", got)
+		}
+		assertFilamentState(t, state(t, got), want)
+	}
+
+	assertBoardState(t, map[int64]bool{firstID: false, secondID: false})
+	orders, err := s.ListProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if merged := boardTicket(t, orders).Filaments; merged[0].FilamentID != firstID || merged[0].WeightG != 30 || merged[1].FilamentID != secondID {
+		t.Fatalf("merged duplicate filament = %+v", merged)
+	}
+
+	if err := s.SetProductionFilamentPrinted(ticket.ID, firstID, true); err != nil {
+		t.Fatal(err)
+	}
+	assertBoardState(t, map[int64]bool{firstID: true, secondID: false})
+
+	if err := s.SetProductionFilamentPrinted(ticket.ID, firstID, false); err != nil {
+		t.Fatal(err)
+	}
+	assertBoardState(t, map[int64]bool{firstID: false, secondID: false})
+
+	if err := s.MoveProductionTicket(ticket.ID, columnByKey(t, columns, "printed").ID); err != nil {
+		t.Fatal(err)
+	}
+	assertBoardState(t, map[int64]bool{firstID: true, secondID: true})
+
+	// Leaving a printing stage keeps the manual marks.
+	if err := s.SetProductionFilamentPrinted(ticket.ID, firstID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MoveProductionTicket(ticket.ID, columnByKey(t, columns, "in_production").ID); err != nil {
+		t.Fatal(err)
+	}
+	assertBoardState(t, map[int64]bool{firstID: false, secondID: true})
+
+	// The completion stage marks every filament again.
+	if err := s.MoveProductionTicket(ticket.ID, columnByKey(t, columns, "completed").ID); err != nil {
+		t.Fatal(err)
+	}
+	assertBoardState(t, map[int64]bool{firstID: true, secondID: true})
+
+	// Editing the live quote keeps the marks, which are keyed by filament.
+	edited, err := s.GetQuote(quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited.Filaments = []domain.QuoteFilament{
+		{FilamentID: firstID, PrintTimeHours: 2, WeightG: 45},
+		{FilamentID: secondID, PrintTimeHours: 1, WeightG: 30},
+	}
+	if err := s.SaveQuote(&edited); err != nil {
+		t.Fatal(err)
+	}
+	assertBoardState(t, map[int64]bool{firstID: true, secondID: true})
+
+	// The marks follow the ticket into the archive snapshot.
+	if err := s.CompleteProductionOrder(order.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ArchiveProductionOrder(order.ID); err != nil {
+		t.Fatal(err)
+	}
+	archived, err := s.ListArchivedProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFilamentState(t, state(t, boardTicket(t, archived).Filaments), map[int64]bool{firstID: true, secondID: true})
+
+	// Archived orders are read-only.
+	if err := s.SetProductionFilamentPrinted(ticket.ID, firstID, false); !errors.Is(err, ErrProductionOrderUnavailable) {
+		t.Fatalf("archived toggle error = %v, want ErrProductionOrderUnavailable", err)
+	}
+	archived, err = s.ListArchivedProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFilamentState(t, state(t, boardTicket(t, archived).Filaments), map[int64]bool{firstID: true, secondID: true})
+
+	// Reports keep their own aggregation; print marks are board-only.
+	report, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, reportOrder := range report.Orders {
+		for _, reportTicket := range reportOrder.Tickets {
+			for _, filament := range reportTicket.Filaments {
+				if filament.Printed {
+					t.Fatalf("report filament %d reported as printed", filament.FilamentID)
+				}
+			}
+		}
+	}
+}
+
+func assertFilamentState(t *testing.T, got, want map[int64]bool) {
+	t.Helper()
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("printed filaments = %v, want %v", got, want)
+	}
+}
+
+func findProductionTicket(t *testing.T, orders []domain.ProductionOrder, ticketID int64) domain.ProductionTicket {
+	t.Helper()
+	for _, order := range orders {
+		for _, ticket := range order.Tickets {
+			if ticket.ID == ticketID {
+				return ticket
+			}
+		}
+	}
+	t.Fatalf("ticket %d not found in %+v", ticketID, orders)
+	return domain.ProductionTicket{}
+}
+
+func TestProductionPrintedFilamentSurvivesReopen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "printed.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	quote := saveProductionQuote(t, s, "Persisted marks")
+	order, err := s.CreateProductionOrder("Persisted order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	filamentID := quote.Filaments[0].FilamentID
+	if err := s.SetProductionFilamentPrinted(ticket.ID, filamentID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	orders, err := s.ListProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := findProductionTicket(t, orders, ticket.ID)
+	if len(got.Filaments) != 1 || got.Filaments[0].FilamentID != filamentID || !got.Filaments[0].Printed {
+		t.Fatalf("mark did not survive reopening the database: %+v", got.Filaments)
+	}
+}
+
+func TestProductionPrintedMarksCascadeAndFreezeIntoArchive(t *testing.T) {
+	s := newTestStore(t)
+	quote := saveProductionQuote(t, s, "Cascade quote")
+	filamentID := quote.Filaments[0].FilamentID
+
+	order, err := s.CreateProductionOrder("Cascade order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetProductionFilamentPrinted(ticket.ID, filamentID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveProductionQuoteFromOrder(order.ID, quote.ID); err != nil {
+		t.Fatal(err)
+	}
+	var marks int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_printed_filaments`).Scan(&marks); err != nil {
+		t.Fatal(err)
+	}
+	if marks != 0 {
+		t.Fatalf("removed ticket left %d print marks", marks)
+	}
+
+	archivedOrder, err := s.CreateProductionOrder("Frozen order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	archivedTicket, err := s.AddProductionTicket(archivedOrder.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	columns, err := s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MoveProductionTicket(archivedTicket.ID, columnByKey(t, columns, "printed").ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CompleteProductionOrder(archivedOrder.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ArchiveProductionOrder(archivedOrder.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteQuote(quote.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteFilament(filamentID); err != nil {
+		t.Fatal(err)
+	}
+
+	archived, err := s.ListArchivedProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := findProductionTicket(t, archived, archivedTicket.ID)
+	if len(got.Filaments) != 1 || !got.Filaments[0].Printed || got.Filaments[0].Name == "" {
+		t.Fatalf("archive lost the frozen filament or its print mark: %+v", got.Filaments)
+	}
 }

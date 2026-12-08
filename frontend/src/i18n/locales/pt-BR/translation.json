@@ -52,6 +52,7 @@
     "quoteId": "Orçamento #{{id}}",
     "estimatedPrintHours": "Impressão estimada: {{hours}} h",
     "estimatedFilaments": "Filamentos estimados",
+    "filamentProgress": "Filamentos · {{printed}} de {{total}} impressos",
     "noFilamentEstimate": "Sem estimativa de filamento.",
     "moveTicket": "Mover para etapa",
     "moveTicketLabel": "Mover {{quote}} para outra etapa",
