@@ -9,6 +9,59 @@ export type ProductionOrderSort = {
   direction: "asc" | "desc";
 };
 
+export const productionOrderSortStorageKey = "ledger-production-order-sort";
+
+export const defaultProductionOrderSort: ProductionOrderSort = {
+  key: "updatedAt",
+  direction: "desc",
+};
+
+const productionOrderSortKeys: ReadonlyArray<ProductionOrderSort["key"]> = [
+  "createdAt",
+  "updatedAt",
+  "title",
+  "ticketCount",
+];
+
+export function parseProductionOrderSort(
+  value: string | null | undefined,
+): ProductionOrderSort {
+  const [key, direction] = (value ?? "").split(":");
+  if (
+    !productionOrderSortKeys.includes(key as ProductionOrderSort["key"]) ||
+    (direction !== "asc" && direction !== "desc")
+  ) {
+    return { ...defaultProductionOrderSort };
+  }
+  return { key: key as ProductionOrderSort["key"], direction };
+}
+
+export function readProductionOrderSort(
+  storage: Pick<Storage, "getItem">,
+): ProductionOrderSort {
+  try {
+    return parseProductionOrderSort(
+      storage.getItem(productionOrderSortStorageKey),
+    );
+  } catch {
+    return { ...defaultProductionOrderSort };
+  }
+}
+
+export function saveProductionOrderSort(
+  storage: Pick<Storage, "setItem">,
+  sort: ProductionOrderSort,
+): void {
+  try {
+    storage.setItem(
+      productionOrderSortStorageKey,
+      `${sort.key}:${sort.direction}`,
+    );
+  } catch {
+    // Keep the session's selection when storage is unavailable.
+  }
+}
+
 export function reorderProductionColumns<T>(columns: T[], index: number, offset: -1 | 1): T[] {
   const target = index + offset;
   if (index < 0 || target < 0 || index >= columns.length || target >= columns.length) return columns;

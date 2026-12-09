@@ -2,9 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { ProductionOrder } from "../../bindings/ledger/internal/domain/models.ts";
 import {
-  getProductionOrderTotal,
+  defaultProductionOrderSort,
   filterAndSortProductionOrders,
+  getProductionOrderTotal,
+  parseProductionOrderSort,
+  productionOrderSortStorageKey,
+  readProductionOrderSort,
   reorderProductionColumns,
+  saveProductionOrderSort,
   shouldPromptToCompleteOrderAfterMove,
 } from "../../src/lib/production-board.ts";
 
@@ -131,6 +136,66 @@ assert.deepEqual(
   filterAndSortProductionOrders(caseInsensitiveTitles, "", { key: "title", direction: "asc" }, "en").map((item) => item.id),
   [2, 3, 1],
   "title sorting follows the active locale without case-sensitive ordering",
+);
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const entries = new Map(Object.entries(initial));
+  return {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      entries.set(key, value);
+    },
+  };
+}
+
+const sortStorage = memoryStorage();
+assert.deepEqual(
+  readProductionOrderSort(sortStorage),
+  defaultProductionOrderSort,
+  "a board without a saved sort starts on the updated-newest order",
+);
+saveProductionOrderSort(sortStorage, { key: "ticketCount", direction: "asc" });
+assert.equal(
+  sortStorage.getItem(productionOrderSortStorageKey),
+  "ticketCount:asc",
+  "the selected order sort is written under its own storage key",
+);
+assert.deepEqual(
+  readProductionOrderSort(sortStorage),
+  { key: "ticketCount", direction: "asc" },
+  "the last selected order sort is restored on the next visit",
+);
+assert.deepEqual(
+  readProductionOrderSort(memoryStorage({ [productionOrderSortStorageKey]: "title:sideways" })),
+  defaultProductionOrderSort,
+  "an unknown stored sort falls back to the default instead of breaking the board",
+);
+assert.deepEqual(
+  readProductionOrderSort(memoryStorage({ [productionOrderSortStorageKey]: "" })),
+  defaultProductionOrderSort,
+  "an empty stored sort falls back to the default",
+);
+assert.deepEqual(
+  parseProductionOrderSort("createdAt:asc"),
+  { key: "createdAt", direction: "asc" },
+  "every offered sort option round-trips through storage",
+);
+assert.deepEqual(
+  readProductionOrderSort({
+    getItem: () => {
+      throw new Error("storage denied");
+    },
+  }),
+  defaultProductionOrderSort,
+  "unavailable storage keeps the default sort",
+);
+saveProductionOrderSort(
+  {
+    setItem: () => {
+      throw new Error("storage denied");
+    },
+  },
+  { key: "title", direction: "desc" },
 );
 
 const columns = [
@@ -281,6 +346,16 @@ assert.match(
 );
 assert.match(boardText, /className="w-full sm:max-w-xs"[\s\S]*?type="search"/, "the search control has a responsive width");
 assert.match(boardText, /className="w-full sm:max-w-xs"[\s\S]*?<NativeSelect/, "the sort control reuses the shared select");
+assert.match(
+  boardText,
+  /useState<ProductionOrderSort>\(\(\) =>\s*readProductionOrderSort\(window\.localStorage\)/,
+  "the board restores the last selected order sort",
+);
+assert.match(
+  boardText,
+  /saveProductionOrderSort\(window\.localStorage, nextSort\)/,
+  "choosing an order sort stores it for the next visit",
+);
 assert.doesNotMatch(boardText, /production-order-filter|production-filter-option/, "the multi-select filter is removed");
 assert.match(boardText, /max-w-full overflow-auto overscroll-x-contain/, "the board scrolls within its own responsive region");
 assert.match(boardText, /w-max min-w-full table-fixed border-separate border-spacing-0/, "the Kanban table keeps its sticky-column geometry");

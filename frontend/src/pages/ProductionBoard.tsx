@@ -35,6 +35,8 @@ import { StatePanel } from "../components/state-panel";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import {
   filterAndSortProductionOrders,
+  readProductionOrderSort,
+  saveProductionOrderSort,
   shouldPromptToCompleteOrderAfterMove,
   type ProductionOrderSort,
 } from "../lib/production-board";
@@ -118,10 +120,9 @@ export default function ProductionBoard() {
   const [newOrderTitle, setNewOrderTitle] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const orderTitleRef = useRef<HTMLInputElement>(null);
-  const [sort, setSort] = useState<ProductionOrderSort>({
-    key: "updatedAt",
-    direction: "desc",
-  });
+  const [sort, setSort] = useState<ProductionOrderSort>(() =>
+    readProductionOrderSort(window.localStorage),
+  );
   const [search, setSearch] = useState("");
   const [addingTicketOrderId, setAddingTicketOrderId] = useState<number | null>(
     null,
@@ -326,8 +327,13 @@ export default function ProductionBoard() {
                 const option = sortOptions.find(
                   (candidate) => candidate.value === event.target.value,
                 );
-                if (option)
-                  setSort({ key: option.key, direction: option.direction });
+                if (!option) return;
+                const nextSort: ProductionOrderSort = {
+                  key: option.key,
+                  direction: option.direction,
+                };
+                setSort(nextSort);
+                saveProductionOrderSort(window.localStorage, nextSort);
               }}
             >
               {sortOptions.map((option) => (
