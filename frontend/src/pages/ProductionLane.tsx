@@ -9,6 +9,7 @@ import {
   Trash2,
   ShieldPlus,
   RotateCcwClock,
+  Printer3d,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -27,7 +28,11 @@ import { getProductionOrderTotal } from "../lib/production-board";
 import { Badge } from "../components/ui/badge";
 import { IconButton } from "../components/icon-button";
 import { Button } from "../components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "../components/ui/tooltip";
 import { Checkbox } from "../components/ui/checkbox";
 import {
   Collapsible,
@@ -321,7 +326,7 @@ export default function ProductionLane({
         return (
           <TableCell
             key={column.id}
-            className={`min-h-36 min-w-56 whitespace-normal border-r border-b border-border bg-card p-3 align-top transition-colors [&:has([role=checkbox])]:pr-3 ${dropTargetColumnId === column.id ? "bg-primary/10 ring-2 ring-inset ring-primary/30" : ""}`}
+            className={`min-h-36 min-w-56 whitespace-normal border-r border-b border-border bg-muted p-3 align-top transition-colors [&:has([role=checkbox])]:pr-3 ${dropTargetColumnId === column.id ? "bg-primary/10 ring-2 ring-inset ring-primary/30" : ""}`}
             onDragEnter={() => setDropTargetColumnId(column.id)}
             onDragOver={(event) => {
               event.preventDefault();
@@ -387,6 +392,10 @@ function TicketCard({
     printed: printedCount,
     total: filaments.length,
   });
+  const printHours = ticket.estimatedPrintHours.toLocaleString(locale, {
+    maximumFractionDigits: 2,
+  });
+  const printTime = t("production.estimatedPrintHours", { hours: printHours });
 
   return (
     <Card
@@ -405,13 +414,21 @@ function TicketCard({
         <CardTitle role="heading" aria-level={3} className="break-words">
           {ticket.quoteName}
         </CardTitle>
-        <CardDescription>
-          {t("production.quoteId", { id: ticket.quoteId })} ·{" "}
-          {t("production.estimatedPrintHours", {
-            hours: ticket.estimatedPrintHours.toLocaleString(locale, {
-              maximumFractionDigits: 2,
-            }),
-          })}
+        <CardDescription className="flex items-center gap-1.5">
+          {t("production.quoteId", { id: ticket.quoteId })} ·
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                className="inline-flex shrink-0 items-center gap-1 tabular-nums"
+                tabIndex={0}
+                aria-label={printTime}
+              >
+                <Printer3d size={16} aria-hidden="true" />
+                {printHours} h
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{printTime}</TooltipContent>
+          </Tooltip>
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">

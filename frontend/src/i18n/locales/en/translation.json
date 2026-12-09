@@ -50,7 +50,7 @@
     "ticketPerExecution": "Each ticket represents one execution. Add the same quote again for another execution.",
     "ticketLabel": "Ticket for quote {{quote}}",
     "quoteId": "Quote #{{id}}",
-    "estimatedPrintHours": "Estimated print time: {{hours}} h",
+    "estimatedPrintHours": "Estimated print duration: {{hours}} h",
     "estimatedFilaments": "Estimated filaments",
     "filamentProgress": "Filaments · {{printed}} of {{total}} printed",
     "noFilamentEstimate": "No filament estimate available.",

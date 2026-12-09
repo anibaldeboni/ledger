@@ -47,6 +47,11 @@ assert.match(
   /<Tooltip>[\s\S]*?production\.updatedAt[\s\S]*?<\/Tooltip>/,
   "the updated-at timestamp exposes its tooltip",
 );
+assert.match(
+  lane,
+  /aria-label=\{printTime\}[\s\S]*?<Printer3d[\s\S]*?<TooltipContent>\{printTime\}<\/TooltipContent>/,
+  "the estimated print time lives in an accessible icon tooltip",
+);
 assert.doesNotMatch(
   allPages,
   /title=\{t\(\s*"(?:common\.(?:editItem|deleteItem|confirmDeleteItem)|quotes\.(?:addToOrder|createOrderAndAddTooltip|decreaseExecution|increaseExecution|create)|quoteForm\.(?:addFilament|removeFilament|addCost|removeCost|printTimeHint)|production\.(?:columns|moveTicketLabel|createdAt|updatedAt)|settings\.spoolman)/,

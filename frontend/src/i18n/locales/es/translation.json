@@ -50,7 +50,7 @@
     "ticketPerExecution": "Cada ticket representa una ejecución. Añade de nuevo el mismo presupuesto para otra ejecución.",
     "ticketLabel": "Ticket del presupuesto {{quote}}",
     "quoteId": "Presupuesto #{{id}}",
-    "estimatedPrintHours": "Impresión estimada: {{hours}} h",
+    "estimatedPrintHours": "Duración estimada de la impresión: {{hours}} h",
     "estimatedFilaments": "Filamentos estimados",
     "filamentProgress": "Filamentos · {{printed}} de {{total}} impresos",
     "noFilamentEstimate": "No hay una estimación de filamento disponible.",
