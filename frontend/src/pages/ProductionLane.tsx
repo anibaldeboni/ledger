@@ -45,6 +45,7 @@ import { Progress } from "../components/ui/progress";
 import { TableCell, TableHead, TableRow } from "../components/ui/table";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -411,11 +412,18 @@ function TicketCard({
       onDragEnd={(event) => delete event.currentTarget.dataset.dragging}
     >
       <CardHeader>
-        <CardTitle role="heading" aria-level={3} className="break-words">
-          {ticket.quoteName}
+        <CardTitle role="heading" aria-level={3} className="min-w-0">
+          <MarqueeText text={ticket.quoteName} />
         </CardTitle>
+        <CardAction>
+          <Badge
+            variant="secondary"
+            aria-label={t("production.quoteId", { id: ticket.quoteId })}
+          >
+            #{ticket.quoteId}
+          </Badge>
+        </CardAction>
         <CardDescription className="flex items-center gap-1.5">
-          {t("production.quoteId", { id: ticket.quoteId })} ·
           <Tooltip>
             <TooltipTrigger asChild>
               <span
@@ -476,7 +484,7 @@ function TicketCard({
                             : ""
                         }`}
                       >
-                        <FilamentName name={filament.name} />
+                        <MarqueeText text={filament.name} />
                       </FieldLabel>
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                         {filament.weightG.toLocaleString(locale, {
@@ -538,7 +546,7 @@ function TicketCard({
   );
 }
 
-function FilamentName({ name }: { name: string }) {
+function MarqueeText({ text }: { text: string }) {
   const labelRef = useRef<HTMLSpanElement>(null);
   const [hovered, setHovered] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
@@ -558,15 +566,15 @@ function FilamentName({ name }: { name: string }) {
         ref={labelRef}
         className={`block truncate ${marquee ? "opacity-0" : ""}`}
       >
-        {name}
+        {text}
       </span>
       {marquee ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 flex w-max animate-filament-name-marquee items-center"
+          className="pointer-events-none absolute inset-y-0 left-0 flex w-max animate-marquee items-center"
         >
-          <span className="whitespace-nowrap pr-6">{name}</span>
-          <span className="whitespace-nowrap pr-6">{name}</span>
+          <span className="whitespace-nowrap pr-6">{text}</span>
+          <span className="whitespace-nowrap pr-6">{text}</span>
         </span>
       ) : null}
     </span>

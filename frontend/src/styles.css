@@ -100,9 +100,9 @@
 }
 
 @theme {
-  --animate-filament-name-marquee: filament-name-marquee 4s linear infinite;
+  --animate-marquee: marquee 4s linear infinite;
 
-  @keyframes filament-name-marquee {
+  @keyframes marquee {
     from {
       transform: translateX(0);
     }

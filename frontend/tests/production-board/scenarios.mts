@@ -302,14 +302,24 @@ assert.match(ticketCardText, /className="w-auto min-w-48 max-w-\[min\(20rem,calc
 assert.match(ticketCardText, /<DropdownMenuItem[\s\S]*?className="min-h-11 whitespace-normal"/, "stage actions remain touch-friendly and readable");
 assert.match(
   ticketCardText,
-  /overflow-hidden contain-inline-size[\s\S]*?truncate[\s\S]*?animate-filament-name-marquee/,
-  "long filament names clip and marquee on hover instead of resizing the column",
+  /overflow-hidden contain-inline-size[\s\S]*?truncate[\s\S]*?animate-marquee/,
+  "long names clip and marquee on hover instead of resizing the column",
+);
+assert.match(
+  ticketCardText,
+  /<CardTitle\b[^>]*className="min-w-0"[\s\S]*?<MarqueeText text=\{ticket\.quoteName\} \/>/,
+  "the long quote name clips inside the card title instead of growing the card",
+);
+assert.match(
+  ticketCardText,
+  /<CardAction>[\s\S]*?<Badge\b[\s\S]*?aria-label=\{t\("production\.quoteId", \{ id: ticket\.quoteId \}\)\}[\s\S]*?#\{ticket\.quoteId\}[\s\S]*?<\/CardAction>/,
+  "the quote id moves to a badge on the right of the title",
 );
 const stylesText = await readFile(new URL("../../src/styles.css", import.meta.url), "utf8");
 assert.match(
   stylesText,
-  /@keyframes filament-name-marquee[\s\S]*?translateX\(-50%\)/,
-  "the filament marquee loops seamlessly without reversing",
+  /@keyframes marquee[\s\S]*?translateX\(-50%\)/,
+  "the marquee loops seamlessly without reversing",
 );
 
 console.log("Production board filtering, sorting, and completion prompts passed");
