@@ -18,4 +18,4 @@ Wails3 development and best practices use `wails3`
 
 # Testing
 
-Running `make dev` starts the wails3 mcp and the app. You should use this MCP to interact with the app and test the UI
+You should use the wails MCP to interact with the app and test the UI changes. Run `make dev` starts the wails3 mcp and the app.
