@@ -18,6 +18,8 @@ import type {
 } from "../../bindings/ledger/internal/domain/models";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
+import { FilamentColors } from "../components/filament-colors";
+import { MarqueeText } from "../components/marquee-text";
 import { Alert, AlertDescription } from "../components/ui/alert";
 import { IconButton } from "../components/icon-button";
 import { Button } from "../components/ui/button";
@@ -194,7 +196,7 @@ export default function Quotes({
         <StatePanel message={t("quotes.noResults", { term: search.trim() })} />
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <Table className="min-w-[46rem]">
+          <Table className="min-w-[50rem]">
             <TableCaption className="sr-only">{t("quotes.title")}</TableCaption>
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -205,6 +207,9 @@ export default function Quotes({
                     dir={sort.dir}
                     onClick={() => toggleSort("name")}
                   />
+                </TableHead>
+                <TableHead className="w-28 text-right">
+                  {t("quotes.table.colors")}
                 </TableHead>
                 <TableHead className="w-28 text-right">
                   {t("quotes.table.margin")}
@@ -227,8 +232,11 @@ export default function Quotes({
             <TableBody>
               {rows.map((q) => (
                 <TableRow key={q.id}>
-                  <TableCell className="max-w-0 truncate font-medium">
-                    {q.name}
+                  <TableCell className="max-w-0 font-medium">
+                    <MarqueeText text={q.name} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <FilamentColors filaments={q.filaments} />
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {q.marginPercent.toLocaleString(locale)}%

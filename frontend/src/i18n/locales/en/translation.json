@@ -316,6 +316,7 @@
     },
     "table": {
       "name": "Name",
+      "colors": "Colors",
       "margin": "Margin",
       "finalPrice": "Final price",
       "updated": "Updated"

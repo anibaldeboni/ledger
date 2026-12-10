@@ -67,6 +67,11 @@ assert.match(quoteFormPage, /if \(value\.trim\(\) === "" && result\)[\s\S]*?setA
 assert.match(quoteFormPage, /\(\(priceWasAdjusted \|\| result\)[\s\S]*?\?\s*adjustedPriceValid\s*:\s*marginNum > 0 && marginNum < 100/, "saved loss-making quotes remain editable without relaxing new-quote margin validation");
 assert.match(quotePage, /\bSend\b/, "each quote row has a Send action");
 assert.match(quotePage, /\bBetweenHorizontalStart\b/, "new-order creation uses the requested icon");
+assert.match(
+  quotePage,
+  /<MarqueeText text=\{q\.name\} \/>/,
+  "long quote names marquee on hover instead of resizing the row",
+);
 const editAction = quotePage.indexOf("onClick={() => onEdit(q.id)}");
 const addAction = quotePage.indexOf("<QuoteOrderPopover", editAction);
 const deleteAction = quotePage.indexOf("{confirmId === q.id ? (", addAction);

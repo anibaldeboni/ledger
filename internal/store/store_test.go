@@ -222,6 +222,96 @@ func TestQuoteRoundTrip(t *testing.T) {
 	}
 }
 
+func TestListQuotesReturnsFilamentColors(t *testing.T) {
+	s := newTestStore(t)
+
+	printer := domainPrinter()
+	if err := s.SavePrinter(&printer); err != nil {
+		t.Fatal(err)
+	}
+	tariff := domainTariff()
+	if err := s.SaveTariff(&tariff); err != nil {
+		t.Fatal(err)
+	}
+	category := domainCategory()
+	if err := s.SaveCostCategory(&category); err != nil {
+		t.Fatal(err)
+	}
+
+	black := domainFilament()
+	red := domain.Filament{Name: "PETG Vermelho", Material: "PETG", Color: "#ff0000", PricePerKg: 120, Source: "manual"}
+	noColor := domain.Filament{Name: "Sem cor", Material: "PLA", PricePerKg: 80, Source: "manual"}
+	for _, f := range []*domain.Filament{&black, &red, &noColor} {
+		if err := s.SaveFilament(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Duas cores em plates distintos, com o mesmo filamento repetido em outro
+	// plate: a listagem devolve cada filamento uma única vez, na ordem dos plates.
+	multi := domainQuote(printer.ID, tariff.ID, red.ID, category.ID)
+	multi.Name = "Peça colorida"
+	multi.Filaments = []domain.QuoteFilament{
+		{FilamentID: red.ID, PrintTimeHours: 1, WeightG: 10},
+		{FilamentID: black.ID, PrintTimeHours: 2, WeightG: 20},
+		{FilamentID: red.ID, PrintTimeHours: 3, WeightG: 30},
+	}
+	if err := s.SaveQuote(&multi); err != nil {
+		t.Fatal(err)
+	}
+
+	empty := domainQuote(printer.ID, tariff.ID, black.ID, category.ID)
+	empty.Name = "Sem filamentos"
+	empty.Filaments = nil
+	if err := s.SaveQuote(&empty); err != nil {
+		t.Fatal(err)
+	}
+
+	unpainted := domainQuote(printer.ID, tariff.ID, noColor.ID, category.ID)
+	unpainted.Name = "Filamento sem cor"
+	if err := s.SaveQuote(&unpainted); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := s.ListQuotes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 3 {
+		t.Fatalf("ListQuotes deveria devolver um item por orçamento: %+v", list)
+	}
+
+	byID := make(map[int64]domain.QuoteSummary, len(list))
+	for _, q := range list {
+		byID[q.ID] = q
+	}
+
+	got, ok := byID[multi.ID]
+	if !ok || got.FinalPrice <= 0 {
+		t.Fatalf("orçamento colorido ausente ou sem preço: %+v", got)
+	}
+	want := []domain.QuoteFilamentColor{
+		{ID: red.ID, Name: "PETG Vermelho", Color: "#ff0000"},
+		{ID: black.ID, Name: "PLA Preto", Color: "#000000"},
+	}
+	if len(got.Filaments) != len(want) {
+		t.Fatalf("cores divergentes: %+v", got.Filaments)
+	}
+	for i := range want {
+		if got.Filaments[i] != want[i] {
+			t.Fatalf("cor %d = %+v, want %+v", i, got.Filaments[i], want[i])
+		}
+	}
+
+	if got, ok := byID[empty.ID]; !ok || len(got.Filaments) != 0 {
+		t.Fatalf("orçamento sem filamentos deveria vir sem cores: %+v", got)
+	}
+
+	if got, ok := byID[unpainted.ID]; !ok || len(got.Filaments) != 1 || got.Filaments[0].Color != "" {
+		t.Fatalf("filamento sem cor deveria manter a cor vazia: %+v", got)
+	}
+}
+
 func TestSaveQuoteUsesAdjustedSalePriceAndRecalculatesMargin(t *testing.T) {
 	tests := []struct {
 		name        string

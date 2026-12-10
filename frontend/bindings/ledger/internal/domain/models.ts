@@ -223,6 +223,20 @@ export interface QuoteEditorFilament {
 }
 
 /**
+ * QuoteFilamentColor identifica um filamento usado no orçamento, para a
+ * indicação de cores da listagem.
+ */
+export interface QuoteFilamentColor {
+    "id": number;
+    "name": string;
+
+    /**
+     * hex; vazio quando o filamento não tem cor
+     */
+    "color": string;
+}
+
+/**
  * QuoteFixedCost é um custo fixo aplicado ao orçamento.
  */
 export interface QuoteFixedCost {
@@ -239,6 +253,7 @@ export interface QuoteSummary {
     "finalPrice": number;
     "marginPercent": number;
     "updatedAt": string;
+    "filaments": QuoteFilamentColor[] | null;
 }
 
 /**

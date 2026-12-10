@@ -64,11 +64,20 @@ type Quote struct {
 	UpdatedAt     string           `json:"updatedAt"`
 }
 
+// QuoteFilamentColor identifica um filamento usado no orçamento, para a
+// indicação de cores da listagem.
+type QuoteFilamentColor struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Color string `json:"color"` // hex; vazio quando o filamento não tem cor
+}
+
 // QuoteSummary é a linha da listagem de orçamentos.
 type QuoteSummary struct {
-	ID            int64   `json:"id"`
-	Name          string  `json:"name"`
-	FinalPrice    float64 `json:"finalPrice"`
-	MarginPercent float64 `json:"marginPercent"`
-	UpdatedAt     string  `json:"updatedAt"`
+	ID            int64                `json:"id"`
+	Name          string               `json:"name"`
+	FinalPrice    float64              `json:"finalPrice"`
+	MarginPercent float64              `json:"marginPercent"`
+	UpdatedAt     string               `json:"updatedAt"`
+	Filaments     []QuoteFilamentColor `json:"filaments"`
 }

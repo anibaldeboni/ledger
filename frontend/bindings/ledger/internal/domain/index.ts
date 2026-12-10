@@ -16,6 +16,7 @@ export type {
     ProductionTicketReport,
     QuoteEditor,
     QuoteEditorFilament,
+    QuoteFilamentColor,
     QuoteFixedCost,
     QuoteSummary,
     Tariff

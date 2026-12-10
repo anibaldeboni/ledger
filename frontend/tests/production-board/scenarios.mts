@@ -329,6 +329,7 @@ const workspaceText = await readFile(new URL("../../src/pages/ProductionWorkspac
 const appText = await readFile(new URL("../../src/App.tsx", import.meta.url), "utf8");
 const boardText = await readFile(new URL("../../src/pages/ProductionBoard.tsx", import.meta.url), "utf8");
 const laneText = await readFile(new URL("../../src/pages/ProductionLane.tsx", import.meta.url), "utf8");
+const marqueeText = await readFile(new URL("../../src/components/marquee-text.tsx", import.meta.url), "utf8");
 const settingsText = await readFile(new URL("../../src/pages/ProductionSettings.tsx", import.meta.url), "utf8");
 const stageManagerText = await readFile(new URL("../../src/pages/ProductionStageManager.tsx", import.meta.url), "utf8");
 assert.match(laneText, /getProductionOrderTotal\(order,\s*columns\)/, "each production lane derives its total from the frozen agreed prices and stages");
@@ -481,7 +482,7 @@ assert.doesNotMatch(ticketCardText, /production-ticket-stage-select|<select\b/, 
 assert.match(ticketCardText, /className="w-auto min-w-48 max-w-\[min\(20rem,calc\(100vw-2rem\)\)\]"/, "the portaled stage menu is responsive and uses semantic colors");
 assert.match(ticketCardText, /<DropdownMenuItem[\s\S]*?className="min-h-11 whitespace-normal"/, "stage actions remain touch-friendly and readable");
 assert.match(
-  ticketCardText,
+  marqueeText,
   /overflow-hidden contain-inline-size[\s\S]*?truncate[\s\S]*?animate-marquee/,
   "long names clip and marquee on hover instead of resizing the column",
 );
