@@ -56,8 +56,8 @@ export default function App() {
             src={appIcon}
             alt=""
           />
-          <span className="truncate text-lg font-semibold tracking-tight">
-            Led<span className="text-primary">ger</span>
+          <span className="truncate bg-linear-to-r from-sidebar-foreground to-primary bg-clip-text text-lg font-semibold tracking-tight text-transparent">
+            Ledger
           </span>
         </div>
         <div className="flex min-w-0 gap-2 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-y-auto md:py-1">
