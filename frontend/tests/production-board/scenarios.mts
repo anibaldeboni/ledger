@@ -6,6 +6,7 @@ import {
   filterAndSortProductionOrders,
   getProductionOrderTotal,
   parseProductionOrderSort,
+  productionColumnCapabilities,
   productionOrderSortStorageKey,
   readProductionOrderSort,
   reorderProductionColumns,
@@ -55,6 +56,10 @@ const orderTotalColumns = [
   { id: 20, name: "Cancelado (renamed)", position: 1, isEntry: false, countsAsCancelled: true, marksFilamentsPrinted: false, completesOrder: false },
   { id: 30, name: "Done", position: 2, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: true, completesOrder: true },
 ];
+assert.deepEqual(productionColumnCapabilities(orderTotalColumns[0]), ["entry"]);
+assert.deepEqual(productionColumnCapabilities(orderTotalColumns[1]), ["cancelled"]);
+assert.deepEqual(productionColumnCapabilities(orderTotalColumns[2]), ["printed", "completes"]);
+assert.deepEqual(productionColumnCapabilities({ id: 40, name: "Plain", position: 3, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false }), [], "a plain stage has no capability trigger");
 const orderWithAgreedPrices = order(4, "Order total", "", "", [10, 20, 30]);
 assert.equal(
   getProductionOrderTotal(orderWithAgreedPrices, orderTotalColumns),
@@ -319,6 +324,10 @@ assert.match(stageManagerText, /production\.columns\.capabilities\.title/, "sett
 assert.match(stageManagerText, /production\.columns\.capabilities\.entry\.description/, "settings explain the entry capability");
 assert.match(stageManagerText, /production\.columns\.capabilities\.entryLocked/, "settings explain how to move the entry");
 assert.match(stageManagerText, /production-cap-cancelled-/, "each stage exposes capability controls");
+assert.match(boardText, /Columns3Cog/, "column capabilities use the column settings icon");
+assert.match(boardText, /production\.columns\.capabilities\.popoverTitle/, "the capability popover has a localized title");
+assert.match(boardText, /production\.columns\.capabilities\.show/, "the capability trigger has an accessible label");
+assert.match(boardText, /production\.columns\.capabilities\.popoverHint/, "the popover points to settings");
 assert.match(boardText, /production\.cancelDialog\.title/, "moving into a cancelled stage asks for an optional reason");
 assert.match(boardText, /maxLength=\{500\}/, "the cancellation reason is bounded");
 assert.match(laneText, /production\.cancellationReason/, "cancelled cards show their reason");

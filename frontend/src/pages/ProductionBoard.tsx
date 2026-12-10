@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Plus } from "lucide-react";
+import { Check, Columns3Cog, Plus } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import {
   AlertDialog,
@@ -36,12 +36,21 @@ import { StatePanel } from "../components/state-panel";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import {
   filterAndSortProductionOrders,
+  productionColumnCapabilities,
   readProductionOrderSort,
   saveProductionOrderSort,
   shouldPromptToCompleteOrderAfterMove,
+  type ProductionColumnCapability,
   type ProductionOrderSort,
 } from "../lib/production-board";
 import ProductionLane from "./ProductionLane";
+
+const capabilityBadgeKeys: Record<ProductionColumnCapability, string> = {
+  entry: "production.columns.badges.entry",
+  cancelled: "production.columns.badges.cancelled",
+  printed: "production.columns.badges.printed",
+  completes: "production.columns.badges.completes",
+};
 
 const sortOptions = [
   {
@@ -413,27 +422,47 @@ export default function ProductionBoard() {
                 <TableHead scope="col" className="sticky left-0 top-0 z-30 h-auto w-64 min-w-64 border-r border-b border-border bg-muted px-4 py-3 text-left text-sm font-semibold text-foreground">
                   {t("production.order")}
                 </TableHead>
-                {columns.map((column) => (
-                  <TableHead scope="col" className="sticky top-0 z-20 h-auto min-w-56 border-r border-b border-border bg-muted px-4 py-3 text-left text-sm font-semibold text-foreground" key={column.id}>
-                    <span>{column.name}</span>
-                    {column.isEntry || column.countsAsCancelled || column.marksFilamentsPrinted || column.completesOrder ? (
-                      <span className="mt-1 flex flex-wrap gap-1">
-                        {column.isEntry ? (
-                          <Badge variant="outline">{t("production.columns.badges.entry")}</Badge>
+                {columns.map((column) => {
+                  const capabilities = productionColumnCapabilities(column);
+                  return (
+                    <TableHead scope="col" className="sticky top-0 z-20 h-auto min-w-56 border-r border-b border-border bg-muted px-4 py-3 text-left text-sm font-semibold text-foreground" key={column.id}>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="min-w-0 break-words">{column.name}</span>
+                        {capabilities.length ? (
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="shrink-0"
+                                aria-label={t("production.columns.capabilities.show", { name: column.name })}
+                              >
+                                <Columns3Cog aria-hidden="true" />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent align="end" className="w-64 p-3">
+                              <p className="text-sm font-semibold">{t("production.columns.capabilities.popoverTitle")}</p>
+                              <div className="mt-2 flex flex-wrap gap-1">
+                                {capabilities.map((capability) => (
+                                  <Badge key={capability} variant="outline">
+                                    {t(capabilityBadgeKeys[capability])}
+                                  </Badge>
+                                ))}
+                              </div>
+                              <p className="mt-2 text-xs text-muted-foreground">
+                                {t("production.columns.capabilities.popoverHint", {
+                                  settings: t("settings.title"),
+                                  stages: t("production.columns.title"),
+                                })}
+                              </p>
+                            </PopoverContent>
+                          </Popover>
                         ) : null}
-                        {column.countsAsCancelled ? (
-                          <Badge variant="outline">{t("production.columns.badges.cancelled")}</Badge>
-                        ) : null}
-                        {column.marksFilamentsPrinted ? (
-                          <Badge variant="outline">{t("production.columns.badges.printed")}</Badge>
-                        ) : null}
-                        {column.completesOrder ? (
-                          <Badge variant="outline" className="text-primary">{t("production.columns.badges.completes")}</Badge>
-                        ) : null}
-                      </span>
-                    ) : null}
-                  </TableHead>
-                ))}
+                      </div>
+                    </TableHead>
+                  );
+                })}
               </TableRow>
             </TableHeader>
             <TableBody>

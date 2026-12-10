@@ -231,6 +231,9 @@
       "capabilities": {
         "title": "What each capability does",
         "hint": "Capabilities define what happens when a ticket moves. Names and order do not change behavior.",
+        "show": "Show capabilities of stage {{name}}",
+        "popoverTitle": "Capabilities of this stage",
+        "popoverHint": "Adjust them in {{settings}} → {{stages}}.",
         "entryLocked": "To move the entry, select another stage.",
         "entry": {
           "label": "Entry",

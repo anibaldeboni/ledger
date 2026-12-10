@@ -108,6 +108,23 @@ export function quoteCountFor(
   return overrides[order.id] ?? countQuoteTickets(order, quoteId);
 }
 
+export type ProductionColumnCapability =
+  | "entry"
+  | "cancelled"
+  | "printed"
+  | "completes";
+
+export function productionColumnCapabilities(
+  column: ProductionColumn,
+): ProductionColumnCapability[] {
+  const capabilities: ProductionColumnCapability[] = [];
+  if (column.isEntry) capabilities.push("entry");
+  if (column.countsAsCancelled) capabilities.push("cancelled");
+  if (column.marksFilamentsPrinted) capabilities.push("printed");
+  if (column.completesOrder) capabilities.push("completes");
+  return capabilities;
+}
+
 export function getProductionOrderTotal(
   order: ProductionOrder,
   columns: ProductionColumn[],
