@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import i18next from "i18next";
 import { brl } from "../../src/lib/format.ts";
+import {
+  defaultLanguage,
+  languageStorageKey,
+  parseLanguage,
+} from "../../src/lib/language.ts";
 
 const localeNames = ["pt-BR", "en", "es"] as const;
 const catalogs = Object.fromEntries(
@@ -53,5 +58,23 @@ for (const locale of localeNames) {
   assert.ok(currency.includes("$"), `${locale} must display a dollar sign`);
   assert.equal(currency.includes("R$"), false, `${locale} must not display R$`);
 }
+
+assert.equal(parseLanguage("en"), "en");
+assert.equal(parseLanguage("es"), "es");
+assert.equal(parseLanguage("fr"), defaultLanguage, "an unsupported language falls back to the default");
+assert.equal(parseLanguage(null), defaultLanguage, "a missing language falls back to the default");
+assert.equal(languageStorageKey, "ledger-language", "the stored language key stays stable");
+const i18nSource = readFileSync(new URL("../../src/i18n.ts", import.meta.url), "utf8");
+assert.match(i18nSource, /lng: readStoredLanguage\(\)/, "the app starts in the stored language");
+assert.match(
+  i18nSource,
+  /readPref\(\s*prefStorage\(\),\s*languageStorageKey,/,
+  "the stored language is read through the guarded storage",
+);
+assert.match(
+  i18nSource,
+  /writePref\(\s*prefStorage\(\),\s*languageStorageKey,/,
+  "changing the language persists it",
+);
 
 console.log("i18n resources and currency formatting passed");

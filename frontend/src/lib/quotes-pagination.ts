@@ -1,10 +1,13 @@
-// Paginação client-side da listagem de orçamentos: o tamanho da página é a
-// única preferência persistida, para a próxima abertura manter a escolha.
+import { prefKeys, prefStorage, readPref, writePref } from "./prefs.ts";
+import type { QuoteSort } from "./search.ts";
+
+// Preferências da listagem de orçamentos: tamanho da página e ordenação
+// sobrevivem à reabertura; ambas são por máquina e descartáveis.
 export const quotePageSizes = [10, 25, 50, 100] as const;
 
 export type QuotePageSize = (typeof quotePageSizes)[number];
 
-export const quotePageSizeStorageKey = "ledger-quotes-page-size";
+export const quotePageSizeStorageKey = prefKeys.quotePageSize;
 
 export const defaultQuotePageSize: QuotePageSize = 25;
 
@@ -18,24 +21,51 @@ export function parseQuotePageSize(
 }
 
 export function readQuotePageSize(
-  storage: Pick<Storage, "getItem">,
+  storage: Pick<Storage, "getItem"> | null = prefStorage(),
 ): QuotePageSize {
-  try {
-    return parseQuotePageSize(storage.getItem(quotePageSizeStorageKey));
-  } catch {
-    return defaultQuotePageSize;
-  }
+  return readPref(
+    storage,
+    quotePageSizeStorageKey,
+    parseQuotePageSize,
+    defaultQuotePageSize,
+  );
 }
 
 export function saveQuotePageSize(
-  storage: Pick<Storage, "setItem">,
   size: QuotePageSize,
+  storage: Pick<Storage, "setItem"> | null = prefStorage(),
 ): void {
-  try {
-    storage.setItem(quotePageSizeStorageKey, String(size));
-  } catch {
-    // Keep the session's selection when storage is unavailable.
+  writePref(storage, quotePageSizeStorageKey, String(size));
+}
+
+export const quoteSortStorageKey = prefKeys.quoteSort;
+
+export const defaultQuoteSort: QuoteSort = { key: "updated", dir: "desc" };
+
+export function parseQuoteSort(value: string | null | undefined): QuoteSort {
+  const [key, dir] = (value ?? "").split(":");
+  if (
+    (key !== "name" && key !== "updated") ||
+    (dir !== "asc" && dir !== "desc")
+  ) {
+    return { ...defaultQuoteSort };
   }
+  return { key, dir };
+}
+
+export function readQuoteSort(
+  storage: Pick<Storage, "getItem"> | null = prefStorage(),
+): QuoteSort {
+  return readPref(storage, quoteSortStorageKey, parseQuoteSort, {
+    ...defaultQuoteSort,
+  });
+}
+
+export function saveQuoteSort(
+  sort: QuoteSort,
+  storage: Pick<Storage, "setItem"> | null = prefStorage(),
+): void {
+  writePref(storage, quoteSortStorageKey, `${sort.key}:${sort.dir}`);
 }
 
 /** Faixa visível; clampa a página pedida para a última existente. */

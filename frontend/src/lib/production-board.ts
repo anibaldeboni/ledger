@@ -2,6 +2,7 @@ import type {
   ProductionColumn,
   ProductionOrder,
 } from "../../bindings/ledger/internal/domain/models";
+import { prefKeys, prefStorage, readPref, writePref } from "./prefs.ts";
 import { filterByName } from "./search.ts";
 
 export type ProductionOrderSort = {
@@ -9,7 +10,7 @@ export type ProductionOrderSort = {
   direction: "asc" | "desc";
 };
 
-export const productionOrderSortStorageKey = "ledger-production-order-sort";
+export const productionOrderSortStorageKey = prefKeys.productionOrderSort;
 
 export const defaultProductionOrderSort: ProductionOrderSort = {
   key: "updatedAt",
@@ -37,29 +38,25 @@ export function parseProductionOrderSort(
 }
 
 export function readProductionOrderSort(
-  storage: Pick<Storage, "getItem">,
+  storage: Pick<Storage, "getItem"> | null = prefStorage(),
 ): ProductionOrderSort {
-  try {
-    return parseProductionOrderSort(
-      storage.getItem(productionOrderSortStorageKey),
-    );
-  } catch {
-    return { ...defaultProductionOrderSort };
-  }
+  return readPref(
+    storage,
+    productionOrderSortStorageKey,
+    parseProductionOrderSort,
+    { ...defaultProductionOrderSort },
+  );
 }
 
 export function saveProductionOrderSort(
-  storage: Pick<Storage, "setItem">,
   sort: ProductionOrderSort,
+  storage: Pick<Storage, "setItem"> | null = prefStorage(),
 ): void {
-  try {
-    storage.setItem(
-      productionOrderSortStorageKey,
-      `${sort.key}:${sort.direction}`,
-    );
-  } catch {
-    // Keep the session's selection when storage is unavailable.
-  }
+  writePref(
+    storage,
+    productionOrderSortStorageKey,
+    `${sort.key}:${sort.direction}`,
+  );
 }
 
 export function reorderProductionColumns<T>(columns: T[], index: number, offset: -1 | 1): T[] {

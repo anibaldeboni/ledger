@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import {
+  parseTheme,
+  readTheme,
+  resolveTheme,
+  saveTheme,
+} from "../../src/lib/theme.ts";
 
 const styles = readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8");
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 const app = readFileSync(new URL("../../src/App.tsx", import.meta.url), "utf8");
+const prefs = readFileSync(new URL("../../src/lib/prefs.ts", import.meta.url), "utf8");
+const themeModule = readFileSync(new URL("../../src/lib/theme.ts", import.meta.url), "utf8");
 const button = readFileSync(new URL("../../src/components/ui/button.tsx", import.meta.url), "utf8");
 const translationLocales = ["pt-BR", "en", "es"];
 const pages = [
@@ -62,27 +70,44 @@ assert.match(
   "the desktop document must not scroll alongside main",
 );
 assert.doesNotMatch(html, /<html[^>]*class="dark"/, "the redesigned light palette is the default");
-const themeStorageKey = app.match(/const THEME_STORAGE_KEY = "([^"]+)"/)?.[1];
-assert.ok(themeStorageKey, "the app must define a persistent theme key");
-assert.match(app, /localStorage\.getItem\(THEME_STORAGE_KEY\)/, "the app must restore the saved theme");
-assert.match(app, /localStorage\.setItem\(THEME_STORAGE_KEY, nextTheme\)/, "the app must save theme changes");
-assert.match(app, /classList\.toggle\("dark", nextTheme === "dark"\)/, "the selected theme must update the document root");
+const themeStorageKey = prefs.match(/theme:\s*"([^"]+)"/)?.[1];
+assert.ok(themeStorageKey, "the shared pref registry must define the theme key");
+assert.equal(themeStorageKey, "ledger-theme", "the stored theme key stays stable");
+assert.equal(parseTheme("dark"), "dark");
+assert.equal(parseTheme("system"), "system");
+assert.equal(parseTheme("bogus"), "system", "an unknown stored theme follows the system");
+assert.equal(parseTheme(null), "system", "a missing theme follows the system");
+assert.equal(readTheme({ getItem: () => "light" }), "light", "the app restores the saved theme");
+assert.equal(
+  readTheme({ getItem: () => { throw new Error("storage unavailable"); } }),
+  "system",
+  "unavailable storage follows the system",
+);
+const themeWrites: Array<[string, string]> = [];
+saveTheme("dark", { setItem: (key, value) => { themeWrites.push([key, value]); } });
+assert.deepEqual(themeWrites, [[themeStorageKey, "dark"]], "the explicit choice is persisted");
+assert.equal(resolveTheme("system", true), "dark", "system follows a dark OS");
+assert.equal(resolveTheme("system", false), "light", "system follows a light OS");
+assert.equal(resolveTheme("light", true), "light", "an explicit theme wins over the OS");
+assert.match(themeModule, /classList\.toggle\("dark", theme === "dark"\)/, "the resolved theme must update the document root");
+assert.match(app, /readTheme\(\)/, "the app must read the stored theme");
+assert.match(app, /saveTheme\(next\)/, "the app must save theme changes");
 assert.match(
   app,
-  /theme === "dark" \? <Sun aria-hidden="true" \/> : <Moon aria-hidden="true" \/>/,
+  /resolved === "dark" \? <Sun aria-hidden="true" \/> : <Moon aria-hidden="true" \/>/,
   "the theme icon must indicate the available switch",
 );
 assert.match(
   app,
-  /const themeAction = theme === "dark" \? "theme\.switchToLight" : "theme\.switchToDark"/,
+  /const themeAction = resolved === "dark" \? "theme\.switchToLight" : "theme\.switchToDark"/,
   "the theme button label must describe the available switch",
 );
 assert.match(app, /aria-label=\{t\(themeAction\)\}/, "the theme button must expose its current action accessibly");
 assert.match(app, /<span>\{t\(themeAction\)\}<\/span>/, "the theme button must display its current action");
 assert.match(
   html,
-  new RegExp(`localStorage\\.getItem\\(["']${themeStorageKey}["']\\)[\\s\\S]*?classList\\.add\\(["']dark["']\\)`),
-  "the saved dark theme must be applied before the app renders",
+  new RegExp(`localStorage\\.getItem\\(["']${themeStorageKey}["']\\)[\\s\\S]*?prefers-color-scheme: dark[\\s\\S]*?classList\\.add\\(["']dark["']\\)`),
+  "the saved theme, including system, must be applied before the app renders",
 );
 assert.ok(
   html.indexOf("localStorage") < html.indexOf('src="/src/main.tsx"'),

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Calculator, Factory, Moon, Settings as SettingsIcon, Sun } from "lucide-react";
 import appIcon from "../../assets/app.png";
@@ -6,39 +6,30 @@ import { languageOptions } from "./i18n";
 import { Button } from "./components/ui/button";
 import { Field, FieldLabel } from "./components/ui/field";
 import { NativeSelect } from "./components/ui/native-select";
+import { usePrefersDark } from "./lib/hooks";
+import { applyTheme, readTheme, resolveTheme, saveTheme, type Theme } from "./lib/theme";
 import ProductionWorkspace from "./pages/ProductionWorkspace";
 import Quotes from "./pages/Quotes";
 import QuoteForm from "./pages/QuoteForm";
 import Settings from "./pages/Settings";
 
 type View = { page: "quotes" } | { page: "production" } | { page: "settings" } | { page: "form"; quoteId?: number };
-type Theme = "light" | "dark";
-
-const THEME_STORAGE_KEY = "ledger-theme";
-
-function getInitialTheme(): Theme {
-  try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY) === "dark" ? "dark" : "light";
-  } catch {
-    return "light";
-  }
-}
 
 export default function App() {
   const [view, setView] = useState<View>({ page: "quotes" });
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [theme, setTheme] = useState<Theme>(() => readTheme());
   const { t, i18n } = useTranslation();
-  const themeAction = theme === "dark" ? "theme.switchToLight" : "theme.switchToDark";
+  const prefersDark = usePrefersDark();
+  const resolved = resolveTheme(theme, prefersDark);
+  useEffect(() => {
+    applyTheme(resolved);
+  }, [resolved]);
+  const themeAction = resolved === "dark" ? "theme.switchToLight" : "theme.switchToDark";
 
   function toggleTheme() {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    document.documentElement.classList.toggle("dark", nextTheme === "dark");
-    setTheme(nextTheme);
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
-    } catch {
-      // Keep the current session's selection when storage is unavailable.
-    }
+    const next = resolved === "dark" ? "light" : "dark";
+    setTheme(next);
+    saveTheme(next);
   }
 
   return (
@@ -104,7 +95,7 @@ export default function App() {
             aria-label={t(themeAction)}
             onClick={toggleTheme}
           >
-            {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+            {resolved === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
             <span>{t(themeAction)}</span>
           </Button>
           <Field className="w-full max-w-xs gap-1">

@@ -48,6 +48,21 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): Async<T> {
   return { ...state, reload: run };
 }
 
+// Preferência de tema do sistema, usada quando o tema é "system".
+export function usePrefersDark(): boolean {
+  const [prefersDark, setPrefersDark] = useState(
+    () => window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setPrefersDark(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return prefersDark;
+}
+
 // Estado de erro simples para ações (salvar/excluir/importar).
 export function useActionError(): [string | null, (e: unknown) => void, () => void] {
   const [error, setError] = useState<string | null>(null);

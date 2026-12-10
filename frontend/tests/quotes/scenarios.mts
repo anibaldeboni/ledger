@@ -13,11 +13,16 @@ import {
 import { fixedCostValue } from "../../src/lib/quote-fixed-cost.ts";
 import {
   defaultQuotePageSize,
+  defaultQuoteSort,
   parseQuotePageSize,
+  parseQuoteSort,
   quotePageSizeStorageKey,
   quoteRange,
+  quoteSortStorageKey,
   readQuotePageSize,
+  readQuoteSort,
   saveQuotePageSize,
+  saveQuoteSort,
   sliceQuotePage,
 } from "../../src/lib/quotes-pagination.ts";
 
@@ -290,7 +295,7 @@ const memoryStorage = {
   getItem: (key: string) => pageSizeStorage.get(key) ?? null,
   setItem: (key: string, value: string) => void pageSizeStorage.set(key, value),
 };
-saveQuotePageSize(memoryStorage, 100);
+saveQuotePageSize(100, memoryStorage);
 assert.equal(
   pageSizeStorage.get(quotePageSizeStorageKey),
   "100",
@@ -305,6 +310,32 @@ assert.equal(
   }),
   defaultQuotePageSize,
   "unavailable storage keeps the default page size",
+);
+
+assert.deepEqual(parseQuoteSort("name:asc"), { key: "name", dir: "asc" });
+assert.deepEqual(parseQuoteSort("updated:desc"), { key: "updated", dir: "desc" });
+assert.deepEqual(parseQuoteSort("bogus"), defaultQuoteSort, "a malformed sort falls back to the default");
+assert.deepEqual(parseQuoteSort("name:sideways"), defaultQuoteSort, "an unknown direction falls back to the default");
+assert.deepEqual(parseQuoteSort(null), defaultQuoteSort, "a missing sort falls back to the default");
+saveQuoteSort({ key: "name", dir: "asc" }, memoryStorage);
+assert.equal(
+  pageSizeStorage.get(quoteSortStorageKey),
+  "name:asc",
+  "the chosen sort is persisted",
+);
+assert.deepEqual(
+  readQuoteSort(memoryStorage),
+  { key: "name", dir: "asc" },
+  "the persisted sort is read back",
+);
+assert.deepEqual(
+  readQuoteSort({
+    getItem: () => {
+      throw new Error("storage unavailable");
+    },
+  }),
+  defaultQuoteSort,
+  "unavailable storage keeps the default sort",
 );
 
 const sevenQuotes = [1, 2, 3, 4, 5, 6, 7];
@@ -331,13 +362,23 @@ assert.deepEqual(quoteRange(1, 25, 0), { page: 1, pages: 1, start: 0, end: 0 });
 
 assert.match(
   quotePage,
-  /useState\(\(\) =>\s*readQuotePageSize\(window\.localStorage\)/,
+  /useState\(\(\) =>\s*readQuotePageSize\(\)/,
   "the list restores the saved page size",
 );
 assert.match(
   quotePage,
-  /saveQuotePageSize\(window\.localStorage,\s*next\)/,
+  /saveQuotePageSize\(next\)/,
   "changing the page size persists it",
+);
+assert.match(
+  quotePage,
+  /useState<QuoteSort>\(\(\) =>\s*readQuoteSort\(\)/,
+  "the list restores the saved sort",
+);
+assert.match(
+  quotePage,
+  /saveQuoteSort\(next\)/,
+  "changing the sort persists it",
 );
 assert.match(
   quotePage,

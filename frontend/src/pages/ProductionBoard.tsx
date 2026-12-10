@@ -144,7 +144,7 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
   const [createOpen, setCreateOpen] = useState(false);
   const orderTitleRef = useRef<HTMLInputElement>(null);
   const [sort, setSort] = useState<ProductionOrderSort>(() =>
-    readProductionOrderSort(window.localStorage),
+    readProductionOrderSort(),
   );
   const [search, setSearch] = useState("");
   const [addingTicketOrderId, setAddingTicketOrderId] = useState<number | null>(
@@ -432,7 +432,7 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
                   direction: option.direction,
                 };
                 setSort(nextSort);
-                saveProductionOrderSort(window.localStorage, nextSort);
+                saveProductionOrderSort(nextSort);
               }}
             >
               {sortOptions.map((option) => (

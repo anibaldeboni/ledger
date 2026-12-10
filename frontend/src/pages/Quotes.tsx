@@ -63,7 +63,9 @@ import {
   quotePageSizes,
   quoteRange,
   readQuotePageSize,
+  readQuoteSort,
   saveQuotePageSize,
+  saveQuoteSort,
   sliceQuotePage,
   type QuotePageSize,
 } from "../lib/quotes-pagination";
@@ -136,27 +138,26 @@ export default function Quotes({
   );
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<QuoteSort>({ key: "updated", dir: "desc" });
+  const [sort, setSort] = useState<QuoteSort>(() => readQuoteSort());
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(() =>
-    readQuotePageSize(window.localStorage),
-  );
+  const [pageSize, setPageSize] = useState(() => readQuotePageSize());
   const listRef = useRef<HTMLDivElement>(null);
   const [actionError, setActionError, clearActionError] = useActionError();
 
   function toggleSort(key: QuoteSort["key"]) {
     setPage(1);
-    setSort((s) =>
-      s.key === key
-        ? { key, dir: s.dir === "asc" ? "desc" : "asc" }
-        : { key, dir: key === "name" ? "asc" : "desc" },
-    );
+    const next: QuoteSort =
+      sort.key === key
+        ? { key, dir: sort.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "name" ? "asc" : "desc" };
+    setSort(next);
+    saveQuoteSort(next);
   }
 
   function changePageSize(next: QuotePageSize) {
     setPageSize(next);
     setPage(1);
-    saveQuotePageSize(window.localStorage, next);
+    saveQuotePageSize(next);
   }
 
   function goToPage(next: number) {

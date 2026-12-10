@@ -17,7 +17,7 @@ dev:
 
 # Prefer system binutils so cgo does not resolve a Linuxbrew `ld` first.
 test:
-	@cd "$(APP_DIR)/frontend" && npm run test:i18n && npm run test:quotes && npm run test:production-board && npm run test:production-report && npm run test:hooks && npm run test:print-time && npm run test:theme && npm run build
+	@cd "$(APP_DIR)/frontend" && npm run test:i18n && npm run test:prefs && npm run test:quotes && npm run test:production-board && npm run test:production-report && npm run test:hooks && npm run test:print-time && npm run test:theme && npm run build
 	@cd "$(APP_DIR)" && PATH="/usr/bin:/bin:$$PATH" go test ./...
 
 build:

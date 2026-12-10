@@ -161,7 +161,7 @@ assert.deepEqual(
   defaultProductionOrderSort,
   "a board without a saved sort starts on the updated-newest order",
 );
-saveProductionOrderSort(sortStorage, { key: "ticketCount", direction: "asc" });
+saveProductionOrderSort({ key: "ticketCount", direction: "asc" }, sortStorage);
 assert.equal(
   sortStorage.getItem(productionOrderSortStorageKey),
   "ticketCount:asc",
@@ -197,12 +197,12 @@ assert.deepEqual(
   "unavailable storage keeps the default sort",
 );
 saveProductionOrderSort(
+  { key: "title", direction: "desc" },
   {
     setItem: () => {
       throw new Error("storage denied");
     },
   },
-  { key: "title", direction: "desc" },
 );
 
 const columns = [
@@ -454,12 +454,12 @@ assert.match(boardText, /className="w-full sm:max-w-xs"[\s\S]*?type="search"/, "
 assert.match(boardText, /className="w-full sm:max-w-xs"[\s\S]*?<NativeSelect/, "the sort control reuses the shared select");
 assert.match(
   boardText,
-  /useState<ProductionOrderSort>\(\(\) =>\s*readProductionOrderSort\(window\.localStorage\)/,
+  /useState<ProductionOrderSort>\(\(\) =>\s*readProductionOrderSort\(\)/,
   "the board restores the last selected order sort",
 );
 assert.match(
   boardText,
-  /saveProductionOrderSort\(window\.localStorage, nextSort\)/,
+  /saveProductionOrderSort\(nextSort\)/,
   "choosing an order sort stores it for the next visit",
 );
 assert.doesNotMatch(boardText, /production-order-filter|production-filter-option/, "the multi-select filter is removed");
