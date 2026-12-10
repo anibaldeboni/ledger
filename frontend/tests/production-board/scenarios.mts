@@ -383,6 +383,14 @@ assert.match(stageManagerText, /moveLater/, "each row offers a non-drag move alt
 assert.match(stageManagerText, /<Popover[\s\S]*?production\.columns\.newName/, "adding a stage is revealed on demand");
 assert.match(stageManagerText, /production\.columns\.nameRequired/, "the detail panel explains an empty stage name");
 assert.match(boardText, /Columns3Cog/, "column capabilities use the column settings icon");
+assert.match(boardText, /<DndContext/, "the board is a drag and drop context");
+assert.match(boardText, /<DragOverlay/, "the board renders a drag preview");
+assert.match(boardText, /onDragEnd=\{handleDragEnd\}/, "drops use the existing move handler");
+assert.match(laneText, /useDraggable\(/, "ticket cards are draggable");
+assert.match(laneText, /useDroppable\(/, "stage cells are drop targets");
+assert.doesNotMatch(laneText, /draggable=/, "native HTML drag and drop is removed");
+assert.doesNotMatch(laneText, /dataTransfer/, "native HTML drag and drop is removed");
+assert.doesNotMatch(laneText, /onDrop=/, "native HTML drag and drop is removed");
 assert.match(boardText, /production\.columns\.capabilities\.popoverTitle/, "the capability popover has a localized title");
 assert.match(boardText, /production\.columns\.capabilities\.show/, "the capability trigger has an accessible label");
 assert.match(boardText, /production\.columns\.capabilities\.configure/, "the capability popover links to the stage settings");

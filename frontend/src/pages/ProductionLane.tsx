@@ -1,5 +1,6 @@
-import { useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useDraggable, useDroppable } from "@dnd-kit/core";
 import {
   ArrowLeftRight,
   Archive,
@@ -94,9 +95,6 @@ export default function ProductionLane({
 }: Props) {
   const { t } = useTranslation();
   const [quoteId, setQuoteId] = useState("");
-  const [dropTargetColumnId, setDropTargetColumnId] = useState<number | null>(
-    null,
-  );
   const tickets = order.tickets ?? [];
   const orderTotal = getProductionOrderTotal(order, columns);
 
@@ -112,21 +110,6 @@ export default function ProductionLane({
   function toggleTicketForm() {
     setQuoteId("");
     onToggleAddTicket(order.id);
-  }
-
-  function dropTicket(
-    event: DragEvent<HTMLTableCellElement>,
-    columnId: number,
-  ) {
-    event.preventDefault();
-    setDropTargetColumnId(null);
-    const ticketId = Number(event.dataTransfer.getData("text/plain"));
-    if (
-      Number.isSafeInteger(ticketId) &&
-      tickets.some((ticket) => ticket.id === ticketId)
-    ) {
-      void onMoveTicket(order.id, ticketId, columnId);
-    }
   }
 
   return (
@@ -321,45 +304,73 @@ export default function ProductionLane({
           </form>
         ) : null}
       </TableHead>
-      {columns.map((column) => {
-        const stageTickets = tickets.filter(
-          (ticket) => ticket.columnId === column.id,
-        );
-        return (
-          <TableCell
-            key={column.id}
-            className={`min-h-36 min-w-56 whitespace-normal border-r border-b border-border bg-muted p-3 align-top transition-colors [&:has([role=checkbox])]:pr-3 ${dropTargetColumnId === column.id ? "bg-primary/10 ring-2 ring-inset ring-primary/30" : ""}`}
-            onDragEnter={() => setDropTargetColumnId(column.id)}
-            onDragOver={(event) => {
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "move";
-            }}
-            onDragLeave={() => setDropTargetColumnId(null)}
-            onDrop={(event) => dropTicket(event, column.id)}
-          >
-            {stageTickets.length === 0 ? (
-              <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-xs text-muted-foreground">
-                {t("production.dropHere")}
-              </p>
-            ) : null}
-            <div className="grid gap-2">
-              {stageTickets.map((ticket) => (
-                <TicketCard
-                  key={ticket.id}
-                  ticket={ticket}
-                  columns={columns}
-                  locale={locale}
-                  busy={busy}
-                  orderId={order.id}
-                  onMoveTicket={onMoveTicket}
-                  onToggleFilament={onToggleFilament}
-                />
-              ))}
-            </div>
-          </TableCell>
-        );
-      })}
+      {columns.map((column) => (
+        <StageCell
+          key={column.id}
+          orderId={order.id}
+          column={column}
+          tickets={tickets.filter((ticket) => ticket.columnId === column.id)}
+          columns={columns}
+          locale={locale}
+          busy={busy}
+          onMoveTicket={onMoveTicket}
+          onToggleFilament={onToggleFilament}
+        />
+      ))}
     </TableRow>
+  );
+}
+
+function StageCell({
+  orderId,
+  column,
+  tickets,
+  columns,
+  locale,
+  busy,
+  onMoveTicket,
+  onToggleFilament,
+}: {
+  orderId: number;
+  column: ProductionColumn;
+  tickets: ProductionTicket[];
+  columns: ProductionColumn[];
+  locale: string;
+  busy: boolean;
+  onMoveTicket: Props["onMoveTicket"];
+  onToggleFilament: Props["onToggleFilament"];
+}) {
+  const { t } = useTranslation();
+  const { setNodeRef, isOver } = useDroppable({
+    id: `stage-${orderId}-${column.id}`,
+    data: { orderId, columnId: column.id },
+  });
+
+  return (
+    <TableCell
+      ref={setNodeRef}
+      className={`min-h-36 min-w-56 whitespace-normal border-r border-b border-border bg-muted p-3 align-top transition-colors [&:has([role=checkbox])]:pr-3 ${isOver ? "bg-primary/10 ring-2 ring-inset ring-primary/30" : ""}`}
+    >
+      {tickets.length === 0 ? (
+        <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-xs text-muted-foreground">
+          {t("production.dropHere")}
+        </p>
+      ) : null}
+      <div className="grid gap-2">
+        {tickets.map((ticket) => (
+          <TicketCard
+            key={ticket.id}
+            ticket={ticket}
+            columns={columns}
+            locale={locale}
+            busy={busy}
+            orderId={orderId}
+            onMoveTicket={onMoveTicket}
+            onToggleFilament={onToggleFilament}
+          />
+        ))}
+      </div>
+    </TableCell>
   );
 }
 
@@ -382,6 +393,11 @@ function TicketCard({
 }) {
   const { t } = useTranslation();
   const [moveMenuOpen, setMoveMenuOpen] = useState(false);
+  const { listeners, setNodeRef, isDragging } = useDraggable({
+    id: ticket.id,
+    disabled: busy,
+    data: { ticketId: ticket.id, orderId, ticket },
+  });
   const movableColumns = columns.filter(
     (column) => column.id !== ticket.columnId,
   );
@@ -404,16 +420,11 @@ function TicketCard({
 
   return (
     <Card
-      className="w-full cursor-grab active:cursor-grabbing data-[dragging=true]:opacity-60 data-[dragging=true]:select-none"
+      ref={setNodeRef}
+      {...listeners}
+      className={`w-full cursor-grab active:cursor-grabbing ${isDragging ? "opacity-60 select-none" : ""}`}
       role="group"
       aria-label={t("production.ticketLabel", { quote: ticket.quoteName })}
-      draggable={!busy}
-      onDragStart={(event) => {
-        event.currentTarget.dataset.dragging = "true";
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", String(ticket.id));
-      }}
-      onDragEnd={(event) => delete event.currentTarget.dataset.dragging}
     >
       <CardHeader>
         <CardTitle role="heading" aria-level={3} className="min-w-0">

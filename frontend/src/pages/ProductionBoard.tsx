@@ -1,7 +1,19 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Columns3Cog, Plus } from "lucide-react";
+import {
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  pointerWithin,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
 import { LedgerService } from "../../bindings/ledger";
+import type { ProductionTicket } from "../../bindings/ledger/internal/domain/models";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -147,8 +159,17 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
   const [capabilitiesColumnId, setCapabilitiesColumnId] = useState<
     number | null
   >(null);
+  const [activeTicket, setActiveTicket] = useState<ProductionTicket | null>(
+    null,
+  );
   const [actionError, setActionError, clearActionError] = useActionError();
   const { busy, run } = useSubmission();
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 200, tolerance: 8 },
+    }),
+  );
   const visibleOrders = filterAndSortProductionOrders(
     orders,
     search,
@@ -270,6 +291,33 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
         ? () => LedgerService.DeleteProductionOrder(action.orderId)
         : () => LedgerService.CompleteProductionOrder(action.orderId);
     await perform(operation);
+  }
+
+  function handleDragStart({ active }: DragStartEvent) {
+    const data = active.data.current as
+      | { ticket?: ProductionTicket }
+      | undefined;
+    setActiveTicket(data?.ticket ?? null);
+  }
+
+  function handleDragEnd({ active, over }: DragEndEvent) {
+    setActiveTicket(null);
+    if (!over) return;
+    const activeData = active.data.current as
+      | { ticketId?: number; orderId?: number }
+      | undefined;
+    const overData = over.data.current as
+      | { orderId?: number; columnId?: number }
+      | undefined;
+    if (
+      activeData?.ticketId == null ||
+      activeData.orderId == null ||
+      overData?.columnId == null ||
+      activeData.orderId !== overData.orderId
+    ) {
+      return;
+    }
+    void moveTicket(activeData.orderId, activeData.ticketId, overData.columnId);
   }
 
   const sortValue = `${sort.key}:${sort.direction}`;
@@ -406,6 +454,13 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
       ) : lists.data && visibleOrders.length === 0 ? (
         <StatePanel message={t("production.noSearchResults")} />
       ) : lists.data ? (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={pointerWithin}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+          onDragCancel={() => setActiveTicket(null)}
+        >
         <div
           className="max-w-full overflow-auto overscroll-x-contain rounded-xl border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>[data-slot=table-container]]:overflow-visible"
           role="region"
@@ -527,6 +582,20 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
             </TableBody>
           </Table>
         </div>
+        <DragOverlay>
+          {activeTicket ? (
+            <div
+              aria-hidden="true"
+              className="w-56 rounded-xl bg-card p-3 text-sm text-card-foreground shadow-lg ring-1 ring-foreground/10"
+            >
+              <p className="truncate font-medium">{activeTicket.quoteName}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                #{activeTicket.quoteId}
+              </p>
+            </div>
+          ) : null}
+        </DragOverlay>
+        </DndContext>
       ) : null}
 
       <AlertDialog
