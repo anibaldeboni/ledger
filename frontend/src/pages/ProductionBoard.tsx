@@ -429,7 +429,7 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
                   const capabilities = productionColumnCapabilities(column);
                   return (
                     <TableHead scope="col" className="sticky top-0 z-20 h-auto min-w-56 border-r border-b border-border bg-muted px-4 py-3 text-left text-sm font-semibold text-foreground" key={column.id}>
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="min-w-0 break-words">{column.name}</span>
                         {capabilities.length ? (
                           <Popover
