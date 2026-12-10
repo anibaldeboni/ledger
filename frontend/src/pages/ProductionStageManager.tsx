@@ -68,9 +68,19 @@ import {
   reorderProductionColumns,
 } from "../lib/production-board";
 
+const independentCapabilities = [
+  { key: "countsAsCancelled", copy: "cancelled" },
+  { key: "marksFilamentsPrinted", copy: "printed" },
+  { key: "completesOrder", copy: "completes" },
+] as const;
+
+type IndependentCapabilityKey =
+  (typeof independentCapabilities)[number]["key"];
+
 type Props = {
   columns: ProductionColumn[];
   busy: boolean;
+  error: string | null;
   onAdd: (name: string) => Promise<boolean>;
   onSave: (column: ProductionColumn) => Promise<boolean>;
   onReorder: (ids: number[]) => Promise<boolean>;
@@ -80,6 +90,7 @@ type Props = {
 export default function ProductionStageManager({
   columns,
   busy,
+  error,
   onAdd,
   onSave,
   onReorder,
@@ -147,9 +158,11 @@ export default function ProductionStageManager({
   function persistOrder(next: ProductionColumn[]) {
     const previous = order;
     setOrder(next);
-    void onReorder(next.map((column) => column.id)).then((succeeded) => {
-      if (!succeeded) setOrder(previous);
-    });
+    void onReorder(next.map((column) => column.id))
+      .then((succeeded) => {
+        if (!succeeded) setOrder(previous);
+      })
+      .catch(() => setOrder(previous));
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
@@ -300,6 +313,7 @@ export default function ProductionStageManager({
             key={selected.id}
             column={selected}
             busy={busy}
+            error={error}
             onSave={onSave}
             onDelete={onDelete}
             onBack={() => setMobileDetailOpen(false)}
@@ -439,12 +453,14 @@ function StageRow({
 function StageDetail({
   column,
   busy,
+  error,
   onSave,
   onDelete,
   onBack,
 }: {
   column: ProductionColumn;
   busy: boolean;
+  error: string | null;
   onSave: (column: ProductionColumn) => Promise<boolean>;
   onDelete: (column: ProductionColumn) => void;
   onBack: () => void;
@@ -480,7 +496,7 @@ function StageDetail({
     }
   }
 
-  function toggleCapability(key: "countsAsCancelled" | "marksFilamentsPrinted" | "completesOrder", checked: boolean) {
+  function toggleCapability(key: IndependentCapabilityKey, checked: boolean) {
     void onSave({ ...column, [key]: checked });
   }
 
@@ -498,13 +514,15 @@ function StageDetail({
             <ChevronLeft data-icon="inline-start" aria-hidden="true" />
             {t("production.columns.backToList")}
           </Button>
-          <p
-            className="ml-auto text-sm text-muted-foreground"
-            role="status"
-            aria-live="polite"
-          >
-            {busy ? t("common.saving") : t("production.columns.saved")}
-          </p>
+          {error ? null : (
+            <p
+              className="ml-auto text-sm text-muted-foreground"
+              role="status"
+              aria-live="polite"
+            >
+              {busy ? t("common.saving") : t("production.columns.saved")}
+            </p>
+          )}
         </div>
 
         <FieldGroup>
@@ -531,7 +549,6 @@ function StageDetail({
                 } else if (event.key === "Escape") {
                   setName(column.name);
                   setNameError(null);
-                  event.currentTarget.blur();
                 }
               }}
               disabled={busy}
@@ -546,6 +563,7 @@ function StageDetail({
           </h3>
           <FieldGroup className="gap-4">
             <Field orientation="horizontal" className="items-start gap-3">
+              {/* Exclusive: enabling another stage clears the previous entry in the backend. */}
               <Switch
                 id={`production-cap-entry-${column.id}`}
                 checked={column.isEntry}
@@ -572,71 +590,33 @@ function StageDetail({
               </FieldContent>
             </Field>
 
-            <Field orientation="horizontal" className="items-start gap-3">
-              <Switch
-                id={`production-cap-cancelled-${column.id}`}
-                checked={column.countsAsCancelled}
-                disabled={busy}
-                onCheckedChange={(checked) =>
-                  toggleCapability("countsAsCancelled", checked === true)
-                }
-              />
-              <FieldContent>
-                <FieldLabel
-                  htmlFor={`production-cap-cancelled-${column.id}`}
-                  className="font-normal"
-                >
-                  {t("production.columns.capabilities.cancelled.label")}
-                </FieldLabel>
-                <FieldDescription>
-                  {t("production.columns.capabilities.cancelled.description")}
-                </FieldDescription>
-              </FieldContent>
-            </Field>
-
-            <Field orientation="horizontal" className="items-start gap-3">
-              <Switch
-                id={`production-cap-printed-${column.id}`}
-                checked={column.marksFilamentsPrinted}
-                disabled={busy}
-                onCheckedChange={(checked) =>
-                  toggleCapability("marksFilamentsPrinted", checked === true)
-                }
-              />
-              <FieldContent>
-                <FieldLabel
-                  htmlFor={`production-cap-printed-${column.id}`}
-                  className="font-normal"
-                >
-                  {t("production.columns.capabilities.printed.label")}
-                </FieldLabel>
-                <FieldDescription>
-                  {t("production.columns.capabilities.printed.description")}
-                </FieldDescription>
-              </FieldContent>
-            </Field>
-
-            <Field orientation="horizontal" className="items-start gap-3">
-              <Switch
-                id={`production-cap-completes-${column.id}`}
-                checked={column.completesOrder}
-                disabled={busy}
-                onCheckedChange={(checked) =>
-                  toggleCapability("completesOrder", checked === true)
-                }
-              />
-              <FieldContent>
-                <FieldLabel
-                  htmlFor={`production-cap-completes-${column.id}`}
-                  className="font-normal"
-                >
-                  {t("production.columns.capabilities.completes.label")}
-                </FieldLabel>
-                <FieldDescription>
-                  {t("production.columns.capabilities.completes.description")}
-                </FieldDescription>
-              </FieldContent>
-            </Field>
+            {independentCapabilities.map(({ key, copy }) => (
+              <Field
+                key={key}
+                orientation="horizontal"
+                className="items-start gap-3"
+              >
+                <Switch
+                  id={`production-cap-${copy}-${column.id}`}
+                  checked={column[key]}
+                  disabled={busy}
+                  onCheckedChange={(checked) =>
+                    toggleCapability(key, checked === true)
+                  }
+                />
+                <FieldContent>
+                  <FieldLabel
+                    htmlFor={`production-cap-${copy}-${column.id}`}
+                    className="font-normal"
+                  >
+                    {t(`production.columns.capabilities.${copy}.label`)}
+                  </FieldLabel>
+                  <FieldDescription>
+                    {t(`production.columns.capabilities.${copy}.description`)}
+                  </FieldDescription>
+                </FieldContent>
+              </Field>
+            ))}
           </FieldGroup>
         </section>
 

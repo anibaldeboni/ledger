@@ -27,6 +27,7 @@ export default function ProductionSettings() {
       });
       return succeeded === true;
     } catch (error) {
+      // Backend messages are wire-format strings; map them to localized copy.
       const message = error instanceof Error ? error.message : String(error);
       if (message === "Não é possível excluir esta coluna porque ela contém tickets.") {
         setActionError(t("production.columns.occupiedError"));
@@ -65,6 +66,7 @@ export default function ProductionSettings() {
         <ProductionStageManager
           columns={stages}
           busy={busy}
+          error={actionError}
           onAdd={(name) => perform(() => LedgerService.SaveProductionColumn({ id: 0, name, position: stages.length, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false }))}
           onSave={(column) => perform(() => LedgerService.SaveProductionColumn(column))}
           onReorder={(ids) => perform(() => LedgerService.ReorderProductionColumns(ids))}

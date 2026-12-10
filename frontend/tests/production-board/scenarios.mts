@@ -246,6 +246,11 @@ assert.equal(
   columns,
   "an unknown target index keeps the same list",
 );
+assert.equal(
+  moveProductionColumnToIndex(columns, 0, -1),
+  columns,
+  "a negative target index keeps the same list",
+);
 assert.deepEqual(
   moveProductionColumnToIndex([], 0, 1),
   [],
@@ -354,11 +359,10 @@ assert.match(settingsText, /<ProductionStageManager\b/, "settings page renders t
 assert.doesNotMatch(stageManagerText, /<details\b|<summary\b/, "stage settings are not collapsible");
 assert.match(stageManagerText, /<Card>/, "stage settings use the shared card surface");
 assert.match(stageManagerText, /production\.columns\.capabilities\.entry\.description/, "settings explain the entry capability next to its control");
-assert.match(stageManagerText, /production\.columns\.capabilities\.cancelled\.description/, "settings explain the cancelled capability next to its control");
-assert.match(stageManagerText, /production\.columns\.capabilities\.printed\.description/, "settings explain the printed capability next to its control");
-assert.match(stageManagerText, /production\.columns\.capabilities\.completes\.description/, "settings explain the completion capability next to its control");
+assert.match(stageManagerText, /independentCapabilities/, "the independent capabilities share one definition");
+assert.match(stageManagerText, /production\.columns\.capabilities\.\$\{copy\}\.description/, "settings explain each independent capability next to its control");
 assert.match(stageManagerText, /production\.columns\.capabilities\.entryLocked/, "settings explain how to move the entry");
-assert.match(stageManagerText, /production-cap-cancelled-/, "each stage exposes capability controls");
+assert.match(stageManagerText, /production-cap-\$\{copy\}-/, "each stage exposes capability controls");
 assert.match(stageManagerText, /production-cap-entry-/, "the entry uses an exclusive control");
 assert.match(settingsText, /title=\{t\("production\.columns\.title"\)\}/, "the settings page titles the stage list");
 assert.match(settingsText, /ReorderProductionColumns\(ids\)/, "stage reordering persists the full list of ids");
