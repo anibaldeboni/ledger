@@ -46,7 +46,8 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 	rows, err := tx.Query(`
 		SELECT o.id, o.title, o.created_at, o.completed_at,
 			t.id, t.quote_ref_id, COALESCE(t.quote_name_snapshot, q.name),
-			COALESCE(t.column_id, 0), COALESCE(t.agreed_price, 0), COALESCE(c.system_key, ''),
+			COALESCE(t.column_id, 0), COALESCE(t.agreed_price, 0), COALESCE(t.cancellation_note, ''),
+			COALESCE(c.counts_as_cancelled, 0),
 			COALESCE(sf.filament_id, qf.filament_id), COALESCE(sf.filament_name, f.name),
 			COALESCE(sf.print_time_hours, qf.print_time_hours), COALESCE(sf.weight_g, qf.weight_g),
 			COALESCE(f.price_per_kg, 0)
@@ -67,12 +68,13 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 		var title, createdAt, completedAt string
 		var ticketID, quoteID, columnID, filamentID sql.NullInt64
 		var agreedPrice sql.NullFloat64
-		var systemKey, quoteName, filamentName sql.NullString
+		var quoteName, cancellationNote, filamentName sql.NullString
+		var cancelled sql.NullInt64
 		var printTime, weight, pricePerKg sql.NullFloat64
 		if err := rows.Scan(
 			&orderID, &title, &createdAt, &completedAt,
 			&ticketID, &quoteID, &quoteName,
-			&columnID, &agreedPrice, &systemKey,
+			&columnID, &agreedPrice, &cancellationNote, &cancelled,
 			&filamentID, &filamentName, &printTime, &weight, &pricePerKg,
 		); err != nil {
 			rows.Close()
@@ -111,14 +113,15 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 		location, ok := ticketPositions[ticketID.Int64]
 		if !ok {
 			ticket := domain.ProductionTicketReport{
-				TicketID:       ticketID.Int64,
-				QuoteID:        quoteID.Int64,
-				QuoteName:      quoteName.String,
-				ColumnID:       columnID.Int64,
-				AgreedPrice:    agreedPrice.Float64,
-				Cancelled:      systemKey.String == "cancelled",
-				Filaments:      []domain.ProductionFilamentUsage{},
-				StageDurations: []domain.ProductionStageDuration{},
+				TicketID:         ticketID.Int64,
+				QuoteID:          quoteID.Int64,
+				QuoteName:        quoteName.String,
+				ColumnID:         columnID.Int64,
+				AgreedPrice:      agreedPrice.Float64,
+				Cancelled:        cancelled.Int64 != 0,
+				CancellationNote: cancellationNote.String,
+				Filaments:        []domain.ProductionFilamentUsage{},
+				StageDurations:   []domain.ProductionStageDuration{},
 			}
 			report.Orders[orderPosition].Tickets = append(report.Orders[orderPosition].Tickets, ticket)
 			location = productionTicketLocation{orderIndex: orderPosition, ticketIndex: len(report.Orders[orderPosition].Tickets) - 1}

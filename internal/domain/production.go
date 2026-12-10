@@ -1,12 +1,16 @@
 package domain
 
-// ProductionColumn is a user-visible Kanban stage. SystemKey stays stable when
-// the user changes the stage name or position; custom columns have an empty key.
+// ProductionColumn is a user-visible Kanban stage. Its name and position are
+// independent from its capabilities, which define what moving a ticket into the
+// stage does. Only the entry capability is unique and required.
 type ProductionColumn struct {
-	ID        int64  `json:"id"`
-	SystemKey string `json:"systemKey"`
-	Name      string `json:"name"`
-	Position  int64  `json:"position"`
+	ID                    int64  `json:"id"`
+	Name                  string `json:"name"`
+	Position              int64  `json:"position"`
+	IsEntry               bool   `json:"isEntry"`
+	CountsAsCancelled     bool   `json:"countsAsCancelled"`
+	MarksFilamentsPrinted bool   `json:"marksFilamentsPrinted"`
+	CompletesOrder        bool   `json:"completesOrder"`
 }
 
 // ProductionFilamentUsage is the current quote estimate for one filament.
@@ -34,6 +38,7 @@ type ProductionTicket struct {
 	AgreedPrice         float64                   `json:"agreedPrice"`
 	EstimatedPrintHours float64                   `json:"estimatedPrintHours"`
 	Filaments           []ProductionFilamentUsage `json:"filaments"`
+	CancellationNote    string                    `json:"cancellationNote"`
 	CreatedAt           string                    `json:"createdAt"`
 	UpdatedAt           string                    `json:"updatedAt"`
 }
@@ -66,6 +71,7 @@ type ProductionTicketReport struct {
 	ColumnID            int64                     `json:"columnId"`
 	AgreedPrice         float64                   `json:"agreedPrice"`
 	Cancelled           bool                      `json:"cancelled"`
+	CancellationNote    string                    `json:"cancellationNote"`
 	EstimatedPrintHours float64                   `json:"estimatedPrintHours"`
 	Filaments           []ProductionFilamentUsage `json:"filaments"`
 	StageDurations      []ProductionStageDuration `json:"stageDurations"`

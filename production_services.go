@@ -48,8 +48,8 @@ func (s *LedgerService) RemoveProductionQuoteFromOrder(orderID, quoteID int64) e
 	return s.store.RemoveProductionQuoteFromOrder(orderID, quoteID)
 }
 
-func (s *LedgerService) MoveProductionTicket(ticketID, columnID int64) error {
-	return s.store.MoveProductionTicket(ticketID, columnID)
+func (s *LedgerService) MoveProductionTicket(ticketID, columnID int64, note string) error {
+	return s.store.MoveProductionTicket(ticketID, columnID, note)
 }
 
 func (s *LedgerService) SetProductionFilamentPrinted(ticketID, filamentID int64, printed bool) error {

@@ -12,7 +12,8 @@ import (
 
 var (
 	ErrProductionColumnHasTickets      = errors.New("Não é possível excluir esta coluna porque ela contém tickets.")
-	ErrProductionCompletionColumn      = errors.New("A coluna de conclusão é obrigatória e não pode ser excluída.")
+	ErrProductionEntryColumn           = errors.New("A coluna de entrada é obrigatória e não pode ser excluída.")
+	ErrProductionEntryRequired         = errors.New("O quadro precisa de uma coluna de entrada.")
 	ErrProductionOrderNotComplete      = errors.New("Somente pedidos concluídos podem ser arquivados.")
 	ErrProductionOrderUnavailable      = errors.New("Este pedido não está disponível para produção.")
 	ErrProductionOrderAlreadyCompleted = errors.New("Este pedido já está concluído.")
@@ -22,10 +23,30 @@ var (
 
 func productionNow() string { return time.Now().UTC().Format(time.RFC3339) }
 
+func productionFlag(value bool) int {
+	if value {
+		return 1
+	}
+	return 0
+}
+
+// productionEntryColumnID returns the single visible stage where new tickets
+// start and where an unstarted ticket can still be removed from its order.
+func productionEntryColumnID(tx *sql.Tx) (int64, error) {
+	var id int64
+	if err := tx.QueryRow(`SELECT id FROM production_columns WHERE deleted_at IS NULL AND is_entry = 1`).Scan(&id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, ErrProductionEntryRequired
+		}
+		return 0, err
+	}
+	return id, nil
+}
+
 // ListProductionColumns returns visible stages in board order.
 func (s *Store) ListProductionColumns() ([]domain.ProductionColumn, error) {
 	rows, err := s.db.Query(`
-		SELECT id, COALESCE(system_key, ''), name, position
+		SELECT id, name, position, is_entry, counts_as_cancelled, marks_filaments_printed, completes_order
 		FROM production_columns
 		WHERE deleted_at IS NULL
 		ORDER BY position, id`)
@@ -37,42 +58,84 @@ func (s *Store) ListProductionColumns() ([]domain.ProductionColumn, error) {
 	columns := make([]domain.ProductionColumn, 0)
 	for rows.Next() {
 		var column domain.ProductionColumn
-		if err := rows.Scan(&column.ID, &column.SystemKey, &column.Name, &column.Position); err != nil {
+		var entry, cancelled, marks, completes int
+		if err := rows.Scan(&column.ID, &column.Name, &column.Position, &entry, &cancelled, &marks, &completes); err != nil {
 			return nil, err
 		}
+		column.IsEntry = entry != 0
+		column.CountsAsCancelled = cancelled != 0
+		column.MarksFilamentsPrinted = marks != 0
+		column.CompletesOrder = completes != 0
 		columns = append(columns, column)
 	}
 	return columns, rows.Err()
 }
 
-// SaveProductionColumn creates a custom stage or renames an existing one.
+// SaveProductionColumn creates a stage or updates its name and capabilities.
+// Setting a column as the entry clears the previous entry in the same
+// transaction; the board must always keep one visible entry.
 func (s *Store) SaveProductionColumn(column *domain.ProductionColumn) error {
 	column.Name = strings.TrimSpace(column.Name)
 	if column.Name == "" {
 		return errors.New("O nome da coluna é obrigatório.")
 	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
 	if column.ID == 0 {
 		var position int64
-		if err := s.db.QueryRow(`SELECT COALESCE(MAX(position) + 1, 0) FROM production_columns WHERE deleted_at IS NULL`).Scan(&position); err != nil {
+		if err := tx.QueryRow(`SELECT COALESCE(MAX(position) + 1, 0) FROM production_columns WHERE deleted_at IS NULL`).Scan(&position); err != nil {
 			return err
 		}
-		result, err := s.db.Exec(`INSERT INTO production_columns (system_key, name, position) VALUES (NULL, ?, ?)`, column.Name, position)
+		if column.IsEntry {
+			if _, err := tx.Exec(`UPDATE production_columns SET is_entry = 0 WHERE is_entry = 1 AND deleted_at IS NULL`); err != nil {
+				return err
+			}
+		}
+		result, err := tx.Exec(`
+			INSERT INTO production_columns (name, position, is_entry, counts_as_cancelled, marks_filaments_printed, completes_order)
+			VALUES (?, ?, ?, ?, ?, ?)`,
+			column.Name, position, productionFlag(column.IsEntry), productionFlag(column.CountsAsCancelled), productionFlag(column.MarksFilamentsPrinted), productionFlag(column.CompletesOrder))
 		if err != nil {
 			return err
 		}
 		column.ID, err = result.LastInsertId()
+		if err != nil {
+			return err
+		}
 		column.Position = position
-		return err
+		return tx.Commit()
 	}
 
-	result, err := s.db.Exec(`UPDATE production_columns SET name = ? WHERE id = ? AND deleted_at IS NULL`, column.Name, column.ID)
+	if column.IsEntry {
+		if _, err := tx.Exec(`UPDATE production_columns SET is_entry = 0 WHERE is_entry = 1 AND deleted_at IS NULL AND id <> ?`, column.ID); err != nil {
+			return err
+		}
+	}
+	result, err := tx.Exec(`
+		UPDATE production_columns
+		SET name = ?, is_entry = ?, counts_as_cancelled = ?, marks_filaments_printed = ?, completes_order = ?
+		WHERE id = ? AND deleted_at IS NULL`,
+		column.Name, productionFlag(column.IsEntry), productionFlag(column.CountsAsCancelled), productionFlag(column.MarksFilamentsPrinted), productionFlag(column.CompletesOrder), column.ID)
 	if err != nil {
 		return err
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
 		return sql.ErrNoRows
 	}
-	return nil
+	if !column.IsEntry {
+		var entries int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM production_columns WHERE deleted_at IS NULL AND is_entry = 1`).Scan(&entries); err != nil {
+			return err
+		}
+		if entries == 0 {
+			return ErrProductionEntryRequired
+		}
+	}
+	return tx.Commit()
 }
 
 // ReorderProductionColumns requires every visible column exactly once.
@@ -125,12 +188,12 @@ func (s *Store) DeleteProductionColumn(id int64) error {
 	}
 	defer tx.Rollback()
 
-	var key sql.NullString
-	if err := tx.QueryRow(`SELECT system_key FROM production_columns WHERE id = ? AND deleted_at IS NULL`, id).Scan(&key); err != nil {
+	var entry int
+	if err := tx.QueryRow(`SELECT is_entry FROM production_columns WHERE id = ? AND deleted_at IS NULL`, id).Scan(&entry); err != nil {
 		return err
 	}
-	if key.Valid && key.String == "completed" {
-		return ErrProductionCompletionColumn
+	if entry != 0 {
+		return ErrProductionEntryColumn
 	}
 	var occupied bool
 	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM production_tickets WHERE column_id = ?)`, id).Scan(&occupied); err != nil {
@@ -202,6 +265,7 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		SELECT o.id, o.title, o.created_at, o.updated_at, o.completed_at, o.archived_at,
 			t.id, t.quote_ref_id, t.column_id, t.created_at, t.updated_at,
 			COALESCE(t.quote_name_snapshot, q.name), t.agreed_price,
+			COALESCE(t.cancellation_note, ''),
 			COALESCE(sf.filament_id, qf.filament_id), COALESCE(sf.filament_name, f.name),
 			COALESCE(sf.print_time_hours, qf.print_time_hours), COALESCE(sf.weight_g, qf.weight_g),
 			pf.ticket_id IS NOT NULL
@@ -232,13 +296,14 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		var ticketID, quoteID, columnID sql.NullInt64
 		var ticketCreatedAt, ticketUpdatedAt, quoteName sql.NullString
 		var agreedPrice sql.NullFloat64
+		var cancellationNote sql.NullString
 		var filamentID sql.NullInt64
 		var filamentLabel sql.NullString
 		var printTime, weight sql.NullFloat64
 		var printed int64
 		if err := rows.Scan(
 			&orderID, &order.Title, &order.CreatedAt, &order.UpdatedAt, &completedAt, &archivedAt,
-			&ticketID, &quoteID, &columnID, &ticketCreatedAt, &ticketUpdatedAt, &quoteName, &agreedPrice,
+			&ticketID, &quoteID, &columnID, &ticketCreatedAt, &ticketUpdatedAt, &quoteName, &agreedPrice, &cancellationNote,
 			&filamentID, &filamentLabel, &printTime, &weight, &printed,
 		); err != nil {
 			return nil, err
@@ -258,15 +323,16 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		orderPosition := orderPositions[orderID]
 		if _, ok := ticketPositions[ticketID.Int64]; !ok {
 			ticket := domain.ProductionTicket{
-				ID:          ticketID.Int64,
-				OrderID:     orderID,
-				QuoteID:     quoteID.Int64,
-				QuoteName:   quoteName.String,
-				ColumnID:    columnID.Int64,
-				AgreedPrice: agreedPrice.Float64,
-				CreatedAt:   ticketCreatedAt.String,
-				UpdatedAt:   ticketUpdatedAt.String,
-				Filaments:   []domain.ProductionFilamentUsage{},
+				ID:               ticketID.Int64,
+				OrderID:          orderID,
+				QuoteID:          quoteID.Int64,
+				QuoteName:        quoteName.String,
+				ColumnID:         columnID.Int64,
+				AgreedPrice:      agreedPrice.Float64,
+				CancellationNote: cancellationNote.String,
+				CreatedAt:        ticketCreatedAt.String,
+				UpdatedAt:        ticketUpdatedAt.String,
+				Filaments:        []domain.ProductionFilamentUsage{},
 			}
 			orders[orderPosition].Tickets = append(orders[orderPosition].Tickets, ticket)
 			ticketPositions[ticketID.Int64] = len(orders[orderPosition].Tickets) - 1
@@ -316,9 +382,8 @@ func (s *Store) AddProductionTicket(orderID, quoteID int64) (domain.ProductionTi
 	}
 
 	var columnID int64
-	if err := tx.QueryRow(`
-		SELECT id FROM production_columns WHERE deleted_at IS NULL
-		ORDER BY CASE WHEN system_key = 'todo' THEN 0 ELSE 1 END, position, id LIMIT 1`).Scan(&columnID); err != nil {
+	columnID, err = productionEntryColumnID(tx)
+	if err != nil {
 		return domain.ProductionTicket{}, err
 	}
 	quoteName, filaments, printHours, agreedPrice, err := loadProductionQuote(tx, quoteID)
@@ -385,9 +450,8 @@ func (s *Store) RemoveProductionQuoteFromOrder(orderID, quoteID int64) error {
 	}
 
 	var firstColumnID int64
-	if err := tx.QueryRow(`
-		SELECT id FROM production_columns WHERE deleted_at IS NULL
-		ORDER BY CASE WHEN system_key = 'todo' THEN 0 ELSE 1 END, position, id LIMIT 1`).Scan(&firstColumnID); err != nil {
+	firstColumnID, err = productionEntryColumnID(tx)
+	if err != nil {
 		return err
 	}
 
@@ -469,39 +533,53 @@ func loadProductionQuote(tx *sql.Tx, quoteID int64) (string, []domain.Production
 	return name, filaments, printHours, price, rows.Err()
 }
 
-// MoveProductionTicket records a stage transition and reopens a completed order
-// if the user resumes production before archiving it.
-func (s *Store) MoveProductionTicket(ticketID, columnID int64) error {
+// MoveProductionTicket records a stage transition, applies the destination
+// stage capabilities, and reopens a completed order when production resumes
+// outside a stage that completes orders. The cancellation note describes the
+// ticket's current cancellation and is cleared when it leaves a cancelled
+// stage.
+func (s *Store) MoveProductionTicket(ticketID, columnID int64, note string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
+	note = strings.TrimSpace(note)
 	var orderID, currentColumnID int64
+	var currentNote string
 	var completedAt, archivedAt, deletedAt sql.NullString
 	if err := tx.QueryRow(`
-		SELECT t.order_id, t.column_id, o.completed_at, o.archived_at, o.deleted_at
+		SELECT t.order_id, t.column_id, COALESCE(t.cancellation_note, ''), o.completed_at, o.archived_at, o.deleted_at
 		FROM production_tickets t JOIN production_orders o ON o.id = t.order_id
-		WHERE t.id = ?`, ticketID).Scan(&orderID, &currentColumnID, &completedAt, &archivedAt, &deletedAt); err != nil {
+		WHERE t.id = ?`, ticketID).Scan(&orderID, &currentColumnID, &currentNote, &completedAt, &archivedAt, &deletedAt); err != nil {
 		return err
 	}
 	if archivedAt.Valid || deletedAt.Valid {
 		return ErrProductionOrderUnavailable
 	}
-	var targetKey string
-	if err := tx.QueryRow(`SELECT COALESCE(system_key, '') FROM production_columns WHERE id = ? AND deleted_at IS NULL`, columnID).Scan(&targetKey); err != nil {
+	var countsAsCancelled, marksFilamentsPrinted, completesOrder int
+	if err := tx.QueryRow(`
+		SELECT counts_as_cancelled, marks_filaments_printed, completes_order
+		FROM production_columns WHERE id = ? AND deleted_at IS NULL`, columnID).
+		Scan(&countsAsCancelled, &marksFilamentsPrinted, &completesOrder); err != nil {
 		return err
 	}
 	if currentColumnID == columnID {
 		return tx.Commit()
 	}
 	now := productionNow()
-	if completedAt.Valid {
+	if completedAt.Valid && completesOrder == 0 {
 		if _, err := tx.Exec(`UPDATE production_orders SET completed_at = NULL WHERE id = ?`, orderID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(`SELECT id, column_id FROM production_tickets WHERE order_id = ? AND id <> ?`, orderID, ticketID)
+		rows, err := tx.Query(`
+			SELECT t.id, t.column_id FROM production_tickets t
+			WHERE t.order_id = ? AND t.id <> ?
+				AND NOT EXISTS (
+					SELECT 1 FROM production_ticket_stage_history h
+					WHERE h.ticket_id = t.id AND h.exited_at IS NULL
+				)`, orderID, ticketID)
 		if err != nil {
 			return err
 		}
@@ -524,24 +602,36 @@ func (s *Store) MoveProductionTicket(ticketID, columnID int64) error {
 				return err
 			}
 		}
-	} else {
-		result, err := tx.Exec(`UPDATE production_ticket_stage_history SET exited_at = ? WHERE ticket_id = ? AND exited_at IS NULL`, now, ticketID)
-		if err != nil {
-			return err
-		}
-		if affected, _ := result.RowsAffected(); affected != 1 {
-			return fmt.Errorf("ticket %d has no open stage history", ticketID)
-		}
 	}
-	if _, err := tx.Exec(`UPDATE production_tickets SET column_id = ?, updated_at = ? WHERE id = ?`, columnID, now, ticketID); err != nil {
+	result, err := tx.Exec(`UPDATE production_ticket_stage_history SET exited_at = ? WHERE ticket_id = ? AND exited_at IS NULL`, now, ticketID)
+	if err != nil {
 		return err
 	}
-	if targetKey == "printed" || targetKey == "completed" {
+	if affected, _ := result.RowsAffected(); affected == 0 && !completedAt.Valid {
+		return fmt.Errorf("ticket %d has no open stage history", ticketID)
+	}
+	if countsAsCancelled == 0 {
+		note = ""
+	} else if note == "" {
+		// A cancelled-to-cancelled move without a new reason keeps the current
+		// one; the reason is only cleared by leaving the cancelled stages.
+		note = currentNote
+	}
+	if _, err := tx.Exec(`UPDATE production_tickets SET column_id = ?, cancellation_note = ?, updated_at = ? WHERE id = ?`, columnID, note, now, ticketID); err != nil {
+		return err
+	}
+	if marksFilamentsPrinted != 0 {
 		if err := markTicketFilamentsPrinted(tx, ticketID, now); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.Exec(`INSERT INTO production_ticket_stage_history (ticket_id, column_id, entered_at) VALUES (?, ?, ?)`, ticketID, columnID, now); err != nil {
+	// A completed order keeps every stage interval closed. Moving a ticket into
+	// another completes-order stage records the transition with zero duration.
+	var exitedAt sql.NullString
+	if completedAt.Valid && completesOrder != 0 {
+		exitedAt = sql.NullString{String: now, Valid: true}
+	}
+	if _, err := tx.Exec(`INSERT INTO production_ticket_stage_history (ticket_id, column_id, entered_at, exited_at) VALUES (?, ?, ?, ?)`, ticketID, columnID, now, exitedAt); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`UPDATE production_orders SET updated_at = ? WHERE id = ?`, now, orderID); err != nil {

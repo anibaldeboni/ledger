@@ -57,14 +57,14 @@ func TestProductionServiceKeepsLiveQuoteUntilArchivingAndReportsSnapshot(t *test
 	}
 	var completion domain.ProductionColumn
 	for _, column := range columns {
-		if column.SystemKey == "completed" {
+		if column.CompletesOrder {
 			completion = column
 		}
 	}
 	if completion.ID == 0 {
 		t.Fatal("completion stage was not seeded")
 	}
-	if err := service.MoveProductionTicket(ticket.ID, completion.ID); err != nil {
+	if err := service.MoveProductionTicket(ticket.ID, completion.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := service.CompleteProductionOrder(order.ID); err != nil {
@@ -157,20 +157,20 @@ func TestProductionReportExposesTicketCommercialsAndFilamentPrice(t *testing.T) 
 	}
 	var completion, cancelled domain.ProductionColumn
 	for _, column := range columns {
-		switch column.SystemKey {
-		case "completed":
+		switch {
+		case column.CompletesOrder:
 			completion = column
-		case "cancelled":
+		case column.CountsAsCancelled:
 			cancelled = column
 		}
 	}
 	if completion.ID == 0 || cancelled.ID == 0 {
-		t.Fatalf("system stages were not seeded: %+v", columns)
+		t.Fatalf("capability stages were not seeded: %+v", columns)
 	}
-	if err := service.MoveProductionTicket(produced.ID, completion.ID); err != nil {
+	if err := service.MoveProductionTicket(produced.ID, completion.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.MoveProductionTicket(cancelledTicket.ID, cancelled.ID); err != nil {
+	if err := service.MoveProductionTicket(cancelledTicket.ID, cancelled.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := service.CompleteProductionOrder(order.ID); err != nil {

@@ -41,54 +41,72 @@ func saveProductionQuote(t *testing.T, s *Store, name string) domain.Quote {
 	return quote
 }
 
-func columnByKey(t *testing.T, columns []domain.ProductionColumn, key string) domain.ProductionColumn {
+func columnByCapability(t *testing.T, columns []domain.ProductionColumn, capability string) domain.ProductionColumn {
 	t.Helper()
 	for _, column := range columns {
-		if column.SystemKey == key {
+		if matchesProductionCapability(column, capability) {
 			return column
 		}
 	}
-	t.Fatalf("production column %q not found: %+v", key, columns)
+	t.Fatalf("production column with capability %q not found: %+v", capability, columns)
 	return domain.ProductionColumn{}
 }
 
-func TestProductionColumnsStartInDefaultOrderAndProtectCompletion(t *testing.T) {
+func matchesProductionCapability(column domain.ProductionColumn, capability string) bool {
+	switch capability {
+	case "entry":
+		return column.IsEntry
+	case "cancelled":
+		return column.CountsAsCancelled
+	case "prints":
+		return column.MarksFilamentsPrinted
+	case "completes":
+		return column.CompletesOrder
+	case "general":
+		return !column.IsEntry && !column.CountsAsCancelled && !column.MarksFilamentsPrinted && !column.CompletesOrder
+	}
+	return false
+}
+
+func TestProductionColumnsStartInDefaultOrderAndProtectEntry(t *testing.T) {
 	s := newTestStore(t)
 	columns, err := s.ListProductionColumns()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []struct{ key, name string }{
-		{"todo", "To-do"},
-		{"in_production", "Em produção"},
-		{"printed", "Impresso"},
-		{"completed", "Concluído"},
-		{"cancelled", "Cancelado"},
+	want := []struct{ name, capability string }{
+		{"To-do", "entry"},
+		{"Em produção", "general"},
+		{"Impresso", "prints"},
+		{"Concluído", "completes"},
+		{"Cancelado", "cancelled"},
 	}
 	if len(columns) != len(want) {
 		t.Fatalf("got %d default columns, want %d: %+v", len(columns), len(want), columns)
 	}
 	for i, expected := range want {
-		if columns[i].SystemKey != expected.key || columns[i].Name != expected.name || columns[i].Position != int64(i) {
-			t.Errorf("column %d = %+v, want key=%q name=%q position=%d", i, columns[i], expected.key, expected.name, i)
+		if columns[i].Name != expected.name || columns[i].Position != int64(i) || !matchesProductionCapability(columns[i], expected.capability) {
+			t.Errorf("column %d = %+v, want name=%q capability=%q position=%d", i, columns[i], expected.name, expected.capability, i)
 		}
 	}
-
-	completion := columnByKey(t, columns, "completed")
-	if err := s.DeleteProductionColumn(completion.ID); err == nil || !strings.Contains(err.Error(), "conclusão") {
-		t.Fatalf("deleting the protected completion column should explain why; got %v", err)
+	if !columns[3].MarksFilamentsPrinted {
+		t.Errorf("completed stage lost its filament capability: %+v", columns[3])
 	}
-	todo := columnByKey(t, columns, "todo")
-	todo.Name = "A fazer"
-	if err := s.SaveProductionColumn(&todo); err != nil {
+
+	entry := columnByCapability(t, columns, "entry")
+	if err := s.DeleteProductionColumn(entry.ID); err == nil || !strings.Contains(err.Error(), "entrada") {
+		t.Fatalf("deleting the protected entry column should explain why; got %v", err)
+	}
+	entry.Name = "A fazer"
+	if err := s.SaveProductionColumn(&entry); err != nil {
 		t.Fatal(err)
 	}
 	columns, err = s.ListProductionColumns()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := columnByKey(t, columns, "todo"); got.Name != "A fazer" {
-		t.Fatalf("renaming changed the system role or failed: %+v", got)
+	if got := columnByCapability(t, columns, "entry"); got.Name != "A fazer" {
+		t.Fatalf("renaming changed the entry capability or failed: %+v", got)
 	}
 	ids := make([]int64, len(columns))
 	for i := range columns {
@@ -114,6 +132,345 @@ func TestProductionColumnsStartInDefaultOrderAndProtectCompletion(t *testing.T) 
 	}
 	if err := s.DeleteProductionColumn(custom.ID); err != nil {
 		t.Fatalf("deleting an empty custom column: %v", err)
+	}
+}
+
+func openLegacyProductionBoard(t *testing.T, mutate func(*Store)) *Store {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "legacy-capabilities.db")
+	legacyMigrations := fstest.MapFS{}
+	for _, name := range []string{
+		"000001_initial_schema.up.sql",
+		"000002_production_kanban.up.sql",
+		"000003_production_deleted_at_index.up.sql",
+		"000004_production_quote_snapshots.up.sql",
+		"000005_production_printed_filaments.up.sql",
+	} {
+		data, err := migrationFiles.ReadFile("migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		legacyMigrations["migrations/"+name] = &fstest.MapFile{Data: data}
+	}
+	legacy, err := open(path, legacyMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mutate != nil {
+		mutate(legacy)
+	}
+	if err := legacy.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
+}
+
+func entryColumns(columns []domain.ProductionColumn) []domain.ProductionColumn {
+	entries := make([]domain.ProductionColumn, 0, 1)
+	for _, column := range columns {
+		if column.IsEntry {
+			entries = append(entries, column)
+		}
+	}
+	return entries
+}
+
+func TestProductionColumnCapabilitiesBackfillLegacyStages(t *testing.T) {
+	s := openLegacyProductionBoard(t, nil)
+	columns, err := s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries := entryColumns(columns); len(entries) != 1 || entries[0].Name != "To-do" {
+		t.Fatalf("legacy entry backfill = %+v", entries)
+	}
+	byName := map[string]domain.ProductionColumn{}
+	for _, column := range columns {
+		byName[column.Name] = column
+	}
+	if byName["Em produção"].IsEntry || byName["Em produção"].CountsAsCancelled || byName["Em produção"].MarksFilamentsPrinted || byName["Em produção"].CompletesOrder {
+		t.Fatalf("in-production stage gained capabilities: %+v", byName["Em produção"])
+	}
+	if !byName["Impresso"].MarksFilamentsPrinted || byName["Impresso"].CompletesOrder {
+		t.Fatalf("printed stage mapping = %+v", byName["Impresso"])
+	}
+	if !byName["Concluído"].MarksFilamentsPrinted || !byName["Concluído"].CompletesOrder {
+		t.Fatalf("completed stage mapping = %+v", byName["Concluído"])
+	}
+	if !byName["Cancelado"].CountsAsCancelled {
+		t.Fatalf("cancelled stage mapping = %+v", byName["Cancelado"])
+	}
+}
+
+func TestProductionColumnCapabilitiesBackfillFallsBackWhenEntryWasDeleted(t *testing.T) {
+	s := openLegacyProductionBoard(t, func(legacy *Store) {
+		if _, err := legacy.db.Exec(`UPDATE production_columns SET deleted_at = ? WHERE system_key = 'todo'`, "2026-01-01T00:00:00Z"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	columns, err := s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := entryColumns(columns)
+	if len(entries) != 1 || entries[0].Name != "Em produção" {
+		t.Fatalf("entry fallback = %+v, want the first visible stage", entries)
+	}
+}
+
+func TestProductionColumnCapabilitiesBackfillCreatesEntryForEmptyLegacyBoard(t *testing.T) {
+	s := openLegacyProductionBoard(t, func(legacy *Store) {
+		if _, err := legacy.db.Exec(`UPDATE production_columns SET deleted_at = ?`, "2026-01-01T00:00:00Z"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	columns, err := s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(columns) != 1 || !columns[0].IsEntry || columns[0].Name != "To-do" {
+		t.Fatalf("empty legacy board entry = %+v", columns)
+	}
+}
+
+func TestProductionEntryColumnIsRequiredAndSwappedAtomically(t *testing.T) {
+	s := newTestStore(t)
+	quote := saveProductionQuote(t, s, "Entry quote")
+	columns, err := s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := columnByCapability(t, columns, "entry")
+	general := columnByCapability(t, columns, "general")
+
+	entry.IsEntry = false
+	if err := s.SaveProductionColumn(&entry); !errors.Is(err, ErrProductionEntryRequired) {
+		t.Fatalf("removing the only entry error = %v, want ErrProductionEntryRequired", err)
+	}
+	columns, err = s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries := entryColumns(columns); len(entries) != 1 || entries[0].ID != entry.ID {
+		t.Fatalf("rejected entry removal mutated the board: %+v", entries)
+	}
+
+	general.IsEntry = true
+	if err := s.SaveProductionColumn(&general); err != nil {
+		t.Fatal(err)
+	}
+	columns, err = s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := entryColumns(columns)
+	if len(entries) != 1 || entries[0].ID != general.ID {
+		t.Fatalf("entry swap = %+v, want column %d", entries, general.ID)
+	}
+	for _, column := range columns {
+		if column.ID == entry.ID && column.IsEntry {
+			t.Fatalf("previous entry kept the capability: %+v", column)
+		}
+	}
+	if err := s.DeleteProductionColumn(general.ID); !errors.Is(err, ErrProductionEntryColumn) {
+		t.Fatalf("deleting the entry error = %v, want ErrProductionEntryColumn", err)
+	}
+
+	order, err := s.CreateProductionOrder("Entry order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ticket.ColumnID != general.ID {
+		t.Fatalf("new ticket entered column %d, want the swapped entry %d", ticket.ColumnID, general.ID)
+	}
+}
+
+func TestProductionCapabilitiesDriveStageBehavior(t *testing.T) {
+	s := newTestStore(t)
+	quote := saveProductionQuote(t, s, "Capability quote")
+	order, err := s.CreateProductionOrder("Capability order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	prints := domain.ProductionColumn{Name: "Pintura", MarksFilamentsPrinted: true}
+	if err := s.SaveProductionColumn(&prints); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MoveProductionTicket(ticket.ID, prints.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	boardTicket := func() domain.ProductionTicket {
+		t.Helper()
+		orders, err := s.ListProductionOrders()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return findProductionTicket(t, orders, ticket.ID)
+	}
+	for _, filament := range boardTicket().Filaments {
+		if !filament.Printed {
+			t.Fatalf("capability did not mark filament %d as printed: %+v", filament.FilamentID, boardTicket().Filaments)
+		}
+	}
+
+	cancelCustomer := domain.ProductionColumn{Name: "Cancelado pelo cliente", CountsAsCancelled: true}
+	cancelMaterial := domain.ProductionColumn{Name: "Cancelado por material", CountsAsCancelled: true}
+	if err := s.SaveProductionColumn(&cancelCustomer); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveProductionColumn(&cancelMaterial); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.MoveProductionTicket(ticket.ID, cancelCustomer.ID, "  cliente desistiu  "); err != nil {
+		t.Fatal(err)
+	}
+	if got := boardTicket().CancellationNote; got != "cliente desistiu" {
+		t.Fatalf("cancellation note = %q, want trimmed reason", got)
+	}
+	if err := s.MoveProductionTicket(ticket.ID, cancelCustomer.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := boardTicket().CancellationNote; got != "cliente desistiu" {
+		t.Fatalf("same-column move cleared the note: %q", got)
+	}
+	if err := s.MoveProductionTicket(ticket.ID, cancelMaterial.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := boardTicket().CancellationNote; got != "cliente desistiu" {
+		t.Fatalf("note was lost between cancelled stages: %q", got)
+	}
+
+	columns, err := s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	general := columnByCapability(t, columns, "general")
+	if err := s.MoveProductionTicket(ticket.ID, general.ID, "ignored"); err != nil {
+		t.Fatal(err)
+	}
+	if got := boardTicket().CancellationNote; got != "" {
+		t.Fatalf("leaving the cancelled stages kept the note: %q", got)
+	}
+
+	if err := s.MoveProductionTicket(ticket.ID, cancelMaterial.ID, "material úmido"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CompleteProductionOrder(order.ID); err != nil {
+		t.Fatal(err)
+	}
+	report, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Orders) != 1 || len(report.Orders[0].Tickets) != 1 {
+		t.Fatalf("report = %+v", report.Orders)
+	}
+	reported := report.Orders[0].Tickets[0]
+	if !reported.Cancelled || reported.CancellationNote != "material úmido" {
+		t.Fatalf("report cancellation = cancelled:%v note:%q", reported.Cancelled, reported.CancellationNote)
+	}
+	if err := s.ArchiveProductionOrder(order.ID); err != nil {
+		t.Fatal(err)
+	}
+	archived, err := s.ListArchivedProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := findProductionTicket(t, archived, ticket.ID).CancellationNote; got != "material úmido" {
+		t.Fatalf("archived cancellation note = %q", got)
+	}
+}
+
+func TestProductionCancellationNotePreservedBetweenCancelledStages(t *testing.T) {
+	s := newTestStore(t)
+	quote := saveProductionQuote(t, s, "Cancelled note quote")
+	order, err := s.CreateProductionOrder("Cancelled note order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := domain.ProductionColumn{Name: "Cancelado A", CountsAsCancelled: true}
+	second := domain.ProductionColumn{Name: "Cancelado B", CountsAsCancelled: true}
+	for _, column := range []*domain.ProductionColumn{&first, &second} {
+		if err := s.SaveProductionColumn(column); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.MoveProductionTicket(ticket.ID, first.ID, "material úmido"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MoveProductionTicket(ticket.ID, second.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	orders, err := s.ListProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := findProductionTicket(t, orders, ticket.ID).CancellationNote; got != "material úmido" {
+		t.Fatalf("cancellation note between cancelled stages = %q, want it preserved", got)
+	}
+}
+
+func TestProductionCompletesOrderCapabilityKeepsCompletedOrderAndReopensOutside(t *testing.T) {
+	s := newTestStore(t)
+	quote := saveProductionQuote(t, s, "Reopen quote")
+	order, err := s.CreateProductionOrder("Reopen order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	completes := domain.ProductionColumn{Name: "Entregue", CompletesOrder: true}
+	if err := s.SaveProductionColumn(&completes); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CompleteProductionOrder(order.ID); err != nil {
+		t.Fatal(err)
+	}
+	completedAt := func() string {
+		t.Helper()
+		var value string
+		if err := s.db.QueryRow(`SELECT COALESCE(completed_at, '') FROM production_orders WHERE id = ?`, order.ID).Scan(&value); err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	if err := s.MoveProductionTicket(ticket.ID, completes.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if completedAt() == "" {
+		t.Fatal("moving into a completes-order stage reopened the order")
+	}
+	columns, err := s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	general := columnByCapability(t, columns, "general")
+	if err := s.MoveProductionTicket(ticket.ID, general.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if completedAt() != "" {
+		t.Fatal("moving outside the completes-order stages did not reopen the order")
 	}
 }
 
@@ -234,7 +591,7 @@ func TestArchivedOrderFreezesQuoteSnapshotForReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MoveProductionTicket(ticket.ID, columnByKey(t, columns, "in_production").ID); err != nil {
+	if err := s.MoveProductionTicket(ticket.ID, columnByCapability(t, columns, "general").ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.CompleteProductionOrder(order.ID); err != nil {
@@ -352,8 +709,8 @@ func TestProductionTicketStageHistoryAndOccupiedColumnDeletion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	production := columnByKey(t, columns, "in_production")
-	if err := s.MoveProductionTicket(ticket.ID, production.ID); err != nil {
+	production := columnByCapability(t, columns, "general")
+	if err := s.MoveProductionTicket(ticket.ID, production.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteProductionColumn(production.ID); err == nil || !strings.Contains(err.Error(), "tickets") {
@@ -381,8 +738,8 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	firstColumn := columnByKey(t, columns, "todo")
-	productionColumn := columnByKey(t, columns, "in_production")
+	firstColumn := columnByCapability(t, columns, "entry")
+	productionColumn := columnByCapability(t, columns, "general")
 
 	quote := saveProductionQuote(t, s, "Toggle quote")
 	bystander := saveProductionQuote(t, s, "Bystander quote")
@@ -476,7 +833,7 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MoveProductionTicket(startedTicket.ID, productionColumn.ID); err != nil {
+	if err := s.MoveProductionTicket(startedTicket.ID, productionColumn.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RemoveProductionQuoteFromOrder(order.ID, started.ID); err != nil {
@@ -492,7 +849,7 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 	if err := s.RemoveProductionQuoteFromOrder(order.ID, started.ID); !errors.Is(err, ErrProductionTicketStarted) {
 		t.Fatalf("a started execution must be refused with ErrProductionTicketStarted; got %v", err)
 	}
-	if err := s.MoveProductionTicket(startedTicket.ID, firstColumn.ID); err != nil {
+	if err := s.MoveProductionTicket(startedTicket.ID, firstColumn.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RemoveProductionQuoteFromOrder(order.ID, started.ID); !errors.Is(err, ErrProductionTicketStarted) {
@@ -618,12 +975,11 @@ func TestProductionReportFiltersCompletionDateAndAggregatesMetrics(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	byKey := map[string]domain.ProductionColumn{}
-	for _, column := range columns {
-		byKey[column.SystemKey] = column
-	}
-	for _, key := range []string{"in_production", "todo", "completed"} {
-		if err := s.MoveProductionTicket(ticket.ID, byKey[key].ID); err != nil {
+	entry := columnByCapability(t, columns, "entry")
+	production := columnByCapability(t, columns, "general")
+	completion := columnByCapability(t, columns, "completes")
+	for _, column := range []domain.ProductionColumn{production, entry, completion} {
+		if err := s.MoveProductionTicket(ticket.ID, column.ID, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -656,13 +1012,13 @@ func TestProductionReportFiltersCompletionDateAndAggregatesMetrics(t *testing.T)
 		}
 		var entered string
 		switch {
-		case event.column == byKey["todo"].ID && len(events) == 0:
+		case event.column == entry.ID && len(events) == 0:
 			entered = "2026-01-01T00:00:00Z"
-		case event.column == byKey["in_production"].ID:
+		case event.column == production.ID:
 			entered = "2026-01-01T01:00:00Z"
-		case event.column == byKey["todo"].ID:
+		case event.column == entry.ID:
 			entered = "2026-01-01T04:00:00Z"
-		case event.column == byKey["completed"].ID:
+		case event.column == completion.ID:
 			entered = "2026-01-01T05:00:00Z"
 		}
 		events = append(events, struct {
@@ -847,6 +1203,8 @@ func TestProductionDownMigrationRemovesOnlyProductionData(t *testing.T) {
 		t.Fatal(err)
 	}
 	downs := []string{
+		"migrations/000007_production_cancellation_notes.down.sql",
+		"migrations/000006_production_column_capabilities.down.sql",
 		"migrations/000005_production_printed_filaments.down.sql",
 		"migrations/000004_production_quote_snapshots.down.sql",
 		"migrations/000002_production_kanban.down.sql",
@@ -943,6 +1301,13 @@ func TestQuoteSnapshotMigrationBackfillsExistingTickets(t *testing.T) {
 	assertTicket(1, 0, "Legacy quote")
 	assertTicket(2, 1, "")
 	assertTicket(3, 0, "")
+	var legacyNote string
+	if err := s.db.QueryRow(`SELECT cancellation_note FROM production_tickets WHERE id = 1`).Scan(&legacyNote); err != nil {
+		t.Fatal(err)
+	}
+	if legacyNote != "" {
+		t.Fatalf("legacy ticket gained cancellation note %q", legacyNote)
+	}
 
 	var filamentName string
 	var hours, grams float64
@@ -1177,7 +1542,7 @@ func TestProductionPrintedFilamentsFollowStagesAndManualToggle(t *testing.T) {
 	}
 	assertBoardState(t, map[int64]bool{firstID: false, secondID: false})
 
-	if err := s.MoveProductionTicket(ticket.ID, columnByKey(t, columns, "printed").ID); err != nil {
+	if err := s.MoveProductionTicket(ticket.ID, columnByCapability(t, columns, "prints").ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	assertBoardState(t, map[int64]bool{firstID: true, secondID: true})
@@ -1186,13 +1551,13 @@ func TestProductionPrintedFilamentsFollowStagesAndManualToggle(t *testing.T) {
 	if err := s.SetProductionFilamentPrinted(ticket.ID, firstID, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MoveProductionTicket(ticket.ID, columnByKey(t, columns, "in_production").ID); err != nil {
+	if err := s.MoveProductionTicket(ticket.ID, columnByCapability(t, columns, "general").ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	assertBoardState(t, map[int64]bool{firstID: false, secondID: true})
 
 	// The completion stage marks every filament again.
-	if err := s.MoveProductionTicket(ticket.ID, columnByKey(t, columns, "completed").ID); err != nil {
+	if err := s.MoveProductionTicket(ticket.ID, columnByCapability(t, columns, "completes").ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	assertBoardState(t, map[int64]bool{firstID: true, secondID: true})
@@ -1347,7 +1712,7 @@ func TestProductionPrintedMarksCascadeAndFreezeIntoArchive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MoveProductionTicket(archivedTicket.ID, columnByKey(t, columns, "printed").ID); err != nil {
+	if err := s.MoveProductionTicket(archivedTicket.ID, columnByCapability(t, columns, "prints").ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.CompleteProductionOrder(archivedOrder.ID); err != nil {
