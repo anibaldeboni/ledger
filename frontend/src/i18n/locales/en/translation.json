@@ -328,15 +328,16 @@
       "edit": "Edit quote"
     },
     "sections": {
-      "printerAndEnergy": "Printer and energy",
+      "setup": "Setup",
       "filaments": "Filaments (one per plate)",
-      "fixedCosts": "Fixed costs",
-      "profitMargin": "Profit margin"
+      "fixedCosts": "Additional costs",
+      "price": "Price"
     },
     "fields": {
       "printer": "Printer",
       "tariff": "Energy tariff",
       "filament": "Filament",
+      "category": "Category",
       "duration": "Duration",
       "weight": "Weight (g)",
       "fixedCost": "Amount ($)",
@@ -359,17 +360,22 @@
     "placeholders": {
       "newCategory": "e.g. Post-processing",
       "margin": "50",
+      "adjustedPrice": "Calculated automatically",
       "quoteName": "e.g. Articulated capybara"
     },
     "createAndAddCategory": "Create and add",
     "finalPriceFormula": "Final price = total cost ÷ (1 − margin/100).",
-    "calculate": "Calculate",
+    "summary": {
+      "title": "Summary",
+      "pending": "Fill in the details to see the total.",
+      "calculating": "Calculating…"
+    },
     "requiredFields": "Enter a printer, tariff, at least one filament (time and weight), and the margin.",
     "result": {
       "filament": "Filament",
       "energy": "Energy",
       "amortization": "Depreciation",
-      "fixedCosts": "Fixed costs",
+      "fixedCosts": "Additional costs",
       "totalCost": "Total cost",
       "profit": "Profit",
       "finalPrice": "Final price"

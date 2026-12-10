@@ -30,6 +30,13 @@ assert.equal((catalogs["pt-BR"].nav as Record<string, string>).quotes, "Orçamen
 assert.equal((catalogs.en.nav as Record<string, string>).quotes, "Quotes");
 assert.equal((catalogs.es.nav as Record<string, string>).quotes, "Presupuestos");
 
+const fixedCostSection = (locale: (typeof localeNames)[number]) =>
+  (catalogs[locale].quoteForm as { sections: Record<string, string> }).sections
+    .fixedCosts;
+assert.equal(fixedCostSection("pt-BR"), "Custos adicionais");
+assert.equal(fixedCostSection("en"), "Additional costs");
+assert.equal(fixedCostSection("es"), "Costos adicionales");
+
 const translator = i18next.createInstance();
 await translator.init({
   resources: Object.fromEntries(localeNames.map((locale) => [locale, { translation: catalogs[locale] }])),

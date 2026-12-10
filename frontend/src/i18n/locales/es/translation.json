@@ -328,15 +328,16 @@
       "edit": "Editar presupuesto"
     },
     "sections": {
-      "printerAndEnergy": "Impresora y energía",
+      "setup": "Configuración",
       "filaments": "Filamentos (uno por placa)",
-      "fixedCosts": "Costes fijos",
-      "profitMargin": "Margen de beneficio"
+      "fixedCosts": "Costos adicionales",
+      "price": "Precio"
     },
     "fields": {
       "printer": "Impresora",
       "tariff": "Tarifa eléctrica",
       "filament": "Filamento",
+      "category": "Categoría",
       "duration": "Duración",
       "weight": "Peso (g)",
       "fixedCost": "Importe ($)",
@@ -359,17 +360,22 @@
     "placeholders": {
       "newCategory": "P. ej.: Posprocesado",
       "margin": "50",
+      "adjustedPrice": "Calculado automáticamente",
       "quoteName": "P. ej.: Capibara articulada"
     },
     "createAndAddCategory": "Crear y añadir",
     "finalPriceFormula": "Precio final = coste total ÷ (1 − margen/100).",
-    "calculate": "Calcular",
+    "summary": {
+      "title": "Resumen",
+      "pending": "Completa los datos para ver el total.",
+      "calculating": "Calculando…"
+    },
     "requiredFields": "Introduce una impresora, una tarifa, al menos un filamento (tiempo y peso) y el margen.",
     "result": {
       "filament": "Filamento",
       "energy": "Energía",
       "amortization": "Amortización",
-      "fixedCosts": "Costes fijos",
+      "fixedCosts": "Costos adicionales",
       "totalCost": "Coste total",
       "profit": "Beneficio",
       "finalPrice": "Precio final"
