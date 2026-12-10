@@ -25,7 +25,7 @@ Branch: `feature/production-column-capabilities` · Delivery: `ask-on-risk` (for
 - [x] T3 — S11: full verification and feature close. Automated checks passed (`make test`, `go test ./...`, frontend suites/build, `git diff --check`); manual Wails3 MCP pass is unavailable in this session (no MCP/GUI exposed) and remains recommended. Route: inline. Status: complete with the manual UI pass unverified. Review advisories are recorded as follow-ups.
 - [x] T4 — S6 refinement: replace the persistent capability badges in the board header with a `Columns3Cog` popover on columns that declare capabilities, hide the trigger for plain stages, add the localized popover copy, and cover the capability list with a helper test. Route: inline. Status: complete; commit `225957b`; manual MCP verification passed. Risk: none (UI-only).
 - [x] T5 — S6 refinement: make the capability popover's “Configurar etapas” action switch the production workspace to the settings tab and close the popover, using controlled workspace tabs. Route: inline. Status: complete; commit `65a0120`; manual MCP verification passed. Risk: none (UI-only).
-- [x] T6 — S6 refinement: vertically align the column header name and the capability trigger; verify the text, button, and icon centers match. Route: inline. Status: complete; manual DOM verification passed; commit recorded below. Risk: none (CSS-only).
+- [x] T6 — S6 refinement: vertically align the column header name and the capability trigger; verify the text, button, and icon centers match. Route: inline. Status: complete; commit `4a5a771`; manual DOM verification passed. Risk: none (CSS-only).
 
 ## Log
 
@@ -68,3 +68,4 @@ Alguns comportamentos do kanban de produção são disparados quando o card é m
 - **L8** (2026-12-10, user): “No titulo das colunas o texto e o icone não estão alinhados horizontalmente”
 - T6 implementation (2026-12-10): changed the column header wrapper from `items-start` to `items-center` so the name and the capability trigger share the same horizontal center; the icon centers with the button.
 - T6 checks (2026-12-10): `npm run test:production-board`, `npm run build`, `make test`, and `git diff --check` passed. Manual `make dev` + Wails MCP (temporary `XDG_DATA_HOME`): measured the text, button, and icon centers on To-do, Impresso, Concluído, and Cancelado; all four reported delta `0`.
+- T6 work-unit commit (2026-12-10): `4a5a771` (`fix(production): align the column header name and capability trigger`), 2 files changed, 5 insertions, 1 deletion. RDD assessment against `f108e5e`: `medium`/`under_budget`, `review_due=false`.
