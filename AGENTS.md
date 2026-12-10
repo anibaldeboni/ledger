@@ -13,7 +13,7 @@ Must always use shadcn ui primitives to build ui components
 For ui design you should use `ui-ux-pro-max` `web-design-guidelines` `frontend-ui-engineering`
 React and component development use `vercel-composition-patterns` `shadcn` `vercel-react-best-practices` `api-and-interface-design`
 Tailwind best practices use `tailwind-css-patterns`
-Database queries creation, optmization and analyses use `SQLite Database Expert`
+Database queries creation, optmization and analyses use `sqlite-database-expert`
 Wails3 development and best practices use `wails3`
 
 # Testing
