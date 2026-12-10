@@ -118,8 +118,8 @@ export function ListTariffs(): $CancellablePromise<domain$0.Tariff[] | null> {
     return $Call.ByID(1260516471);
 }
 
-export function MoveProductionTicket(ticketID: number, columnID: number): $CancellablePromise<void> {
-    return $Call.ByID(4156627934, ticketID, columnID);
+export function MoveProductionTicket(ticketID: number, columnID: number, note: string): $CancellablePromise<void> {
+    return $Call.ByID(4156627934, ticketID, columnID, note);
 }
 
 export function RemoveProductionQuoteFromOrder(orderID: number, quoteID: number): $CancellablePromise<void> {

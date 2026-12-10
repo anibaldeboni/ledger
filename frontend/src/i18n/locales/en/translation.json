@@ -210,7 +210,7 @@
       "deleteLabel": "Delete stage {{name}}",
       "protected": "Protected",
       "completionRole": "Completion stage",
-      "completionProtected": "The completion stage is required and cannot be deleted.",
+      "entryProtected": "The entry stage is required and cannot be deleted.",
       "confirmDeleteTitle": "Delete stage “{{name}}”?",
       "confirmDeleteDescription": "A stage can be deleted only when it is empty. Its recorded history will be preserved.",
       "occupiedError": "This stage cannot be deleted because it contains tickets."

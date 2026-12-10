@@ -31,8 +31,8 @@ export default function ProductionSettings() {
       const message = error instanceof Error ? error.message : String(error);
       if (message === "Não é possível excluir esta coluna porque ela contém tickets.") {
         setActionError(t("production.columns.occupiedError"));
-      } else if (message === "A coluna de conclusão é obrigatória e não pode ser excluída.") {
-        setActionError(t("production.columns.completionProtected"));
+      } else if (message === "A coluna de entrada é obrigatória e não pode ser excluída.") {
+        setActionError(t("production.columns.entryProtected"));
       } else {
         setActionError(error);
       }
@@ -66,7 +66,7 @@ export default function ProductionSettings() {
           <ProductionStageManager
             columns={stages}
             busy={busy}
-            onAdd={(name) => perform(() => LedgerService.SaveProductionColumn({ id: 0, systemKey: "", name, position: stages.length }))}
+            onAdd={(name) => perform(() => LedgerService.SaveProductionColumn({ id: 0, name, position: stages.length, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false }))}
             onSave={(column, name) => perform(() => LedgerService.SaveProductionColumn({ ...column, name }))}
             onMove={reorderStage}
             onDelete={setPendingDelete}

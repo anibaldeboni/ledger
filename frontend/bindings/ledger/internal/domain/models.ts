@@ -81,14 +81,18 @@ export interface Printer {
 }
 
 /**
- * ProductionColumn is a user-visible Kanban stage. SystemKey stays stable when
- * the user changes the stage name or position; custom columns have an empty key.
+ * ProductionColumn is a user-visible Kanban stage. Its name and position are
+ * independent from its capabilities, which define what moving a ticket into the
+ * stage does. Only the entry capability is unique and required.
  */
 export interface ProductionColumn {
     "id": number;
-    "systemKey": string;
     "name": string;
     "position": number;
+    "isEntry": boolean;
+    "countsAsCancelled": boolean;
+    "marksFilamentsPrinted": boolean;
+    "completesOrder": boolean;
 }
 
 /**
@@ -171,6 +175,7 @@ export interface ProductionTicket {
     "agreedPrice": number;
     "estimatedPrintHours": number;
     "filaments": ProductionFilamentUsage[] | null;
+    "cancellationNote": string;
     "createdAt": string;
     "updatedAt": string;
 }
@@ -186,6 +191,7 @@ export interface ProductionTicketReport {
     "columnId": number;
     "agreedPrice": number;
     "cancelled": boolean;
+    "cancellationNote": string;
     "estimatedPrintHours": number;
     "filaments": ProductionFilamentUsage[] | null;
     "stageDurations": ProductionStageDuration[] | null;

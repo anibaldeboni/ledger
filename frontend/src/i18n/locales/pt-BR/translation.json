@@ -210,7 +210,7 @@
       "deleteLabel": "Excluir a etapa {{name}}",
       "protected": "Protegida",
       "completionRole": "Etapa de conclusão",
-      "completionProtected": "A etapa de conclusão é obrigatória e não pode ser excluída.",
+      "entryProtected": "A coluna de entrada é obrigatória e não pode ser excluída.",
       "confirmDeleteTitle": "Excluir a etapa “{{name}}”?",
       "confirmDeleteDescription": "Só é possível excluir uma etapa vazia. O histórico registrado nela será preservado.",
       "occupiedError": "Esta etapa não pode ser excluída porque contém tickets."

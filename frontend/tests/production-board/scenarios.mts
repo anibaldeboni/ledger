@@ -37,6 +37,7 @@ function order(
       agreedPrice: 10 * (index + 1),
       estimatedPrintHours: 1,
       filaments: [],
+      cancellationNote: "",
       createdAt,
       updatedAt,
     })),
@@ -50,9 +51,9 @@ const orders = [
 ];
 
 const orderTotalColumns = [
-  { id: 10, systemKey: "todo", name: "To-do", position: 0 },
-  { id: 20, systemKey: "cancelled", name: "Cancelado (renamed)", position: 1 },
-  { id: 30, systemKey: "completed", name: "Done", position: 2 },
+  { id: 10, name: "To-do", position: 0, isEntry: true, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false },
+  { id: 20, name: "Cancelado (renamed)", position: 1, isEntry: false, countsAsCancelled: true, marksFilamentsPrinted: false, completesOrder: false },
+  { id: 30, name: "Done", position: 2, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: true, completesOrder: true },
 ];
 const orderWithAgreedPrices = order(4, "Order total", "", "", [10, 20, 30]);
 assert.equal(
@@ -199,9 +200,9 @@ saveProductionOrderSort(
 );
 
 const columns = [
-  { id: 10, systemKey: "todo", name: "To-do", position: 0 },
-  { id: 20, systemKey: "", name: "Custom", position: 1 },
-  { id: 30, systemKey: "completed", name: "Done", position: 2 },
+  { id: 10, name: "To-do", position: 0, isEntry: true, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false },
+  { id: 20, name: "Custom", position: 1, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false },
+  { id: 30, name: "Done", position: 2, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: true, completesOrder: true },
 ];
 assert.deepEqual(
   reorderProductionColumns(columns, 1, -1).map((column) => column.id),
@@ -215,18 +216,28 @@ assert.deepEqual(reorderProductionColumns([], 0, 1), []);
 assert.deepEqual(columns.map((column) => column.id), [10, 20, 30]);
 
 const almostComplete = order(4, "Finishing", "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z", [4, 1]);
+const completionColumns = [
+  { id: 4, name: "Done", position: 0, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: true },
+];
+const noCompletionColumns = [
+  { id: 4, name: "Done", position: 0, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false },
+];
+const twoCompletionColumns = [
+  { id: 4, name: "Printed", position: 0, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: true, completesOrder: true },
+  { id: 5, name: "Delivered", position: 1, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: true },
+];
 assert.equal(
-  shouldPromptToCompleteOrderAfterMove(almostComplete, 401, 4, 4),
+  shouldPromptToCompleteOrderAfterMove(almostComplete, 401, 4, completionColumns),
   true,
-  "moving the last ticket into the designated completion stage asks before recording completion",
+  "moving the last ticket into a completion stage asks before recording completion",
 );
 assert.equal(
-  shouldPromptToCompleteOrderAfterMove(almostComplete, 401, 2, 4),
+  shouldPromptToCompleteOrderAfterMove(almostComplete, 401, 2, completionColumns),
   false,
-  "an order is not complete while a ticket remains outside the completion stage",
+  "an order is not complete while a ticket remains outside every completion stage",
 );
 assert.equal(
-  shouldPromptToCompleteOrderAfterMove(order(5, "Empty", "", ""), 501, 4, 4),
+  shouldPromptToCompleteOrderAfterMove(order(5, "Empty", "", ""), 501, 4, completionColumns),
   false,
   "an empty order does not become complete automatically",
 );
@@ -235,7 +246,7 @@ assert.equal(
     order(6, "Manually completed", "", "", [4, 1], "2026-01-02T00:00:00Z"),
     601,
     4,
-    4,
+    completionColumns,
   ),
   true,
   "moving the last ticket of a manually completed order into the completion stage asks again after reopening it",
@@ -245,20 +256,30 @@ assert.equal(
     { ...order(7, "Archived", "", "", [1]), archivedAt: "2026-01-02T00:00:00Z" },
     700,
     4,
-    4,
+    completionColumns,
   ),
   false,
   "archived orders never prompt for completion",
 );
 assert.equal(
-  shouldPromptToCompleteOrderAfterMove(order(8, "Foreign ticket", "", "", [1]), 999, 4, 4),
+  shouldPromptToCompleteOrderAfterMove(order(8, "Foreign ticket", "", "", [1]), 999, 4, completionColumns),
   false,
   "a ticket outside the order never triggers its completion prompt",
 );
 assert.equal(
-  shouldPromptToCompleteOrderAfterMove(order(9, "Still in progress", "", "", [1, 2]), 900, 4, 4),
+  shouldPromptToCompleteOrderAfterMove(order(9, "Still in progress", "", "", [1, 2]), 900, 4, completionColumns),
   false,
-  "every other ticket must already be in the completion stage",
+  "every other ticket must already be in a completion stage",
+);
+assert.equal(
+  shouldPromptToCompleteOrderAfterMove(almostComplete, 401, 4, noCompletionColumns),
+  false,
+  "without a completion stage the order is completed manually",
+);
+assert.equal(
+  shouldPromptToCompleteOrderAfterMove(order(10, "Delivered", "", "", [4, 5]), 1000, 5, twoCompletionColumns),
+  true,
+  "several completion stages satisfy the completion condition",
 );
 
 const workspaceText = await readFile(new URL("../../src/pages/ProductionWorkspace.tsx", import.meta.url), "utf8");

@@ -98,7 +98,7 @@ function StageEditor({
   const [name, setName] = useState(column.name);
   const trimmedName = name.trim();
   const canSave = Boolean(trimmedName) && trimmedName !== column.name;
-  const completionStage = column.systemKey === "completed";
+  const entryStage = column.isEntry;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -157,13 +157,13 @@ function StageEditor({
             size="icon-lg"
             className="size-11"
             label={t("production.columns.deleteLabel", { name: column.name })}
-            tooltip={completionStage ? t("production.columns.completionProtected") : t("production.columns.deleteLabel", { name: column.name })}
-            disabled={busy || completionStage}
+            tooltip={entryStage ? t("production.columns.entryProtected") : t("production.columns.deleteLabel", { name: column.name })}
+            disabled={busy || entryStage}
             onClick={() => onDelete(column)}
           >
             <Trash2 data-icon="inline-start" aria-hidden="true" />
           </IconButton>
-          {completionStage ? (
+          {entryStage ? (
             <Badge variant="secondary" className="h-auto px-2 py-1">
               {t("production.columns.protected")}
             </Badge>

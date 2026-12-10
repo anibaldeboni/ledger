@@ -138,9 +138,6 @@ export default function ProductionBoard() {
     sort,
     locale,
   );
-  const completionColumn = columns.find(
-    (column) => column.systemKey === "completed",
-  );
 
   async function perform(
     action: () => Promise<unknown>,
@@ -187,16 +184,14 @@ export default function ProductionBoard() {
     if (!order || !ticket || ticket.columnId === columnId)
       return Promise.resolve(false);
 
-    const askToComplete = completionColumn
-      ? shouldPromptToCompleteOrderAfterMove(
-          order,
-          ticketId,
-          columnId,
-          completionColumn.id,
-        )
-      : false;
+    const askToComplete = shouldPromptToCompleteOrderAfterMove(
+      order,
+      ticketId,
+      columnId,
+      columns,
+    );
     return perform(
-      () => LedgerService.MoveProductionTicket(ticketId, columnId),
+      () => LedgerService.MoveProductionTicket(ticketId, columnId, ""),
       askToComplete
         ? () =>
             setPendingAction({
@@ -370,7 +365,7 @@ export default function ProductionBoard() {
                 {columns.map((column) => (
                   <TableHead scope="col" className="sticky top-0 z-20 h-auto min-w-56 border-r border-b border-border bg-muted px-4 py-3 text-left text-sm font-semibold text-foreground" key={column.id}>
                     <span>{column.name}</span>
-                    {column.systemKey === "completed" ? (
+                    {column.completesOrder ? (
                       <Badge variant="outline" className="mt-1 flex text-primary">
                         {t("production.columns.completionRole")}
                       </Badge>

@@ -112,12 +112,14 @@ export function getProductionOrderTotal(
   order: ProductionOrder,
   columns: ProductionColumn[],
 ): number {
-  const cancelledColumnId = columns.find(
-    (column) => column.systemKey === "cancelled",
-  )?.id;
+  const cancelledColumnIds = new Set(
+    columns
+      .filter((column) => column.countsAsCancelled)
+      .map((column) => column.id),
+  );
   return (order.tickets ?? []).reduce(
     (total, ticket) =>
-      ticket.columnId === cancelledColumnId ? total : total + ticket.agreedPrice,
+      cancelledColumnIds.has(ticket.columnId) ? total : total + ticket.agreedPrice,
     0,
   );
 }
@@ -126,15 +128,23 @@ export function shouldPromptToCompleteOrderAfterMove(
   order: ProductionOrder,
   ticketId: number,
   destinationColumnId: number,
-  completionColumnId: number,
+  columns: ProductionColumn[],
 ): boolean {
+  const completionColumnIds = new Set(
+    columns
+      .filter((column) => column.completesOrder)
+      .map((column) => column.id),
+  );
   const tickets = order.tickets ?? [];
   return (
+    completionColumnIds.size > 0 &&
     !order.archivedAt &&
     tickets.length > 0 &&
     tickets.some((ticket) => ticket.id === ticketId) &&
     tickets.every((ticket) =>
-      (ticket.id === ticketId ? destinationColumnId : ticket.columnId) === completionColumnId,
+      completionColumnIds.has(
+        ticket.id === ticketId ? destinationColumnId : ticket.columnId,
+      ),
     )
   );
 }
