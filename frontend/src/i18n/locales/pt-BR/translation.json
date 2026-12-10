@@ -68,6 +68,15 @@
     "confirmCompleteAutomaticDescription": "Todos os tickets de “{{title}}” chegaram à etapa de conclusão. Deseja concluir o pedido?",
     "confirmComplete": "Concluir pedido",
     "keepOrderOpen": "Manter em produção",
+    "cancellationReason": "Motivo do cancelamento",
+    "cancelDialog": {
+      "title": "Cancelar ticket?",
+      "description": "O ticket sairá do valor total do pedido e contará como cancelado no relatório. O motivo é opcional e fica registrado para consulta futura.",
+      "noteLabel": "Motivo do cancelamento (opcional)",
+      "notePlaceholder": "Ex.: cliente desistiu, peça com defeito, material indisponível…",
+      "confirm": "Cancelar ticket",
+      "dismiss": "Manter em produção"
+    },
     "orderId": "Pedido #{{id}}",
     "viewTabs": "Seções de produção",
     "boardTab": "Quadro",
@@ -107,6 +116,7 @@
       "ticketCount": "Tickets: {{count}}",
       "ticketEstimatedPrintHours": "Impressão estimada do orçamento: {{hours}} h",
       "ticketFilaments": "Consumo estimado no orçamento atual",
+      "cancellationNote": "Motivo do cancelamento: {{note}}",
       "stageTableCaption": "Tempo acumulado em cada etapa para {{quote}}",
       "stage": "Etapa",
       "stageDuration": "Tempo na etapa",
@@ -188,7 +198,8 @@
           "stageName": "Etapa",
           "stageDurationSeconds": "Tempo acumulado na etapa (segundos)",
           "ticketAgreedPrice": "Preço acordado do ticket",
-          "ticketCancelled": "Ticket cancelado"
+          "ticketCancelled": "Ticket cancelado",
+          "ticketCancellationNote": "Motivo do cancelamento"
         },
         "rows": {
           "summary": "Resumo",
@@ -209,8 +220,35 @@
       "delete": "Excluir etapa",
       "deleteLabel": "Excluir a etapa {{name}}",
       "protected": "Protegida",
-      "completionRole": "Etapa de conclusão",
-      "entryProtected": "A coluna de entrada é obrigatória e não pode ser excluída.",
+      "entryProtected": "A etapa de entrada é obrigatória e não pode ser excluída.",
+      "entryRequired": "O quadro precisa de uma etapa de entrada.",
+      "badges": {
+        "entry": "Entrada",
+        "cancelled": "Cancelamento",
+        "printed": "Impresso",
+        "completes": "Conclui pedido"
+      },
+      "capabilities": {
+        "title": "O que cada capacidade faz",
+        "hint": "As capacidades definem o comportamento ao mover um ticket. Nome e ordem não mudam o comportamento.",
+        "entryLocked": "Para trocar a entrada, marque outra etapa.",
+        "entry": {
+          "label": "Entrada",
+          "description": "Novos tickets começam nesta etapa. Também é a única etapa de onde um ticket ainda sem histórico pode ser removido do pedido. Exatamente uma etapa deve ter esta capacidade; marque outra para trocar."
+        },
+        "cancelled": {
+          "label": "Conta como cancelado",
+          "description": "Tickets nesta etapa saem do valor total do pedido e aparecem como cancelados no relatório."
+        },
+        "printed": {
+          "label": "Marca filamentos como impressos",
+          "description": "Ao mover um ticket para esta etapa, todos os filamentos estimados são marcados como impressos. A marcação continua editável e não é desfeita ao sair."
+        },
+        "completes": {
+          "label": "Conclui o pedido",
+          "description": "Quando todos os tickets do pedido estiverem em etapas com esta capacidade, o app oferece concluir o pedido. Sem nenhuma etapa com ela, a conclusão é manual."
+        }
+      },
       "confirmDeleteTitle": "Excluir a etapa “{{name}}”?",
       "confirmDeleteDescription": "Só é possível excluir uma etapa vazia. O histórico registrado nela será preservado.",
       "occupiedError": "Esta etapa não pode ser excluída porque contém tickets."

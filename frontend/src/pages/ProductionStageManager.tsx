@@ -4,19 +4,45 @@ import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
 import type { ProductionColumn } from "../../bindings/ledger/internal/domain/models";
 import { Card, CardContent, CardHeader } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
+import { Checkbox } from "../components/ui/checkbox";
 import { IconButton } from "../components/icon-button";
 import { Button } from "../components/ui/button";
-import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 
 type Props = {
   columns: ProductionColumn[];
   busy: boolean;
   onAdd: (name: string) => Promise<boolean>;
-  onSave: (column: ProductionColumn, name: string) => Promise<boolean>;
+  onSave: (column: ProductionColumn) => Promise<boolean>;
   onMove: (index: number, offset: -1 | 1) => void;
   onDelete: (column: ProductionColumn) => void;
 };
+
+type Capabilities = Pick<
+  ProductionColumn,
+  "isEntry" | "countsAsCancelled" | "marksFilamentsPrinted" | "completesOrder"
+>;
+
+const capabilityKeys = [
+  "isEntry",
+  "countsAsCancelled",
+  "marksFilamentsPrinted",
+  "completesOrder",
+] as const;
+
+function capabilitiesOf(column: ProductionColumn): Capabilities {
+  return {
+    isEntry: column.isEntry,
+    countsAsCancelled: column.countsAsCancelled,
+    marksFilamentsPrinted: column.marksFilamentsPrinted,
+    completesOrder: column.completesOrder,
+  };
+}
+
+function stageKey(column: ProductionColumn): string {
+  return `${column.id}:${column.name}:${column.isEntry}:${column.countsAsCancelled}:${column.marksFilamentsPrinted}:${column.completesOrder}`;
+}
 
 export default function ProductionStageManager({ columns, busy, onAdd, onSave, onMove, onDelete }: Props) {
   const { t } = useTranslation();
@@ -58,10 +84,47 @@ export default function ProductionStageManager({ columns, busy, onAdd, onSave, o
             {t("production.columns.add")}
           </Button>
         </form>
+        <section
+          aria-labelledby="production-capabilities-title"
+          className="rounded-lg border border-border bg-muted/30 p-4"
+        >
+          <h3 id="production-capabilities-title" className="text-sm font-semibold">
+            {t("production.columns.capabilities.title")}
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("production.columns.capabilities.hint")}
+          </p>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-1">
+              <dt className="text-sm font-medium">{t("production.columns.capabilities.entry.label")}</dt>
+              <dd className="m-0 text-sm text-muted-foreground">
+                {t("production.columns.capabilities.entry.description")}
+              </dd>
+            </div>
+            <div className="grid gap-1">
+              <dt className="text-sm font-medium">{t("production.columns.capabilities.cancelled.label")}</dt>
+              <dd className="m-0 text-sm text-muted-foreground">
+                {t("production.columns.capabilities.cancelled.description")}
+              </dd>
+            </div>
+            <div className="grid gap-1">
+              <dt className="text-sm font-medium">{t("production.columns.capabilities.printed.label")}</dt>
+              <dd className="m-0 text-sm text-muted-foreground">
+                {t("production.columns.capabilities.printed.description")}
+              </dd>
+            </div>
+            <div className="grid gap-1">
+              <dt className="text-sm font-medium">{t("production.columns.capabilities.completes.label")}</dt>
+              <dd className="m-0 text-sm text-muted-foreground">
+                {t("production.columns.capabilities.completes.description")}
+              </dd>
+            </div>
+          </dl>
+        </section>
         <ol className="grid gap-2">
           {columns.map((column, index) => (
             <StageEditor
-              key={`${column.id}:${column.name}`}
+              key={stageKey(column)}
               column={column}
               index={index}
               count={columns.length}
@@ -96,13 +159,20 @@ function StageEditor({
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState(column.name);
+  const [draft, setDraft] = useState<Capabilities>(() => capabilitiesOf(column));
   const trimmedName = name.trim();
-  const canSave = Boolean(trimmedName) && trimmedName !== column.name;
+  const capabilitiesChanged = capabilityKeys.some((key) => draft[key] !== column[key]);
+  const canSave =
+    Boolean(trimmedName) && (trimmedName !== column.name || capabilitiesChanged);
   const entryStage = column.isEntry;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (canSave) await onSave(column, trimmedName);
+    if (canSave) await onSave({ ...column, name: trimmedName, ...draft });
+  }
+
+  function toggleCapability(key: (typeof capabilityKeys)[number], checked: boolean) {
+    setDraft((current) => ({ ...current, [key]: checked }));
   }
 
   return (
@@ -169,6 +239,59 @@ function StageEditor({
             </Badge>
           ) : null}
         </div>
+        <FieldGroup className="grid gap-3 sm:grid-cols-2">
+          <Field orientation="horizontal" className="items-start gap-3">
+            <Checkbox
+              id={`production-cap-entry-${column.id}`}
+              checked={draft.isEntry}
+              disabled={busy || entryStage}
+              onCheckedChange={(checked) => toggleCapability("isEntry", checked === true)}
+            />
+            <div className="grid gap-1">
+              <FieldLabel htmlFor={`production-cap-entry-${column.id}`} className="font-normal">
+                {t("production.columns.capabilities.entry.label")}
+              </FieldLabel>
+              {entryStage ? (
+                <FieldDescription>
+                  {t("production.columns.capabilities.entryLocked")}
+                </FieldDescription>
+              ) : null}
+            </div>
+          </Field>
+          <Field orientation="horizontal" className="gap-3">
+            <Checkbox
+              id={`production-cap-cancelled-${column.id}`}
+              checked={draft.countsAsCancelled}
+              disabled={busy}
+              onCheckedChange={(checked) => toggleCapability("countsAsCancelled", checked === true)}
+            />
+            <FieldLabel htmlFor={`production-cap-cancelled-${column.id}`} className="font-normal">
+              {t("production.columns.capabilities.cancelled.label")}
+            </FieldLabel>
+          </Field>
+          <Field orientation="horizontal" className="gap-3">
+            <Checkbox
+              id={`production-cap-printed-${column.id}`}
+              checked={draft.marksFilamentsPrinted}
+              disabled={busy}
+              onCheckedChange={(checked) => toggleCapability("marksFilamentsPrinted", checked === true)}
+            />
+            <FieldLabel htmlFor={`production-cap-printed-${column.id}`} className="font-normal">
+              {t("production.columns.capabilities.printed.label")}
+            </FieldLabel>
+          </Field>
+          <Field orientation="horizontal" className="gap-3">
+            <Checkbox
+              id={`production-cap-completes-${column.id}`}
+              checked={draft.completesOrder}
+              disabled={busy}
+              onCheckedChange={(checked) => toggleCapability("completesOrder", checked === true)}
+            />
+            <FieldLabel htmlFor={`production-cap-completes-${column.id}`} className="font-normal">
+              {t("production.columns.capabilities.completes.label")}
+            </FieldLabel>
+          </Field>
+        </FieldGroup>
       </form>
     </li>
   );

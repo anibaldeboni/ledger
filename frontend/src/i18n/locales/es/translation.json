@@ -68,6 +68,15 @@
     "confirmCompleteAutomaticDescription": "Todos los tickets de “{{title}}” llegaron a la etapa de finalización. ¿Quieres completar el pedido?",
     "confirmComplete": "Completar pedido",
     "keepOrderOpen": "Mantener en producción",
+    "cancellationReason": "Motivo de cancelación",
+    "cancelDialog": {
+      "title": "¿Cancelar ticket?",
+      "description": "El ticket saldrá del total del pedido y contará como cancelado en el informe. El motivo es opcional y queda registrado para consulta futura.",
+      "noteLabel": "Motivo de cancelación (opcional)",
+      "notePlaceholder": "p. ej., el cliente desistió, pieza defectuosa, material no disponible…",
+      "confirm": "Cancelar ticket",
+      "dismiss": "Mantener en producción"
+    },
     "orderId": "Pedido #{{id}}",
     "viewTabs": "Secciones de producción",
     "boardTab": "Tablero",
@@ -107,6 +116,7 @@
       "ticketCount": "Tickets: {{count}}",
       "ticketEstimatedPrintHours": "Tiempo de impresión estimado del presupuesto: {{hours}} h",
       "ticketFilaments": "Estimación del presupuesto actual",
+      "cancellationNote": "Motivo de cancelación: {{note}}",
       "stageTableCaption": "Tiempo acumulado en cada etapa para {{quote}}",
       "stage": "Etapa",
       "stageDuration": "Tiempo en la etapa",
@@ -188,7 +198,8 @@
           "stageName": "Etapa",
           "stageDurationSeconds": "Duración acumulada de la etapa (segundos)",
           "ticketAgreedPrice": "Precio acordado del ticket",
-          "ticketCancelled": "Ticket cancelado"
+          "ticketCancelled": "Ticket cancelado",
+          "ticketCancellationNote": "Motivo de cancelación"
         },
         "rows": {
           "summary": "Resumen",
@@ -209,8 +220,35 @@
       "delete": "Eliminar etapa",
       "deleteLabel": "Eliminar la etapa {{name}}",
       "protected": "Protegida",
-      "completionRole": "Etapa de finalización",
       "entryProtected": "La etapa de entrada es obligatoria y no se puede eliminar.",
+      "entryRequired": "El tablero necesita una etapa de entrada.",
+      "badges": {
+        "entry": "Entrada",
+        "cancelled": "Cancelado",
+        "printed": "Impreso",
+        "completes": "Completa pedido"
+      },
+      "capabilities": {
+        "title": "Qué hace cada capacidad",
+        "hint": "Las capacidades definen el comportamiento al mover un ticket. El nombre y el orden no cambian el comportamiento.",
+        "entryLocked": "Para cambiar la entrada, marca otra etapa.",
+        "entry": {
+          "label": "Entrada",
+          "description": "Los tickets nuevos empiezan en esta etapa. También es la única etapa desde la que se puede quitar del pedido un ticket sin historial en otra etapa. Exactamente una etapa debe tener esta capacidad; marca otra para cambiarla."
+        },
+        "cancelled": {
+          "label": "Cuenta como cancelado",
+          "description": "Los tickets en esta etapa salen del total del pedido y aparecen como cancelados en el informe."
+        },
+        "printed": {
+          "label": "Marca filamentos como impresos",
+          "description": "Al mover un ticket a esta etapa, todos los filamentos estimados se marcan como impresos. La marca sigue editable y no se revierte al salir."
+        },
+        "completes": {
+          "label": "Completa el pedido",
+          "description": "Cuando todos los tickets del pedido están en etapas con esta capacidad, la app ofrece completar el pedido. Sin ninguna etapa así, la finalización es manual."
+        }
+      },
       "confirmDeleteTitle": "¿Eliminar la etapa “{{name}}”?",
       "confirmDeleteDescription": "Solo se puede eliminar una etapa vacía. Se conservará su historial registrado.",
       "occupiedError": "No se puede eliminar esta etapa porque contiene tickets."

@@ -21,7 +21,8 @@ export type ProductionReportCsvColumn =
   | "stageName"
   | "stageDurationSeconds"
   | "ticketAgreedPrice"
-  | "ticketCancelled";
+  | "ticketCancelled"
+  | "ticketCancellationNote";
 
 export type ProductionReportCsvLabels = {
   headers: Record<ProductionReportCsvColumn, string>;
@@ -53,6 +54,7 @@ const csvColumns: ProductionReportCsvColumn[] = [
   "stageDurationSeconds",
   "ticketAgreedPrice",
   "ticketCancelled",
+  "ticketCancellationNote",
 ];
 
 export function buildProductionReportRange(
@@ -110,6 +112,7 @@ export function buildProductionReportCsv(
         ticketEstimatedFilaments: formatFilaments(ticket.filaments),
         ticketAgreedPrice: ticket.agreedPrice,
         ticketCancelled: ticket.cancelled,
+        ticketCancellationNote: ticket.cancellationNote,
       };
       const stages = ticket.stageDurations ?? [];
       if (stages.length === 0) {

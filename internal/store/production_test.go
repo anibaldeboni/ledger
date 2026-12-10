@@ -281,6 +281,19 @@ func TestProductionEntryColumnIsRequiredAndSwappedAtomically(t *testing.T) {
 		t.Fatalf("deleting the entry error = %v, want ErrProductionEntryColumn", err)
 	}
 
+	created := domain.ProductionColumn{Name: "Nova entrada", IsEntry: true}
+	if err := s.SaveProductionColumn(&created); err != nil {
+		t.Fatal(err)
+	}
+	columns, err = s.ListProductionColumns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries = entryColumns(columns)
+	if len(entries) != 1 || entries[0].ID != created.ID {
+		t.Fatalf("created entry = %+v, want column %d", entries, created.ID)
+	}
+
 	order, err := s.CreateProductionOrder("Entry order")
 	if err != nil {
 		t.Fatal(err)
@@ -289,8 +302,8 @@ func TestProductionEntryColumnIsRequiredAndSwappedAtomically(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ticket.ColumnID != general.ID {
-		t.Fatalf("new ticket entered column %d, want the swapped entry %d", ticket.ColumnID, general.ID)
+	if ticket.ColumnID != created.ID {
+		t.Fatalf("new ticket entered column %d, want the created entry %d", ticket.ColumnID, created.ID)
 	}
 }
 
@@ -429,6 +442,55 @@ func TestProductionCancellationNotePreservedBetweenCancelledStages(t *testing.T)
 	}
 }
 
+func TestProductionCapabilityCombinationCancelsAndCompletes(t *testing.T) {
+	s := newTestStore(t)
+	quote := saveProductionQuote(t, s, "Combined quote")
+	order, err := s.CreateProductionOrder("Combined order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	combined := domain.ProductionColumn{
+		Name:                  "Cancelado na entrega",
+		CountsAsCancelled:     true,
+		MarksFilamentsPrinted: true,
+		CompletesOrder:        true,
+	}
+	if err := s.SaveProductionColumn(&combined); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MoveProductionTicket(ticket.ID, combined.ID, "cliente desistiu"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CompleteProductionOrder(order.ID); err != nil {
+		t.Fatal(err)
+	}
+	orders, err := s.ListProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	boardTicket := findProductionTicket(t, orders, ticket.ID)
+	for _, filament := range boardTicket.Filaments {
+		if !filament.Printed {
+			t.Fatalf("combined stage did not mark filament %d: %+v", filament.FilamentID, boardTicket.Filaments)
+		}
+	}
+	report, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Orders) != 1 || len(report.Orders[0].Tickets) != 1 {
+		t.Fatalf("combined capability report = %+v", report.Orders)
+	}
+	reported := report.Orders[0].Tickets[0]
+	if !reported.Cancelled || reported.CancellationNote != "cliente desistiu" {
+		t.Fatalf("combined capability report = cancelled:%v note:%q", reported.Cancelled, reported.CancellationNote)
+	}
+}
+
 func TestProductionCompletesOrderCapabilityKeepsCompletedOrderAndReopensOutside(t *testing.T) {
 	s := newTestStore(t)
 	quote := saveProductionQuote(t, s, "Reopen quote")
@@ -460,6 +522,29 @@ func TestProductionCompletesOrderCapabilityKeepsCompletedOrderAndReopensOutside(
 	}
 	if completedAt() == "" {
 		t.Fatal("moving into a completes-order stage reopened the order")
+	}
+	var entered, exited string
+	if err := s.db.QueryRow(`
+		SELECT entered_at, COALESCE(exited_at, '')
+		FROM production_ticket_stage_history
+		WHERE ticket_id = ? AND column_id = ?
+		ORDER BY id DESC LIMIT 1`, ticket.ID, completes.ID).Scan(&entered, &exited); err != nil {
+		t.Fatal(err)
+	}
+	if entered == "" || exited != entered {
+		t.Fatalf("completed-order transition = entered %q exited %q, want a closed zero-duration interval", entered, exited)
+	}
+	report, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatalf("report over a completed-order capability move: %v", err)
+	}
+	if len(report.Orders) != 1 || len(report.Orders[0].Tickets) != 1 {
+		t.Fatalf("completed-order report = %+v", report.Orders)
+	}
+	for _, stage := range report.Orders[0].Tickets[0].StageDurations {
+		if stage.ColumnID == completes.ID && stage.DurationSeconds != 0 {
+			t.Fatalf("completed-order stage duration = %d, want 0", stage.DurationSeconds)
+		}
 	}
 	columns, err := s.ListProductionColumns()
 	if err != nil {

@@ -64,6 +64,12 @@ export default function ProductionArchive() {
                         <div>
                           <h4 className="break-words text-sm font-semibold">{ticket.quoteName}</h4>
                           <p className="mt-1 text-xs text-muted-foreground">{t("production.quoteId", { id: ticket.quoteId })}</p>
+                          {ticket.cancellationNote ? (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              <span className="font-medium">{t("production.cancellationReason")}:</span>{" "}
+                              {ticket.cancellationNote}
+                            </p>
+                          ) : null}
                           <p className="mt-1 text-xs text-muted-foreground">
                             {t("production.estimatedPrintHours", {
                               hours: ticket.estimatedPrintHours.toLocaleString(locale, { maximumFractionDigits: 2 }),

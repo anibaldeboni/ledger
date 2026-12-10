@@ -139,6 +139,7 @@ export function shouldPromptToCompleteOrderAfterMove(
   return (
     completionColumnIds.size > 0 &&
     !order.archivedAt &&
+    !order.completedAt &&
     tickets.length > 0 &&
     tickets.some((ticket) => ticket.id === ticketId) &&
     tickets.every((ticket) =>

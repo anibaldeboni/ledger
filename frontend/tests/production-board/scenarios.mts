@@ -248,8 +248,8 @@ assert.equal(
     4,
     completionColumns,
   ),
-  true,
-  "moving the last ticket of a manually completed order into the completion stage asks again after reopening it",
+  false,
+  "a completed order does not prompt again when a ticket enters a completion stage",
 );
 assert.equal(
   shouldPromptToCompleteOrderAfterMove(
@@ -315,6 +315,13 @@ assert.doesNotMatch(boardText, /<ProductionStageManager\b/, "stage manager is re
 assert.match(settingsText, /<ProductionStageManager\b/, "settings page renders the stage manager");
 assert.doesNotMatch(stageManagerText, /<details\b|<summary\b/, "stage settings are not collapsible");
 assert.match(stageManagerText, /<Card>/, "stage settings use the shared card surface");
+assert.match(stageManagerText, /production\.columns\.capabilities\.title/, "settings explain the capabilities");
+assert.match(stageManagerText, /production\.columns\.capabilities\.entry\.description/, "settings explain the entry capability");
+assert.match(stageManagerText, /production\.columns\.capabilities\.entryLocked/, "settings explain how to move the entry");
+assert.match(stageManagerText, /production-cap-cancelled-/, "each stage exposes capability controls");
+assert.match(boardText, /production\.cancelDialog\.title/, "moving into a cancelled stage asks for an optional reason");
+assert.match(boardText, /maxLength=\{500\}/, "the cancellation reason is bounded");
+assert.match(laneText, /production\.cancellationReason/, "cancelled cards show their reason");
 assert.match(appText, /id="main-content" className="[^"]*overflow-y-auto/, "page content remains vertically scrollable");
 const tabsListClass = workspaceText.match(/<TabsList[^>]*className="([^"]*)"/)?.[1] ?? "";
 assert.match(tabsListClass, /flex-wrap/, "tabs wrap instead of needing a scrollbar");

@@ -17,6 +17,7 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import { Textarea } from "../components/ui/textarea";
 import { NativeSelect } from "../components/ui/native-select";
 import {
   Popover,
@@ -102,6 +103,14 @@ type PendingAction =
       automatic: boolean;
     };
 
+type PendingCancellation = {
+  orderId: number;
+  orderTitle: string;
+  ticketId: number;
+  columnId: number;
+  askToComplete: boolean;
+};
+
 export default function ProductionBoard() {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
@@ -130,6 +139,9 @@ export default function ProductionBoard() {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(
     null,
   );
+  const [pendingCancellation, setPendingCancellation] =
+    useState<PendingCancellation | null>(null);
+  const [cancellationNote, setCancellationNote] = useState("");
   const [actionError, setActionError, clearActionError] = useActionError();
   const { busy, run } = useSubmission();
   const visibleOrders = filterAndSortProductionOrders(
@@ -190,14 +202,53 @@ export default function ProductionBoard() {
       columnId,
       columns,
     );
+    const destination = columns.find((column) => column.id === columnId);
+    const source = columns.find((column) => column.id === ticket.columnId);
+    if (destination?.countsAsCancelled && !source?.countsAsCancelled) {
+      setCancellationNote(ticket.cancellationNote ?? "");
+      setPendingCancellation({
+        orderId: order.id,
+        orderTitle: order.title,
+        ticketId,
+        columnId,
+        askToComplete,
+      });
+      return Promise.resolve(true);
+    }
+    const note = destination?.countsAsCancelled
+      ? (ticket.cancellationNote ?? "")
+      : "";
     return perform(
-      () => LedgerService.MoveProductionTicket(ticketId, columnId, ""),
+      () => LedgerService.MoveProductionTicket(ticketId, columnId, note),
       askToComplete
         ? () =>
             setPendingAction({
               kind: "completeOrder",
               orderId: order.id,
               orderTitle: order.title,
+              automatic: true,
+            })
+        : undefined,
+    );
+  }
+
+  async function confirmCancellation() {
+    const pending = pendingCancellation;
+    if (!pending) return;
+    setPendingCancellation(null);
+    await perform(
+      () =>
+        LedgerService.MoveProductionTicket(
+          pending.ticketId,
+          pending.columnId,
+          cancellationNote.trim(),
+        ),
+      pending.askToComplete
+        ? () =>
+            setPendingAction({
+              kind: "completeOrder",
+              orderId: pending.orderId,
+              orderTitle: pending.orderTitle,
               automatic: true,
             })
         : undefined,
@@ -365,10 +416,21 @@ export default function ProductionBoard() {
                 {columns.map((column) => (
                   <TableHead scope="col" className="sticky top-0 z-20 h-auto min-w-56 border-r border-b border-border bg-muted px-4 py-3 text-left text-sm font-semibold text-foreground" key={column.id}>
                     <span>{column.name}</span>
-                    {column.completesOrder ? (
-                      <Badge variant="outline" className="mt-1 flex text-primary">
-                        {t("production.columns.completionRole")}
-                      </Badge>
+                    {column.isEntry || column.countsAsCancelled || column.marksFilamentsPrinted || column.completesOrder ? (
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {column.isEntry ? (
+                          <Badge variant="outline">{t("production.columns.badges.entry")}</Badge>
+                        ) : null}
+                        {column.countsAsCancelled ? (
+                          <Badge variant="outline">{t("production.columns.badges.cancelled")}</Badge>
+                        ) : null}
+                        {column.marksFilamentsPrinted ? (
+                          <Badge variant="outline">{t("production.columns.badges.printed")}</Badge>
+                        ) : null}
+                        {column.completesOrder ? (
+                          <Badge variant="outline" className="text-primary">{t("production.columns.badges.completes")}</Badge>
+                        ) : null}
+                      </span>
                     ) : null}
                   </TableHead>
                 ))}
@@ -478,6 +540,49 @@ export default function ProductionBoard() {
               {pendingAction?.kind === "deleteOrder"
                 ? t("production.deleteOrder")
                 : t("production.confirmComplete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={pendingCancellation !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingCancellation(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("production.cancelDialog.title")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("production.cancelDialog.description")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="production-cancel-note">
+                {t("production.cancelDialog.noteLabel")}
+              </FieldLabel>
+              <Textarea
+                id="production-cancel-note"
+                name="production-cancel-note"
+                value={cancellationNote}
+                onChange={(event) => setCancellationNote(event.target.value)}
+                maxLength={500}
+                placeholder={t("production.cancelDialog.notePlaceholder")}
+                disabled={busy}
+              />
+            </Field>
+          </FieldGroup>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>
+              {t("production.cancelDialog.dismiss")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy || !pendingCancellation}
+              onClick={() => void confirmCancellation()}
+            >
+              {t("production.cancelDialog.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

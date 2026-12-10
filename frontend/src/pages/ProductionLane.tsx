@@ -10,6 +10,7 @@ import {
   ShieldPlus,
   RotateCcwClock,
   Printer3d,
+  StickyNote,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -385,6 +386,9 @@ function TicketCard({
     (column) => column.id !== ticket.columnId,
   );
   const filaments = ticket.filaments ?? [];
+  const cancelledStage = columns.some(
+    (column) => column.id === ticket.columnId && column.countsAsCancelled,
+  );
   const printedCount = filaments.filter((filament) => filament.printed).length;
   const progressPercent = filaments.length
     ? (printedCount / filaments.length) * 100
@@ -440,6 +444,15 @@ function TicketCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
+        {cancelledStage && ticket.cancellationNote ? (
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+            <StickyNote className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span className="line-clamp-2">
+              <span className="font-medium">{t("production.cancellationReason")}:</span>{" "}
+              {ticket.cancellationNote}
+            </span>
+          </p>
+        ) : null}
         {filaments.length ? (
           <Collapsible className="group rounded-md bg-muted py-1.5 text-xs">
             <CollapsibleTrigger className="flex min-h-11 w-full cursor-pointer flex-col justify-center gap-1.5 px-3 text-left">

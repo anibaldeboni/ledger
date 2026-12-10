@@ -210,6 +210,7 @@ function csvLabels(t: TFunction): ProductionReportCsvLabels {
       stageDurationSeconds: t("production.reports.csv.headers.stageDurationSeconds"),
       ticketAgreedPrice: t("production.reports.csv.headers.ticketAgreedPrice"),
       ticketCancelled: t("production.reports.csv.headers.ticketCancelled"),
+      ticketCancellationNote: t("production.reports.csv.headers.ticketCancellationNote"),
     },
     rows: {
       summary: t("production.reports.csv.rows.summary"),

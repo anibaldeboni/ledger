@@ -12,8 +12,8 @@ import (
 
 var (
 	ErrProductionColumnHasTickets      = errors.New("Não é possível excluir esta coluna porque ela contém tickets.")
-	ErrProductionEntryColumn           = errors.New("A coluna de entrada é obrigatória e não pode ser excluída.")
-	ErrProductionEntryRequired         = errors.New("O quadro precisa de uma coluna de entrada.")
+	ErrProductionEntryColumn           = errors.New("A coluna de entrada é obrigatória e não pode ser excluída.") // deleting the entry stage
+	ErrProductionEntryRequired         = errors.New("O quadro precisa de uma coluna de entrada.")                 // a save would leave no entry
 	ErrProductionOrderNotComplete      = errors.New("Somente pedidos concluídos podem ser arquivados.")
 	ErrProductionOrderUnavailable      = errors.New("Este pedido não está disponível para produção.")
 	ErrProductionOrderAlreadyCompleted = errors.New("Este pedido já está concluído.")
@@ -576,6 +576,8 @@ func (s *Store) MoveProductionTicket(ticketID, columnID int64, note string) erro
 		rows, err := tx.Query(`
 			SELECT t.id, t.column_id FROM production_tickets t
 			WHERE t.order_id = ? AND t.id <> ?
+				-- Tickets already moved into a completes-order stage may hold an
+				-- open interval; only siblings without one need a new row.
 				AND NOT EXISTS (
 					SELECT 1 FROM production_ticket_stage_history h
 					WHERE h.ticket_id = t.id AND h.exited_at IS NULL

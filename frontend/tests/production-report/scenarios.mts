@@ -37,6 +37,7 @@ const labels: ProductionReportCsvLabels = {
     ticketEstimatedFilaments: "Ticket estimated filament usage",
     ticketAgreedPrice: "Ticket agreed price",
     ticketCancelled: "Ticket cancelled",
+    ticketCancellationNote: "Cancellation reason",
   },
   rows: { summary: "Summary", order: "Order", ticket: "Ticket", stage: "Stage" },
 };
@@ -62,6 +63,7 @@ const report: ProductionReport = {
           columnId: 4,
           agreedPrice: 120,
           cancelled: false,
+          cancellationNote: "",
           estimatedPrintHours: 2.25,
           filaments: [{ filamentId: 1, name: 'PLA "White"', printTimeHours: 2.25, weightG: 50.5, pricePerKg: 800 }],
           stageDurations: [
@@ -117,6 +119,7 @@ const multilineCsv = buildProductionReportCsv(multilineReport, "2026-04-30", "20
 assert.ok(multilineCsv.includes('"Name, ""quoted""\ncontinued"'), "CSV preserves line breaks and escapes quotes in one field");
 assert.ok(rows[0].includes("Ticket agreed price"), "CSV header includes the ticket agreed price");
 assert.ok(rows[0].includes("Ticket cancelled"), "CSV header includes the ticket cancelled flag");
+assert.ok(rows[0].includes("Cancellation reason"), "CSV header includes the cancellation reason");
 assert.ok(csv.includes(",120,false"), "CSV includes the ticket agreed price and cancelled flag as raw data");
 
 function isoAt(year: number, monthIndex: number, day: number, hour = 12): string {
@@ -144,6 +147,7 @@ const summaryReport: ProductionReport = {
           columnId: 4,
           agreedPrice: 100,
           cancelled: false,
+          cancellationNote: "",
           estimatedPrintHours: 2,
           filaments: [{ filamentId: 1, name: "PLA", printTimeHours: 2, weightG: 100, pricePerKg: 1000 }],
           stageDurations: [
@@ -158,6 +162,7 @@ const summaryReport: ProductionReport = {
           columnId: 5,
           agreedPrice: 50,
           cancelled: true,
+          cancellationNote: "material úmido",
           estimatedPrintHours: 3,
           filaments: [{ filamentId: 1, name: "PLA", printTimeHours: 3, weightG: 50, pricePerKg: 1000 }],
           stageDurations: [],
@@ -180,6 +185,7 @@ const summaryReport: ProductionReport = {
           columnId: 4,
           agreedPrice: 300,
           cancelled: false,
+          cancellationNote: "",
           estimatedPrintHours: 4,
           filaments: [{ filamentId: 2, name: "PETG", printTimeHours: 4, weightG: 200, pricePerKg: 500 }],
           stageDurations: [{ columnId: 1, columnName: "To-do", position: 0, durationSeconds: 1800 }],
@@ -188,6 +194,9 @@ const summaryReport: ProductionReport = {
     },
   ],
 };
+
+const cancellationCsv = buildProductionReportCsv(summaryReport, "2026-05-04", "2026-05-06", labels);
+assert.ok(cancellationCsv.includes("material úmido"), "CSV includes the cancellation reason of a cancelled ticket");
 
 const summary = summarizeProductionReport(summaryReport);
 assert.equal(summary.completedOrderCount, 2, "summary counts completed orders");

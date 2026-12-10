@@ -33,6 +33,8 @@ export default function ProductionSettings() {
         setActionError(t("production.columns.occupiedError"));
       } else if (message === "A coluna de entrada é obrigatória e não pode ser excluída.") {
         setActionError(t("production.columns.entryProtected"));
+      } else if (message === "O quadro precisa de uma coluna de entrada.") {
+        setActionError(t("production.columns.entryRequired"));
       } else {
         setActionError(error);
       }
@@ -67,7 +69,7 @@ export default function ProductionSettings() {
             columns={stages}
             busy={busy}
             onAdd={(name) => perform(() => LedgerService.SaveProductionColumn({ id: 0, name, position: stages.length, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false }))}
-            onSave={(column, name) => perform(() => LedgerService.SaveProductionColumn({ ...column, name }))}
+            onSave={(column) => perform(() => LedgerService.SaveProductionColumn(column))}
             onMove={reorderStage}
             onDelete={setPendingDelete}
           />

@@ -68,6 +68,15 @@
     "confirmCompleteAutomaticDescription": "All tickets in “{{title}}” reached the completion stage. Do you want to complete the order?",
     "confirmComplete": "Complete order",
     "keepOrderOpen": "Keep in production",
+    "cancellationReason": "Cancellation reason",
+    "cancelDialog": {
+      "title": "Cancel ticket?",
+      "description": "The ticket will leave the order total and count as cancelled in reports. The reason is optional and stays recorded for future reference.",
+      "noteLabel": "Cancellation reason (optional)",
+      "notePlaceholder": "e.g., customer withdrew, defective part, material unavailable…",
+      "confirm": "Cancel ticket",
+      "dismiss": "Keep in production"
+    },
     "orderId": "Order #{{id}}",
     "viewTabs": "Production sections",
     "boardTab": "Board",
@@ -107,6 +116,7 @@
       "ticketCount": "Tickets: {{count}}",
       "ticketEstimatedPrintHours": "Estimated quote print time: {{hours}} h",
       "ticketFilaments": "Estimated use from current quote",
+      "cancellationNote": "Cancellation reason: {{note}}",
       "stageTableCaption": "Cumulative time in each stage for {{quote}}",
       "stage": "Stage",
       "stageDuration": "Time in stage",
@@ -188,7 +198,8 @@
           "stageName": "Stage",
           "stageDurationSeconds": "Cumulative stage duration (seconds)",
           "ticketAgreedPrice": "Ticket agreed price",
-          "ticketCancelled": "Ticket cancelled"
+          "ticketCancelled": "Ticket cancelled",
+          "ticketCancellationNote": "Cancellation reason"
         },
         "rows": {
           "summary": "Summary",
@@ -209,8 +220,35 @@
       "delete": "Delete stage",
       "deleteLabel": "Delete stage {{name}}",
       "protected": "Protected",
-      "completionRole": "Completion stage",
       "entryProtected": "The entry stage is required and cannot be deleted.",
+      "entryRequired": "The board needs an entry stage.",
+      "badges": {
+        "entry": "Entry",
+        "cancelled": "Cancelled",
+        "printed": "Printed",
+        "completes": "Completes order"
+      },
+      "capabilities": {
+        "title": "What each capability does",
+        "hint": "Capabilities define what happens when a ticket moves. Names and order do not change behavior.",
+        "entryLocked": "To move the entry, select another stage.",
+        "entry": {
+          "label": "Entry",
+          "description": "New tickets start here. It is also the only stage where a ticket without history elsewhere can be removed from the order. Exactly one stage must have this capability; select another to move it."
+        },
+        "cancelled": {
+          "label": "Counts as cancelled",
+          "description": "Tickets in this stage leave the order total and appear as cancelled in reports."
+        },
+        "printed": {
+          "label": "Marks filaments printed",
+          "description": "Moving a ticket here marks every estimated filament as printed. The marks stay editable and are not reverted when the ticket leaves."
+        },
+        "completes": {
+          "label": "Completes the order",
+          "description": "When every ticket of the order is in stages with this capability, the app offers to complete the order. Without any such stage, completion is manual."
+        }
+      },
       "confirmDeleteTitle": "Delete stage “{{name}}”?",
       "confirmDeleteDescription": "A stage can be deleted only when it is empty. Its recorded history will be preserved.",
       "occupiedError": "This stage cannot be deleted because it contains tickets."

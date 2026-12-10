@@ -49,6 +49,11 @@ export default function ProductionReportOrderCard({ order, locale }: { order: Pr
                 <div>
                   <h4 className="break-words text-sm font-semibold">{ticket.quoteName}</h4>
                   <p className="mt-1 text-xs text-muted-foreground">{t("production.quoteId", { id: ticket.quoteId })}</p>
+                  {ticket.cancelled && ticket.cancellationNote ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {t("production.reports.cancellationNote", { note: ticket.cancellationNote })}
+                    </p>
+                  ) : null}
                 </div>
                 <p className="m-0 text-xs text-muted-foreground">
                   {t("production.reports.ticketEstimatedPrintHours", {
