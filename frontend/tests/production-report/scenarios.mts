@@ -197,6 +197,19 @@ const summaryReport: ProductionReport = {
 
 const cancellationCsv = buildProductionReportCsv(summaryReport, "2026-05-04", "2026-05-06", labels);
 assert.ok(cancellationCsv.includes("material úmido"), "CSV includes the cancellation reason of a cancelled ticket");
+const firstOrder = report.orders?.[0];
+assert.ok(firstOrder?.tickets?.[0]);
+const formulaNoteReport: ProductionReport = {
+  ...report,
+  orders: [
+    {
+      ...firstOrder,
+      tickets: [{ ...firstOrder.tickets[0], cancelled: true, cancellationNote: "=1+1" }],
+    },
+  ],
+};
+const formulaNoteCsv = buildProductionReportCsv(formulaNoteReport, "2026-04-30", "2026-05-01", labels);
+assert.ok(formulaNoteCsv.includes("'=1+1"), "CSV neutralizes spreadsheet formulas in the cancellation reason");
 
 const summary = summarizeProductionReport(summaryReport);
 assert.equal(summary.completedOrderCount, 2, "summary counts completed orders");
