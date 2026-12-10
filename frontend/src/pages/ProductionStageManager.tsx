@@ -33,7 +33,6 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "cn";
 import type { ProductionColumn } from "../../bindings/ledger/internal/domain/models";
-import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
 import {
@@ -62,9 +61,7 @@ import { Separator } from "../components/ui/separator";
 import { StatePanel } from "../components/state-panel";
 import { Switch } from "../components/ui/switch";
 import {
-  capabilityBadgeKeys,
   moveProductionColumnToIndex,
-  productionColumnCapabilities,
   reorderProductionColumns,
 } from "../lib/production-board";
 
@@ -355,7 +352,6 @@ function StageRow({
     transition,
     isDragging,
   } = useSortable({ id: column.id, disabled: busy });
-  const capabilities = productionColumnCapabilities(column);
 
   return (
     <li
@@ -391,11 +387,6 @@ function StageRow({
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {column.name}
         </span>
-        {capabilities.map((capability) => (
-          <Badge key={capability} variant="outline">
-            {t(capabilityBadgeKeys[capability])}
-          </Badge>
-        ))}
         {column.isEntry ? (
           <Lock
             role="img"
