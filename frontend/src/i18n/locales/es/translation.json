@@ -320,6 +320,14 @@
       "margin": "Margen",
       "finalPrice": "Precio final",
       "updated": "Actualizado"
+    },
+    "pagination": {
+      "range": "Mostrando {{start}}–{{end}} de {{total}}",
+      "pageSize": "Por página",
+      "page": "Página {{page}} de {{pages}}",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "label": "Paginación de presupuestos"
     }
   },
   "quoteForm": {

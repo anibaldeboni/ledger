@@ -11,6 +11,15 @@ import {
   priceInput,
 } from "../../src/lib/quote-pricing.ts";
 import { fixedCostValue } from "../../src/lib/quote-fixed-cost.ts";
+import {
+  defaultQuotePageSize,
+  parseQuotePageSize,
+  quotePageSizeStorageKey,
+  quoteRange,
+  readQuotePageSize,
+  saveQuotePageSize,
+  sliceQuotePage,
+} from "../../src/lib/quotes-pagination.ts";
 
 assert.equal(marginPercentFromPrice(75, 100), 25, "calculates margin from the sale price");
 assert.equal(marginPercentFromPrice(125, 100), -25, "reports a loss when sale price is below cost");
@@ -255,6 +264,124 @@ assert.equal(
   locales.find(([locale]) => locale === "pt-BR")?.[1].quoteForm.fields.adjustedPrice,
   "Preço ajustado",
   "the adjusted sale-price field uses the requested Portuguese copy",
+);
+
+// --- Listagem paginada ---------------------------------------------------------
+
+assert.equal(
+  parseQuotePageSize(null),
+  defaultQuotePageSize,
+  "an unset page size falls back to the default",
+);
+assert.equal(parseQuotePageSize("50"), 50, "a saved page size is restored");
+assert.equal(
+  parseQuotePageSize("7"),
+  defaultQuotePageSize,
+  "an unsupported page size falls back to the default",
+);
+assert.equal(
+  parseQuotePageSize("25abc"),
+  defaultQuotePageSize,
+  "a malformed page size falls back to the default",
+);
+
+const pageSizeStorage = new Map<string, string>();
+const memoryStorage = {
+  getItem: (key: string) => pageSizeStorage.get(key) ?? null,
+  setItem: (key: string, value: string) => void pageSizeStorage.set(key, value),
+};
+saveQuotePageSize(memoryStorage, 100);
+assert.equal(
+  pageSizeStorage.get(quotePageSizeStorageKey),
+  "100",
+  "the chosen page size is persisted",
+);
+assert.equal(readQuotePageSize(memoryStorage), 100, "the persisted page size is read back");
+assert.equal(
+  readQuotePageSize({
+    getItem: () => {
+      throw new Error("storage unavailable");
+    },
+  }),
+  defaultQuotePageSize,
+  "unavailable storage keeps the default page size",
+);
+
+const sevenQuotes = [1, 2, 3, 4, 5, 6, 7];
+assert.deepEqual(
+  sliceQuotePage(sevenQuotes, 1, 3),
+  [1, 2, 3],
+  "the first page shows the first page-size quotes",
+);
+assert.deepEqual(
+  sliceQuotePage(sevenQuotes, 3, 3),
+  [7],
+  "the last page shows its remaining quotes",
+);
+assert.deepEqual(
+  sliceQuotePage(sevenQuotes, 9, 3),
+  [7],
+  "a page past the end clamps to the last page",
+);
+assert.deepEqual(quoteRange(1, 25, 381), { page: 1, pages: 16, start: 1, end: 25 });
+assert.deepEqual(quoteRange(16, 25, 381), { page: 16, pages: 16, start: 376, end: 381 });
+assert.deepEqual(quoteRange(99, 25, 381), { page: 16, pages: 16, start: 376, end: 381 });
+assert.deepEqual(quoteRange(0, 25, 381), { page: 1, pages: 16, start: 1, end: 25 });
+assert.deepEqual(quoteRange(1, 25, 0), { page: 1, pages: 1, start: 0, end: 0 });
+
+assert.match(
+  quotePage,
+  /useState\(\(\) =>\s*readQuotePageSize\(window\.localStorage\)/,
+  "the list restores the saved page size",
+);
+assert.match(
+  quotePage,
+  /saveQuotePageSize\(window\.localStorage,\s*next\)/,
+  "changing the page size persists it",
+);
+assert.match(
+  quotePage,
+  /sliceQuotePage\(rows,\s*range\.page,\s*pageSize\)/,
+  "only the current range of rows renders",
+);
+assert.match(
+  quotePage,
+  /function toggleSort[\s\S]*?setPage\(1\);/,
+  "changing the sort returns to the first page",
+);
+assert.match(
+  quotePage,
+  /setSearch\(e\.target\.value\);\s*setPage\(1\);/,
+  "changing the search returns to the first page",
+);
+assert.match(
+  quotePage,
+  /quotes\.pagination\.range/,
+  "the footer reports the visible range",
+);
+assert.match(
+  quotePage,
+  /quotes\.pagination\.previous/,
+  "the footer offers the previous page",
+);
+assert.match(
+  quotePage,
+  /quotes\.pagination\.next/,
+  "the footer offers the next page",
+);
+
+for (const [locale, translations] of locales) {
+  for (const key of ["range", "pageSize", "page", "previous", "next", "label"]) {
+    assert.ok(
+      translations.quotes.pagination[key],
+      `${locale} has quotes.pagination.${key}`,
+    );
+  }
+}
+assert.equal(
+  locales.find(([locale]) => locale === "pt-BR")?.[1].quotes.pagination.range,
+  "Mostrando {{start}}–{{end}} de {{total}}",
+  "the range copy matches the requested Portuguese text",
 );
 
 console.log("Quote-to-production order actions passed");

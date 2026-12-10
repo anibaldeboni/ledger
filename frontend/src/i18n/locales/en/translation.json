@@ -320,6 +320,14 @@
       "margin": "Margin",
       "finalPrice": "Final price",
       "updated": "Updated"
+    },
+    "pagination": {
+      "range": "Showing {{start}}–{{end}} of {{total}}",
+      "pageSize": "Per page",
+      "page": "Page {{page}} of {{pages}}",
+      "previous": "Previous page",
+      "next": "Next page",
+      "label": "Quotes pagination"
     }
   },
   "quoteForm": {

@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowDown,
   ArrowUp,
   BetweenHorizontalStart,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Minus,
   Pencil,
   Plus,
@@ -31,6 +33,7 @@ import {
   FieldSet,
 } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import { NativeSelect } from "../components/ui/native-select";
 import {
   Popover,
   PopoverContent,
@@ -55,6 +58,15 @@ import {
   sortQuotes,
   type QuoteSort,
 } from "../lib/search";
+import {
+  parseQuotePageSize,
+  quotePageSizes,
+  quoteRange,
+  readQuotePageSize,
+  saveQuotePageSize,
+  sliceQuotePage,
+  type QuotePageSize,
+} from "../lib/quotes-pagination";
 
 function SortButton(props: {
   label: string;
@@ -125,14 +137,31 @@ export default function Quotes({
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<QuoteSort>({ key: "updated", dir: "desc" });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(() =>
+    readQuotePageSize(window.localStorage),
+  );
+  const listRef = useRef<HTMLDivElement>(null);
   const [actionError, setActionError, clearActionError] = useActionError();
 
   function toggleSort(key: QuoteSort["key"]) {
+    setPage(1);
     setSort((s) =>
       s.key === key
         ? { key, dir: s.dir === "asc" ? "desc" : "asc" }
         : { key, dir: key === "name" ? "asc" : "desc" },
     );
+  }
+
+  function changePageSize(next: QuotePageSize) {
+    setPageSize(next);
+    setPage(1);
+    saveQuotePageSize(window.localStorage, next);
+  }
+
+  function goToPage(next: number) {
+    setPage(next);
+    listRef.current?.scrollIntoView({ block: "start" });
   }
 
   async function remove(id: number) {
@@ -149,6 +178,8 @@ export default function Quotes({
   const list = quotes.data ?? [];
   const filtered = filterQuotesByName(list, search);
   const rows = sortQuotes(filtered, sort);
+  const range = quoteRange(page, pageSize, rows.length);
+  const visible = sliceQuotePage(rows, range.page, pageSize);
 
   return (
     <div className="space-y-5">
@@ -162,7 +193,10 @@ export default function Quotes({
               placeholder={t("quotes.searchPlaceholder")}
               aria-label={t("quotes.searchLabel")}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
             />
             <Button
               type="button"
@@ -195,7 +229,10 @@ export default function Quotes({
       ) : filtered.length === 0 ? (
         <StatePanel message={t("quotes.noResults", { term: search.trim() })} />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div
+          ref={listRef}
+          className="overflow-hidden rounded-xl border border-border bg-card"
+        >
           <Table className="min-w-[50rem]">
             <TableCaption className="sr-only">{t("quotes.title")}</TableCaption>
             <TableHeader>
@@ -230,7 +267,7 @@ export default function Quotes({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((q) => (
+              {visible.map((q) => (
                 <TableRow key={q.id}>
                   <TableCell className="max-w-0 font-medium">
                     <MarqueeText text={q.name} />
@@ -301,6 +338,77 @@ export default function Quotes({
               ))}
             </TableBody>
           </Table>
+          <div className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p
+              className="text-sm tabular-nums text-muted-foreground"
+              aria-live="polite"
+            >
+              {t("quotes.pagination.range", {
+                start: range.start,
+                end: range.end,
+                total: rows.length,
+              })}
+            </p>
+            <nav
+              aria-label={t("quotes.pagination.label")}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2"
+            >
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="quotes-page-size"
+                  className="text-sm text-muted-foreground"
+                >
+                  {t("quotes.pagination.pageSize")}
+                </label>
+                <NativeSelect
+                  id="quotes-page-size"
+                  className="h-11 w-20 text-sm"
+                  value={pageSize}
+                  onChange={(e) =>
+                    changePageSize(parseQuotePageSize(e.target.value))
+                  }
+                >
+                  {quotePageSizes.map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+              {range.pages > 1 && (
+                <div className="flex items-center gap-1">
+                  <IconButton
+                    type="button"
+                    variant="outline"
+                    size="icon-lg"
+                    className="size-11"
+                    label={t("quotes.pagination.previous")}
+                    disabled={range.page === 1}
+                    onClick={() => goToPage(range.page - 1)}
+                  >
+                    <ChevronLeft aria-hidden="true" />
+                  </IconButton>
+                  <span className="min-w-24 text-center text-sm tabular-nums text-muted-foreground">
+                    {t("quotes.pagination.page", {
+                      page: range.page,
+                      pages: range.pages,
+                    })}
+                  </span>
+                  <IconButton
+                    type="button"
+                    variant="outline"
+                    size="icon-lg"
+                    className="size-11"
+                    label={t("quotes.pagination.next")}
+                    disabled={range.page === range.pages}
+                    onClick={() => goToPage(range.page + 1)}
+                  >
+                    <ChevronRight aria-hidden="true" />
+                  </IconButton>
+                </div>
+              )}
+            </nav>
+          </div>
         </div>
       )}
     </div>
