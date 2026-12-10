@@ -7,7 +7,6 @@ import { StatePanel } from "../components/state-panel";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../components/ui/alert-dialog";
 import { FieldError } from "../components/ui/field";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
-import { reorderProductionColumns } from "../lib/production-board";
 import ProductionStageManager from "./ProductionStageManager";
 
 export default function ProductionSettings() {
@@ -35,17 +34,13 @@ export default function ProductionSettings() {
         setActionError(t("production.columns.entryProtected"));
       } else if (message === "O quadro precisa de uma coluna de entrada.") {
         setActionError(t("production.columns.entryRequired"));
+      } else if (message === "O nome da coluna é obrigatório.") {
+        setActionError(t("production.columns.nameRequired"));
       } else {
         setActionError(error);
       }
       return false;
     }
-  }
-
-  function reorderStage(index: number, offset: -1 | 1) {
-    const reordered = reorderProductionColumns(stages, index, offset);
-    if (reordered === stages) return;
-    void perform(() => LedgerService.ReorderProductionColumns(reordered.map((column) => column.id)));
   }
 
   async function confirmDelete() {
@@ -57,26 +52,24 @@ export default function ProductionSettings() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t("settings.title")} />
+      <PageHeader
+        title={t("production.columns.title")}
+        description={t("production.columns.hint")}
+      />
 
       {columns.error ? <FieldError>{columns.error}</FieldError> : null}
       {actionError ? <FieldError>{actionError}</FieldError> : null}
       {columns.loading && !columns.data ? (
         <StatePanel message={t("production.loading")} busy />
       ) : columns.data ? (
-        <>
-          <ProductionStageManager
-            columns={stages}
-            busy={busy}
-            onAdd={(name) => perform(() => LedgerService.SaveProductionColumn({ id: 0, name, position: stages.length, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false }))}
-            onSave={(column) => perform(() => LedgerService.SaveProductionColumn(column))}
-            onMove={reorderStage}
-            onDelete={setPendingDelete}
-          />
-          {stages.length === 0 ? (
-            <StatePanel message={t("production.noStages")} />
-          ) : null}
-        </>
+        <ProductionStageManager
+          columns={stages}
+          busy={busy}
+          onAdd={(name) => perform(() => LedgerService.SaveProductionColumn({ id: 0, name, position: stages.length, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false }))}
+          onSave={(column) => perform(() => LedgerService.SaveProductionColumn(column))}
+          onReorder={(ids) => perform(() => LedgerService.ReorderProductionColumns(ids))}
+          onDelete={setPendingDelete}
+        />
       ) : null}
 
       <AlertDialog open={pendingDelete !== null} onOpenChange={(open) => { if (!open) setPendingDelete(null); }}>

@@ -210,11 +210,26 @@
       }
     },
     "columns": {
-      "title": "Kanban stages",
-      "hint": "Rename, reorder, or add stages. Stages containing tickets cannot be deleted.",
+      "title": "Board stages",
+      "hint": "Drag the handle to reorder, rename, and configure each stage. Stages containing tickets cannot be deleted.",
       "newName": "New stage name",
       "add": "Add stage",
-      "renameLabel": "Name of stage {{name}}",
+      "name": "Name",
+      "nameRequired": "The stage name is required.",
+      "actions": "Actions for stage {{name}}",
+      "dragHandle": "Drag stage {{name}}",
+      "dragInstructions": "To move a stage, press Space or Enter, use the up and down arrow keys, and press Space or Enter to drop. Press Escape to cancel.",
+      "announcements": {
+        "pickUp": "Stage {{name}} picked up.",
+        "over": "Stage {{name}} over {{target}}.",
+        "drop": "Stage {{name}} dropped on {{target}}.",
+        "cancel": "Moving {{name}} cancelled."
+      },
+      "behaviorTitle": "Behavior",
+      "saved": "All changes saved",
+      "emptyDetail": "Select a stage to configure.",
+      "backToList": "Back to stages",
+      "detailLabel": "Selected stage settings",
       "moveEarlier": "Move {{name}} earlier",
       "moveLater": "Move {{name}} later",
       "delete": "Delete stage",
@@ -229,8 +244,6 @@
         "completes": "Completes order"
       },
       "capabilities": {
-        "title": "What each capability does",
-        "hint": "Capabilities define what happens when a ticket moves. Names and order do not change behavior.",
         "show": "Show capabilities of stage {{name}}",
         "popoverTitle": "Capabilities of this stage",
         "configure": "Configure stages",

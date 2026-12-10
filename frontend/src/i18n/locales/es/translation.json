@@ -210,11 +210,26 @@
       }
     },
     "columns": {
-      "title": "Etapas del Kanban",
-      "hint": "Renombra, reordena o añade etapas. No se pueden eliminar etapas que tengan tickets.",
+      "title": "Etapas del tablero",
+      "hint": "Arrastra por el tirador para reordenar, renombra y configura el comportamiento de cada etapa. No se pueden eliminar etapas que tengan tickets.",
       "newName": "Nombre de la nueva etapa",
       "add": "Añadir etapa",
-      "renameLabel": "Nombre de la etapa {{name}}",
+      "name": "Nombre",
+      "nameRequired": "El nombre de la etapa es obligatorio.",
+      "actions": "Acciones de la etapa {{name}}",
+      "dragHandle": "Arrastrar la etapa {{name}}",
+      "dragInstructions": "Para mover una etapa, pulsa Espacio o Enter, usa las flechas arriba y abajo y pulsa Espacio o Enter para soltar. Pulsa Escape para cancelar.",
+      "announcements": {
+        "pickUp": "Etapa {{name}} seleccionada.",
+        "over": "Etapa {{name}} sobre {{target}}.",
+        "drop": "Etapa {{name}} soltada sobre {{target}}.",
+        "cancel": "Movimiento de {{name}} cancelado."
+      },
+      "behaviorTitle": "Comportamiento",
+      "saved": "Todo guardado",
+      "emptyDetail": "Selecciona una etapa para configurar.",
+      "backToList": "Volver a las etapas",
+      "detailLabel": "Configuración de la etapa seleccionada",
       "moveEarlier": "Mover {{name}} hacia arriba",
       "moveLater": "Mover {{name}} hacia abajo",
       "delete": "Eliminar etapa",
@@ -229,8 +244,6 @@
         "completes": "Completa pedido"
       },
       "capabilities": {
-        "title": "Qué hace cada capacidad",
-        "hint": "Las capacidades definen el comportamiento al mover un ticket. El nombre y el orden no cambian el comportamiento.",
         "show": "Ver capacidades de la etapa {{name}}",
         "popoverTitle": "Capacidades de esta etapa",
         "configure": "Configurar etapas",

@@ -125,6 +125,34 @@ export function productionColumnCapabilities(
   return capabilities;
 }
 
+export const capabilityBadgeKeys: Record<ProductionColumnCapability, string> = {
+  entry: "production.columns.badges.entry",
+  cancelled: "production.columns.badges.cancelled",
+  printed: "production.columns.badges.printed",
+  completes: "production.columns.badges.completes",
+};
+
+export function moveProductionColumnToIndex<T>(
+  columns: T[],
+  from: number,
+  to: number,
+): T[] {
+  if (
+    from === to ||
+    from < 0 ||
+    to < 0 ||
+    from >= columns.length ||
+    to >= columns.length
+  ) {
+    return columns;
+  }
+
+  const moved = [...columns];
+  const [item] = moved.splice(from, 1);
+  moved.splice(to, 0, item);
+  return moved;
+}
+
 export function getProductionOrderTotal(
   order: ProductionOrder,
   columns: ProductionColumn[],

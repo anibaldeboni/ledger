@@ -6,6 +6,7 @@ import {
   filterAndSortProductionOrders,
   getProductionOrderTotal,
   parseProductionOrderSort,
+  moveProductionColumnToIndex,
   productionColumnCapabilities,
   productionOrderSortStorageKey,
   readProductionOrderSort,
@@ -220,6 +221,38 @@ assert.equal(reorderProductionColumns(columns, columns.length, 1), columns);
 assert.deepEqual(reorderProductionColumns([], 0, 1), []);
 assert.deepEqual(columns.map((column) => column.id), [10, 20, 30]);
 
+assert.deepEqual(
+  moveProductionColumnToIndex(columns, 0, 2).map((column) => column.id),
+  [20, 30, 10],
+  "a dragged stage can move down to the end without changing its identity",
+);
+assert.deepEqual(
+  moveProductionColumnToIndex(columns, 2, 0).map((column) => column.id),
+  [30, 10, 20],
+  "a dragged stage can move up to the start",
+);
+assert.equal(
+  moveProductionColumnToIndex(columns, 1, 1),
+  columns,
+  "dropping a stage on its own position keeps the same list",
+);
+assert.equal(
+  moveProductionColumnToIndex(columns, -1, 0),
+  columns,
+  "an unknown source index keeps the same list",
+);
+assert.equal(
+  moveProductionColumnToIndex(columns, 0, columns.length),
+  columns,
+  "an unknown target index keeps the same list",
+);
+assert.deepEqual(
+  moveProductionColumnToIndex([], 0, 1),
+  [],
+  "an empty stage list stays empty",
+);
+assert.deepEqual(columns.map((column) => column.id), [10, 20, 30]);
+
 const almostComplete = order(4, "Finishing", "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z", [4, 1]);
 const completionColumns = [
   { id: 4, name: "Done", position: 0, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: true },
@@ -320,10 +353,31 @@ assert.doesNotMatch(boardText, /<ProductionStageManager\b/, "stage manager is re
 assert.match(settingsText, /<ProductionStageManager\b/, "settings page renders the stage manager");
 assert.doesNotMatch(stageManagerText, /<details\b|<summary\b/, "stage settings are not collapsible");
 assert.match(stageManagerText, /<Card>/, "stage settings use the shared card surface");
-assert.match(stageManagerText, /production\.columns\.capabilities\.title/, "settings explain the capabilities");
-assert.match(stageManagerText, /production\.columns\.capabilities\.entry\.description/, "settings explain the entry capability");
+assert.match(stageManagerText, /production\.columns\.capabilities\.entry\.description/, "settings explain the entry capability next to its control");
+assert.match(stageManagerText, /production\.columns\.capabilities\.cancelled\.description/, "settings explain the cancelled capability next to its control");
+assert.match(stageManagerText, /production\.columns\.capabilities\.printed\.description/, "settings explain the printed capability next to its control");
+assert.match(stageManagerText, /production\.columns\.capabilities\.completes\.description/, "settings explain the completion capability next to its control");
 assert.match(stageManagerText, /production\.columns\.capabilities\.entryLocked/, "settings explain how to move the entry");
 assert.match(stageManagerText, /production-cap-cancelled-/, "each stage exposes capability controls");
+assert.match(stageManagerText, /production-cap-entry-/, "the entry uses an exclusive control");
+assert.match(settingsText, /title=\{t\("production\.columns\.title"\)\}/, "the settings page titles the stage list");
+assert.match(settingsText, /ReorderProductionColumns\(ids\)/, "stage reordering persists the full list of ids");
+assert.match(stageManagerText, /DndContext/, "the stage list is a drag and drop context");
+assert.match(stageManagerText, /SortableContext/, "the stage list is sortable");
+assert.match(stageManagerText, /useSortable\(/, "each stage row is sortable");
+assert.match(stageManagerText, /KeyboardSensor/, "the stage list supports keyboard reordering");
+assert.match(stageManagerText, /sortableKeyboardCoordinates/, "keyboard reordering follows the list axis");
+assert.match(stageManagerText, /setActivatorNodeRef/, "the drag handle is the activation target");
+assert.match(stageManagerText, /\.\.\.attributes[\s\S]*?\.\.\.listeners/, "the drag handle receives the sortable attributes and listeners");
+assert.match(stageManagerText, /production\.columns\.dragHandle/, "the drag handle has localized copy");
+assert.match(stageManagerText, /production\.columns\.dragInstructions/, "screen reader users get drag instructions");
+assert.match(stageManagerText, /production\.columns\.saved/, "the detail panel reports the save state");
+assert.match(stageManagerText, /production\.columns\.behaviorTitle/, "the detail panel groups the capability controls");
+assert.match(stageManagerText, /production\.columns\.emptyDetail/, "the detail panel has an empty selection state");
+assert.match(stageManagerText, /moveEarlier/, "each row offers a non-drag move alternative");
+assert.match(stageManagerText, /moveLater/, "each row offers a non-drag move alternative");
+assert.match(stageManagerText, /<Popover[\s\S]*?production\.columns\.newName/, "adding a stage is revealed on demand");
+assert.match(stageManagerText, /production\.columns\.nameRequired/, "the detail panel explains an empty stage name");
 assert.match(boardText, /Columns3Cog/, "column capabilities use the column settings icon");
 assert.match(boardText, /production\.columns\.capabilities\.popoverTitle/, "the capability popover has a localized title");
 assert.match(boardText, /production\.columns\.capabilities\.show/, "the capability trigger has an accessible label");

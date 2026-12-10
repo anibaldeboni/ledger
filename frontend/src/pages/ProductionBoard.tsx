@@ -37,20 +37,13 @@ import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import {
   filterAndSortProductionOrders,
   productionColumnCapabilities,
+  capabilityBadgeKeys,
   readProductionOrderSort,
   saveProductionOrderSort,
   shouldPromptToCompleteOrderAfterMove,
-  type ProductionColumnCapability,
   type ProductionOrderSort,
 } from "../lib/production-board";
 import ProductionLane from "./ProductionLane";
-
-const capabilityBadgeKeys: Record<ProductionColumnCapability, string> = {
-  entry: "production.columns.badges.entry",
-  cancelled: "production.columns.badges.cancelled",
-  printed: "production.columns.badges.printed",
-  completes: "production.columns.badges.completes",
-};
 
 const sortOptions = [
   {
