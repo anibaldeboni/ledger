@@ -120,7 +120,7 @@ type PendingCancellation = {
   askToComplete: boolean;
 };
 
-export default function ProductionBoard() {
+export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const lists = useAsync(
@@ -151,6 +151,9 @@ export default function ProductionBoard() {
   const [pendingCancellation, setPendingCancellation] =
     useState<PendingCancellation | null>(null);
   const [cancellationNote, setCancellationNote] = useState("");
+  const [capabilitiesColumnId, setCapabilitiesColumnId] = useState<
+    number | null
+  >(null);
   const [actionError, setActionError, clearActionError] = useActionError();
   const { busy, run } = useSubmission();
   const visibleOrders = filterAndSortProductionOrders(
@@ -429,7 +432,12 @@ export default function ProductionBoard() {
                       <div className="flex items-start justify-between gap-2">
                         <span className="min-w-0 break-words">{column.name}</span>
                         {capabilities.length ? (
-                          <Popover>
+                          <Popover
+                            open={capabilitiesColumnId === column.id}
+                            onOpenChange={(open) =>
+                              setCapabilitiesColumnId(open ? column.id : null)
+                            }
+                          >
                             <PopoverTrigger asChild>
                               <Button
                                 type="button"
@@ -450,12 +458,18 @@ export default function ProductionBoard() {
                                   </Badge>
                                 ))}
                               </div>
-                              <p className="mt-2 text-xs text-muted-foreground">
-                                {t("production.columns.capabilities.popoverHint", {
-                                  settings: t("settings.title"),
-                                  stages: t("production.columns.title"),
-                                })}
-                              </p>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="mt-1 w-full"
+                                onClick={() => {
+                                  setCapabilitiesColumnId(null);
+                                  onOpenSettings();
+                                }}
+                              >
+                                {t("production.columns.capabilities.configure")}
+                              </Button>
                             </PopoverContent>
                           </Popover>
                         ) : null}

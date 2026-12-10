@@ -233,7 +233,7 @@
         "hint": "Las capacidades definen el comportamiento al mover un ticket. El nombre y el orden no cambian el comportamiento.",
         "show": "Ver capacidades de la etapa {{name}}",
         "popoverTitle": "Capacidades de esta etapa",
-        "popoverHint": "Ajústalas en {{settings}} → {{stages}}.",
+        "configure": "Configurar etapas",
         "entryLocked": "Para cambiar la entrada, marca otra etapa.",
         "entry": {
           "label": "Entrada",

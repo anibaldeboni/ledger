@@ -327,7 +327,9 @@ assert.match(stageManagerText, /production-cap-cancelled-/, "each stage exposes 
 assert.match(boardText, /Columns3Cog/, "column capabilities use the column settings icon");
 assert.match(boardText, /production\.columns\.capabilities\.popoverTitle/, "the capability popover has a localized title");
 assert.match(boardText, /production\.columns\.capabilities\.show/, "the capability trigger has an accessible label");
-assert.match(boardText, /production\.columns\.capabilities\.popoverHint/, "the popover points to settings");
+assert.match(boardText, /production\.columns\.capabilities\.configure/, "the capability popover links to the stage settings");
+assert.match(workspaceText, /onValueChange=\{setTab\}/, "the production workspace tabs are controlled");
+assert.match(workspaceText, /onOpenSettings=\{\(\) => setTab\("settings"\)\}/, "the board can switch the workspace to settings");
 assert.match(boardText, /production\.cancelDialog\.title/, "moving into a cancelled stage asks for an optional reason");
 assert.match(boardText, /maxLength=\{500\}/, "the cancellation reason is bounded");
 assert.match(laneText, /production\.cancellationReason/, "cancelled cards show their reason");
@@ -347,7 +349,7 @@ assert.match(
 );
 assert.match(
   workspaceText,
-  /<TabsContent value="board">\s*<ProductionBoard\s*\/>\s*<\/TabsContent>/,
+  /<TabsContent value="board">\s*<ProductionBoard\b[\s\S]*?\/>\s*<\/TabsContent>/,
   "the Kanban is not limited by a readable-width container",
 );
 assert.match(
