@@ -20,7 +20,7 @@ Branch: `feature/production-column-capabilities` · Delivery: `ask-on-risk` (for
 
 ## Tasks
 
-- [x] T1 — S1,S2,S3,S4,S5,S7,S8,S9,S10: U1 backend. Migrations 000006/000007, domain, store, report, service signature, Go tests, ADR 0003. Route: inline (no Writer trigger; one coherent backend unit). Status: complete; independent verification met after one correction; commit recorded below. Risk: item 1 (persisted format and migration).
+- [x] T1 — S1,S2,S3,S4,S5,S7,S8,S9,S10: U1 backend. Migrations 000006/000007, domain, store, report, service signature, Go tests, ADR 0003. Route: inline (no Writer trigger; one coherent backend unit). Status: complete; independent verification met after one correction; commit `c4a25cb`. Risk: item 1 (persisted format and migration).
 - [ ] T2 — S6,S7,S10: U2 frontend. Regenerated bindings, board totals/completion predicate, settings explanations and capability controls, cancellation dialog + textarea primitive, note display on card/archive/report/CSV, i18n in three locales, frontend tests, README/GLOSSARY. Route: inline. Status: not started. Risk: none expected (tests pin behavior).
 - [ ] T3 — S11: full verification and feature close: `make test`, manual Wails3 MCP pass, differential check, verifier evidence, feature-document close. Route: inline plus independent verifier for T1. Status: not started.
 
@@ -44,3 +44,4 @@ Alguns comportamentos do kanban de produção são disparados quando o card é m
 - T1 correction checks (2026-12-10): `go test ./internal/store -count=1` passed (34 tests); `go test ./... -count=1` passed (74 tests); `make test` passed; `git diff --check` clean.
 - T1 independent recheck (2026-12-10): S7 met, no blockers. The verifier confirmed the note is preserved on a cancelled-to-cancelled move with no new note (including consecutive hops), trimmed when provided, replaced only by a new reason, cleared when leaving the cancelled stages, and exposed by the report and archive. Same-column moves keep the note (a new note on a same-column move is ignored by design). Full sweep was not repeated; direct store regression suite passed.
 - T1 verification scratch paths (outside the repository) were removed after the recheck.
+- T1 work-unit commit (2026-12-10): `c4a25cb` (`feat(production): replace stage keys with column capabilities`), 14 files changed, 823 insertions, 120 deletions.
