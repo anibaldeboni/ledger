@@ -337,17 +337,17 @@ assert.match(laneText, /t\("production\.orderTotal"\)/, "the order total has a l
 assert.match(laneText, /brl\(orderTotal,\s*locale\)/, "the order total uses the app's currency formatter");
 assert.match(
   laneText,
-  /<p className="mt-2 flex items-center gap-1\.5 text-xs text-muted-foreground">\s*<ShieldPlus[\s\S]*?className="shrink-0"[\s\S]*?aria-hidden="true"[\s\S]*?\/>\s*<Tooltip>[\s\S]*?<span\s+className="min-w-0 break-words"[\s\S]*?formatTimestamp\(order\.createdAt, locale\)\}/,
+  /<p className="mt-2 flex items-center gap-1\.5 text-xs text-muted-foreground">\s*<ShieldPlus[\s\S]*?className="size-4 shrink-0"[\s\S]*?aria-hidden="true"[\s\S]*?\/>\s*<Tooltip>[\s\S]*?<span\s+className="min-w-0 break-words"[\s\S]*?formatTimestamp\(order\.createdAt, locale\)\}/,
   "the creation date sits beside its icon",
 );
 assert.match(
   laneText,
-  /<p className="mt-2 flex items-center gap-1\.5 text-xs text-muted-foreground">\s*<RotateCcwClock[\s\S]*?className="shrink-0"[\s\S]*?aria-hidden="true"[\s\S]*?\/>\s*<Tooltip>[\s\S]*?<span\s+className="min-w-0 break-words"[\s\S]*?formatTimestamp\(order\.updatedAt, locale\)\}/,
+  /<p className="mt-2 flex items-center gap-1\.5 text-xs text-muted-foreground">\s*<RotateCcwClock[\s\S]*?className="size-4 shrink-0"[\s\S]*?aria-hidden="true"[\s\S]*?\/>\s*<Tooltip>[\s\S]*?<span\s+className="min-w-0 break-words"[\s\S]*?formatTimestamp\(order\.updatedAt, locale\)\}/,
   "the update date sits beside its icon",
 );
 assert.match(
   workspaceText,
-  /<TabsTrigger value="reports">[\s\S]*?<\/TabsTrigger>\s*<TabsTrigger value="settings">\{t\("settings\.title"\)\}<\/TabsTrigger>/,
+  /<TabsTrigger value="reports"[^>]*>[\s\S]*?<\/TabsTrigger>\s*<TabsTrigger value="settings"[^>]*>\{t\("production\.columns\.tab"\)\}<\/TabsTrigger>/,
   "localized settings tab appears immediately after reports",
 );
 assert.match(
@@ -397,6 +397,8 @@ assert.match(boardText, /production\.columns\.capabilities\.show/, "the capabili
 assert.match(boardText, /production\.columns\.capabilities\.configure/, "the capability popover links to the stage settings");
 assert.match(workspaceText, /onValueChange=\{setTab\}/, "the production workspace tabs are controlled");
 assert.match(workspaceText, /onOpenSettings=\{\(\) => setTab\("settings"\)\}/, "the board can switch the workspace to settings");
+assert.match(boardText, /kind: "archiveOrder"/, "archiving an order requires confirmation");
+assert.match(boardText, /production\.archive\.confirmTitle/, "the archive confirmation explains the consequence");
 assert.match(boardText, /production\.cancelDialog\.title/, "moving into a cancelled stage asks for an optional reason");
 assert.match(boardText, /maxLength=\{500\}/, "the cancellation reason is bounded");
 assert.match(laneText, /production\.cancellationReason/, "cancelled cards show their reason");
@@ -434,7 +436,7 @@ assert.match(
   /<TabsContent value="settings" className="mx-auto w-full max-w-7xl">\s*<ProductionSettings\s*\/>\s*<\/TabsContent>/,
   "production settings remain centered in a readable container",
 );
-assert.match(boardText, /className="space-y-5"/, "the Kanban page uses the shared responsive page layout");
+assert.match(boardText, /<Page>/, "the Kanban page uses the shared page rhythm");
 assert.match(boardText, /<PageHeader[\s\S]*?title=\{t\("production\.title"\)\}/, "the Kanban page uses the shared page header");
 assert.match(
   boardText,
@@ -447,7 +449,7 @@ assert.match(boardText, /sticky left-0 top-0 z-30/, "the floating form stacks ab
 assert.match(boardText, /type="search"[\s\S]*?placeholder=\{t\("production\.searchPlaceholder"\)\}/, "the order search uses localized search copy");
 assert.match(
   boardText,
-  /<div className="flex flex-col gap-4 sm:flex-row">\s*<FieldGroup[^>]*>[\s\S]*?id="production-order-search"[\s\S]*?<FieldGroup[^>]*>[\s\S]*?id="production-order-sort"/,
+  /<ListToolbar>[\s\S]*?<FieldGroup[^>]*>[\s\S]*?id="production-order-search"[\s\S]*?<FieldGroup[^>]*>[\s\S]*?id="production-order-sort"/,
   "order search and sorting controls are grouped from the left",
 );
 assert.match(boardText, /className="w-full sm:max-w-xs"[\s\S]*?type="search"/, "the search control has a responsive width");
@@ -469,7 +471,7 @@ const ticketCardText = laneText.slice(laneText.indexOf("function TicketCard("));
 assert.match(ticketCardText, /ArrowLeftRight/, "each ticket uses the stage-move icon");
 assert.match(
   ticketCardText,
-  /<DropdownMenuTrigger asChild>\s*<IconButton(?=[^>]*\bvariant="ghost")(?=[^>]*\bsize="icon-lg")(?=[^>]*\bclassName="size-11")[^>]*>/,
+  /<DropdownMenuTrigger asChild>\s*<IconButton(?=[^>]*\bvariant="ghost")(?=[^>]*\bsize="icon-lg")[^>]*>/,
   "the stage menu trigger receives the shared touch-target styling",
 );
 assert.match(ticketCardText, /<DropdownMenuContent[\s\S]*?align="end"/, "the stage menu escapes the board's scroll clipping");

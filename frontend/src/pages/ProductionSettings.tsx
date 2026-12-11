@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProductionColumn } from "../../bindings/ledger/internal/domain/models";
 import { LedgerService } from "../../bindings/ledger";
+import { ConfirmDialog } from "../components/confirm-dialog";
+import { ErrorBanner } from "../components/error-banner";
+import { Page } from "../components/page";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../components/ui/alert-dialog";
-import { FieldError } from "../components/ui/field";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import ProductionStageManager from "./ProductionStageManager";
 
@@ -52,14 +53,14 @@ export default function ProductionSettings() {
   }
 
   return (
-    <div className="space-y-5">
+    <Page>
       <PageHeader
         title={t("production.columns.title")}
         description={t("production.columns.hint")}
       />
 
-      {columns.error ? <FieldError>{columns.error}</FieldError> : null}
-      {actionError ? <FieldError>{actionError}</FieldError> : null}
+      {columns.error ? <ErrorBanner>{columns.error}</ErrorBanner> : null}
+      {actionError ? <ErrorBanner>{actionError}</ErrorBanner> : null}
       {columns.loading && !columns.data ? (
         <StatePanel message={t("production.loading")} busy />
       ) : columns.data ? (
@@ -74,26 +75,15 @@ export default function ProductionSettings() {
         />
       ) : null}
 
-      <AlertDialog open={pendingDelete !== null} onOpenChange={(open) => { if (!open) setPendingDelete(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("production.columns.confirmDeleteTitle", { name: pendingDelete?.name ?? "" })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>{t("production.columns.confirmDeleteDescription")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={busy || !pendingDelete}
-              onClick={() => void confirmDelete()}
-            >
-              {t("production.columns.delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={t("production.columns.confirmDeleteTitle", { name: pendingDelete?.name ?? "" })}
+        description={t("production.columns.confirmDeleteDescription")}
+        confirmLabel={t("production.columns.delete")}
+        busy={busy}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void confirmDelete()}
+      />
+    </Page>
   );
 }

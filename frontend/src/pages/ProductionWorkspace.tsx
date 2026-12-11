@@ -17,10 +17,10 @@ export default function ProductionWorkspace() {
         className="mb-5 h-auto w-fit max-w-full flex-wrap justify-start gap-1 overflow-visible bg-transparent p-1 print:hidden"
         aria-label={t("production.viewTabs")}
       >
-        <TabsTrigger value="board">{t("production.boardTab")}</TabsTrigger>
-        <TabsTrigger value="archive">{t("production.archiveTab")}</TabsTrigger>
-        <TabsTrigger value="reports">{t("production.reportsTab")}</TabsTrigger>
-        <TabsTrigger value="settings">{t("settings.title")}</TabsTrigger>
+        <TabsTrigger value="board" className="min-h-11">{t("production.boardTab")}</TabsTrigger>
+        <TabsTrigger value="archive" className="min-h-11">{t("production.archiveTab")}</TabsTrigger>
+        <TabsTrigger value="reports" className="min-h-11">{t("production.reportsTab")}</TabsTrigger>
+        <TabsTrigger value="settings" className="min-h-11">{t("production.columns.tab")}</TabsTrigger>
       </TabsList>
       <TabsContent value="board"><ProductionBoard onOpenSettings={() => setTab("settings")} /></TabsContent>
       <TabsContent value="archive" className="mx-auto w-full max-w-7xl"><ProductionArchive /></TabsContent>

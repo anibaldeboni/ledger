@@ -1,7 +1,10 @@
 import { useTranslation } from "react-i18next";
+import { Archive } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
+import { EmptyState } from "../components/empty-state";
+import { ErrorBanner } from "../components/error-banner";
+import { Page } from "../components/page";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
-import { FieldError } from "../components/ui/field";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
 import { useAsync } from "../lib/hooks";
@@ -15,16 +18,20 @@ export default function ProductionArchive() {
   const orders = archived.data ?? [];
 
   return (
-    <div className="space-y-5">
+    <Page>
       <PageHeader
         title={t("production.archive.title")}
         description={t("production.archive.description")}
       />
-      {archived.error ? <FieldError>{archived.error}</FieldError> : null}
+      {archived.error ? <ErrorBanner>{archived.error}</ErrorBanner> : null}
       {archived.loading && !archived.data ? (
         <StatePanel message={t("production.loading")} busy />
       ) : archived.data && orders.length === 0 ? (
-        <StatePanel message={t("production.archive.empty")} status />
+        <EmptyState
+          icon={Archive}
+          title={t("production.archive.emptyTitle")}
+          description={t("production.archive.empty")}
+        />
       ) : (
         <div className="grid gap-4">
           <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
@@ -38,7 +45,7 @@ export default function ProductionArchive() {
                   <CardTitle className="break-words" role="heading" aria-level={2}>{order.title}</CardTitle>
                   <CardDescription>{t("production.orderId", { id: order.id })}</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-5">
+                <CardContent className="flex flex-col gap-4">
                   <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <div className="grid min-w-0 gap-1">
                       <dt className="text-xs font-medium text-muted-foreground">{t("production.archive.createdAt")}</dt>
@@ -60,7 +67,7 @@ export default function ProductionArchive() {
                   <div className="grid gap-3">
                     <h3 className="text-sm font-semibold">{t("production.archive.tickets", { count: tickets.length })}</h3>
                     {tickets.length ? tickets.map((ticket) => (
-                      <article className="grid gap-4 rounded-lg border border-border bg-muted/30 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" key={ticket.id}>
+                      <article className="grid gap-4 rounded-lg bg-muted/30 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" key={ticket.id}>
                         <div>
                           <h4 className="break-words text-sm font-semibold">{ticket.quoteName}</h4>
                           <p className="mt-1 text-xs text-muted-foreground">{t("production.quoteId", { id: ticket.quoteId })}</p>
@@ -93,6 +100,6 @@ export default function ProductionArchive() {
           })}
         </div>
       )}
-    </div>
+    </Page>
   );
 }

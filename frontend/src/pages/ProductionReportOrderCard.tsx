@@ -44,7 +44,7 @@ export default function ProductionReportOrderCard({ order, locale }: { order: Pr
         <div className="mt-5 grid gap-3">
           <h3 className="text-sm font-semibold">{t("production.reports.ticketCount", { count: tickets.length })}</h3>
           {tickets.length ? tickets.map((ticket) => (
-            <section className="grid gap-4 rounded-lg border border-border bg-muted/30 p-4" key={ticket.ticketId}>
+            <section className="grid gap-4 rounded-lg bg-muted/30 p-4" key={ticket.ticketId}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h4 className="break-words text-sm font-semibold">{ticket.quoteName}</h4>

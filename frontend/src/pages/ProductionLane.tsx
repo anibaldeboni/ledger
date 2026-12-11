@@ -30,6 +30,7 @@ import { getProductionOrderTotal } from "../lib/production-board";
 import { Badge } from "../components/ui/badge";
 import { IconButton } from "../components/icon-button";
 import { MarqueeText } from "../components/marquee-text";
+import { StatusText } from "../components/status-text";
 import { Button } from "../components/ui/button";
 import {
   Tooltip,
@@ -132,9 +133,7 @@ export default function ProductionLane({
         </div>
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
           <ShieldPlus
-            size={16}
-            className="shrink-0"
-            data-icon="inline-start"
+            className="size-4 shrink-0"
             aria-hidden="true"
           />
           <Tooltip>
@@ -157,9 +156,7 @@ export default function ProductionLane({
         </p>
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
           <RotateCcwClock
-            size={16}
-            className="shrink-0"
-            data-icon="inline-start"
+            className="size-4 shrink-0"
             aria-hidden="true"
           />
           <Tooltip>
@@ -192,17 +189,14 @@ export default function ProductionLane({
           </dd>
         </dl>
         {order.completedAt ? (
-          <p className="mt-2 text-xs font-medium text-primary" role="status">
-            {t("production.orderCompleted")}
-          </p>
+          <StatusText className="mt-2">{t("production.orderCompleted")}</StatusText>
         ) : null}
         <div className="mt-3 flex flex-wrap gap-1.5">
           {!order.completedAt ? (
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="min-h-11"
+              size="lg"
               disabled={busy}
               onClick={toggleTicketForm}
             >
@@ -214,8 +208,7 @@ export default function ProductionLane({
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="min-h-11"
+              size="lg"
               disabled={busy}
               onClick={() => onArchiveOrder(order)}
             >
@@ -226,8 +219,7 @@ export default function ProductionLane({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="min-h-11"
+              size="lg"
               disabled={busy}
               onClick={() => onCompleteOrder(order)}
             >
@@ -238,8 +230,7 @@ export default function ProductionLane({
           <Button
             type="button"
             variant="destructive"
-            size="sm"
-            className="min-h-11"
+            size="lg"
             disabled={busy}
             onClick={() => onDeleteOrder(order)}
           >
@@ -280,8 +271,7 @@ export default function ProductionLane({
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="submit"
-                size="sm"
-                className="min-h-11"
+                size="lg"
                 disabled={busy || !quoteId}
               >
                 {t("production.addTicket")}
@@ -289,8 +279,7 @@ export default function ProductionLane({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="min-h-11"
+                size="lg"
                 disabled={busy}
                 onClick={toggleTicketForm}
               >
@@ -447,7 +436,7 @@ function TicketCard({
                 tabIndex={0}
                 aria-label={printTime}
               >
-                <Printer3d size={16} aria-hidden="true" />
+                <Printer3d className="size-4" aria-hidden="true" />
                 {printHours} h
               </span>
             </TooltipTrigger>
@@ -458,7 +447,7 @@ function TicketCard({
       <CardContent className="grid gap-3">
         {cancelledStage && ticket.cancellationNote ? (
           <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-            <StickyNote className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <StickyNote className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span className="line-clamp-2">
               <span className="font-medium">{t("production.cancellationReason")}:</span>{" "}
               {ticket.cancellationNote}
@@ -535,7 +524,6 @@ function TicketCard({
                 type="button"
                 variant="ghost"
                 size="icon-lg"
-                className="size-11"
                 label={t("production.moveTicketLabel", {
                   quote: ticket.quoteName,
                 })}

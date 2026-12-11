@@ -51,6 +51,7 @@ import {
   FieldLabel,
 } from "../components/ui/field";
 import { IconButton } from "../components/icon-button";
+import { StatusText } from "../components/status-text";
 import { Input } from "../components/ui/input";
 import {
   Popover,
@@ -251,7 +252,7 @@ export default function ProductionStageManager({
                   type="button"
                   variant="outline"
                   size="lg"
-                  className="min-h-11 w-full justify-start"
+                  className="w-full justify-start"
                   disabled={busy}
                 >
                   <Plus data-icon="inline-start" aria-hidden="true" />
@@ -276,7 +277,6 @@ export default function ProductionStageManager({
                         ref={addInputRef}
                         id="production-new-stage"
                         name="production-stage-name"
-                        className="h-11"
                         autoComplete="off"
                         value={newName}
                         onChange={(event) => setNewName(event.target.value)}
@@ -288,7 +288,6 @@ export default function ProductionStageManager({
                   <Button
                     type="submit"
                     size="lg"
-                    className="min-h-11"
                     disabled={busy || !newName.trim()}
                   >
                     <Plus data-icon="inline-start" aria-hidden="true" />
@@ -361,8 +360,8 @@ function StageRow({
         transition,
       }}
       className={cn(
-        "relative flex items-stretch gap-1 rounded-lg border border-border bg-card",
-        selected && "border-primary/50 bg-primary/5",
+        "relative flex items-stretch gap-1 rounded-xl bg-card ring-1 ring-foreground/10",
+        selected && "bg-primary/5 ring-primary/50",
         isDragging && "z-10 opacity-70 shadow-lg",
       )}
     >
@@ -371,7 +370,7 @@ function StageRow({
         type="button"
         aria-label={t("production.columns.dragHandle", { name: column.name })}
         disabled={busy}
-        className="inline-flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         {...attributes}
         {...listeners}
       >
@@ -382,7 +381,7 @@ function StageRow({
         type="button"
         onClick={() => onSelect(column.id)}
         aria-current={selected ? "true" : undefined}
-        className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-2 pr-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-2 pr-1 text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {column.name}
@@ -391,7 +390,7 @@ function StageRow({
           <Lock
             role="img"
             aria-label={t("production.columns.protected")}
-            className="size-3.5 shrink-0 text-muted-foreground"
+            className="size-4 shrink-0 text-muted-foreground"
           />
         ) : null}
       </button>
@@ -402,7 +401,7 @@ function StageRow({
             label={t("production.columns.actions", { name: column.name })}
             variant="ghost"
             size="icon-lg"
-            className="size-11 shrink-0"
+            className="shrink-0"
             disabled={busy}
           >
             <MoreHorizontal aria-hidden="true" />
@@ -506,13 +505,12 @@ function StageDetail({
             {t("production.columns.backToList")}
           </Button>
           {error ? null : (
-            <p
-              className="ml-auto text-sm text-muted-foreground"
-              role="status"
-              aria-live="polite"
+            <StatusText
+              code={busy ? "info" : "success"}
+              className="ml-auto"
             >
               {busy ? t("common.saving") : t("production.columns.saved")}
-            </p>
+            </StatusText>
           )}
         </div>
 
@@ -524,7 +522,6 @@ function StageDetail({
             <Input
               id={nameId}
               name={`production-stage-name-${column.id}`}
-              className="h-11"
               autoComplete="off"
               value={name}
               onChange={(event) => {
@@ -627,7 +624,6 @@ function StageDetail({
               type="button"
               variant="destructive"
               size="lg"
-              className="min-h-11"
               disabled={busy || column.isEntry}
               onClick={() => onDelete(column)}
             >

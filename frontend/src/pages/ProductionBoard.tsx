@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Columns3Cog, Plus } from "lucide-react";
+import { Check, Columns3Cog, Factory, Plus, Search } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -14,21 +14,16 @@ import {
 } from "@dnd-kit/core";
 import { LedgerService } from "../../bindings/ledger";
 import type { ProductionTicket } from "../../bindings/ledger/internal/domain/models";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "../components/ui/alert-dialog";
-import { Alert, AlertDescription } from "../components/ui/alert";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { ConfirmDialog } from "../components/confirm-dialog";
+import { EmptyState } from "../components/empty-state";
+import { ErrorBanner } from "../components/error-banner";
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import { ListToolbar, Page } from "../components/page";
+import { PageHeader } from "../components/page-header";
+import { TableSurface } from "../components/table-surface";
 import { Textarea } from "../components/ui/textarea";
 import { NativeSelect } from "../components/ui/native-select";
 import {
@@ -43,7 +38,6 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
-import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import {
@@ -115,7 +109,8 @@ type PendingAction =
       orderId: number;
       orderTitle: string;
       automatic: boolean;
-    };
+    }
+  | { kind: "archiveOrder"; orderId: number; orderTitle: string };
 
 type PendingCancellation = {
   orderId: number;
@@ -289,7 +284,9 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
     const operation =
       action.kind === "deleteOrder"
         ? () => LedgerService.DeleteProductionOrder(action.orderId)
-        : () => LedgerService.CompleteProductionOrder(action.orderId);
+        : action.kind === "archiveOrder"
+          ? () => LedgerService.ArchiveProductionOrder(action.orderId)
+          : () => LedgerService.CompleteProductionOrder(action.orderId);
     await perform(operation);
   }
 
@@ -324,14 +321,14 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
   const loading = lists.loading && !lists.data;
 
   return (
-    <div className="space-y-5">
+    <Page>
       <PageHeader
         title={t("production.title")}
         description={t("production.description")}
         actions={
           <Popover open={createOpen} onOpenChange={setCreateOpen}>
             <PopoverTrigger asChild>
-              <Button variant="cta" size="lg" className="min-h-11">
+              <Button variant="cta" size="lg">
                 <Plus data-icon="inline-start" aria-hidden="true" />
                 {t("production.createOrder")}
               </Button>
@@ -355,7 +352,6 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
                       id="production-order-title"
                       name="production-order-title"
                       autoComplete="off"
-                      className="h-11"
                       value={newOrderTitle}
                       onChange={(event) => setNewOrderTitle(event.target.value)}
                       placeholder={t("production.orderNamePlaceholder")}
@@ -369,7 +365,6 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
                     type="submit"
                     variant="cta"
                     size="icon-lg"
-                    className="size-11"
                     aria-label={t("production.createOrder")}
                     disabled={busy || loading || !newOrderTitle.trim()}
                   >
@@ -382,18 +377,10 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
         }
       />
 
-      {lists.error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{lists.error}</AlertDescription>
-        </Alert>
-      ) : null}
-      {actionError ? (
-        <Alert variant="destructive">
-          <AlertDescription>{actionError}</AlertDescription>
-        </Alert>
-      ) : null}
+      {lists.error ? <ErrorBanner>{lists.error}</ErrorBanner> : null}
+      {actionError ? <ErrorBanner>{actionError}</ErrorBanner> : null}
 
-      <div className="flex flex-col gap-4 sm:flex-row">
+      <ListToolbar>
         <FieldGroup className="w-full sm:max-w-xs">
           <Field>
             <FieldLabel htmlFor="production-order-search">
@@ -403,7 +390,6 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
               id="production-order-search"
               name="production-order-search"
               type="search"
-              className="h-11"
               autoComplete="off"
               placeholder={t("production.searchPlaceholder")}
               value={search}
@@ -443,16 +429,28 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
             </NativeSelect>
           </Field>
         </FieldGroup>
-      </div>
+      </ListToolbar>
 
       {loading ? (
         <StatePanel message={t("production.loading")} busy />
       ) : lists.data && columns.length === 0 ? (
-        <StatePanel message={t("production.noStages")} />
+        <EmptyState
+          icon={Columns3Cog}
+          title={t("production.noStagesTitle")}
+          description={t("production.noStages")}
+        />
       ) : lists.data && orders.length === 0 ? (
-        <StatePanel message={t("production.emptyOrders")} />
+        <EmptyState
+          icon={Factory}
+          title={t("production.emptyOrdersTitle")}
+          description={t("production.emptyOrders")}
+        />
       ) : lists.data && visibleOrders.length === 0 ? (
-        <StatePanel message={t("production.noSearchResults")} />
+        <EmptyState
+          icon={Search}
+          title={t("production.noSearchResultsTitle")}
+          description={t("production.noSearchResults")}
+        />
       ) : lists.data ? (
         <DndContext
           sensors={sensors}
@@ -461,8 +459,8 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveTicket(null)}
         >
-        <div
-          className="max-w-full overflow-auto overscroll-x-contain rounded-xl border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>[data-slot=table-container]]:overflow-visible"
+        <TableSurface
+          className="max-w-full overflow-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>[data-slot=table-container]]:overflow-visible"
           role="region"
           aria-label={t("production.boardLabel")}
           tabIndex={0}
@@ -573,15 +571,17 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
                     })
                   }
                   onArchiveOrder={(selected) =>
-                    void perform(() =>
-                      LedgerService.ArchiveProductionOrder(selected.id),
-                    )
+                    setPendingAction({
+                      kind: "archiveOrder",
+                      orderId: selected.id,
+                      orderTitle: selected.title,
+                    })
                   }
                 />
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableSurface>
         <DragOverlay>
           {activeTicket ? (
             <div
@@ -598,100 +598,74 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
         </DndContext>
       ) : null}
 
-      <AlertDialog
+      <ConfirmDialog
         open={pendingAction !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingAction(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingAction?.kind === "deleteOrder"
-                ? t("production.confirmDeleteTitle", {
+        title={
+          pendingAction?.kind === "deleteOrder"
+            ? t("production.confirmDeleteTitle", { title: pendingAction.orderTitle })
+            : pendingAction?.kind === "archiveOrder"
+              ? t("production.archive.confirmTitle")
+              : t("production.confirmCompleteTitle", { title: pendingAction?.orderTitle ?? "" })
+        }
+        description={
+          pendingAction?.kind === "deleteOrder"
+            ? t("production.confirmDeleteDescription")
+            : pendingAction?.kind === "archiveOrder"
+              ? t("production.archive.confirmDescription")
+              : pendingAction?.automatic
+                ? t("production.confirmCompleteAutomaticDescription", {
                     title: pendingAction.orderTitle,
                   })
-                : t("production.confirmCompleteTitle", {
+                : t("production.confirmCompleteDescription", {
                     title: pendingAction?.orderTitle ?? "",
-                  })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingAction?.kind === "deleteOrder"
-                ? t("production.confirmDeleteDescription")
-                : pendingAction?.automatic
-                  ? t("production.confirmCompleteAutomaticDescription", {
-                      title: pendingAction.orderTitle,
-                    })
-                  : t("production.confirmCompleteDescription", {
-                      title: pendingAction?.orderTitle ?? "",
-                    })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>
-              {pendingAction?.kind === "completeOrder"
-                ? t("production.keepOrderOpen")
-                : t("common.cancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant={
-                pendingAction?.kind === "completeOrder"
-                  ? "default"
-                  : "destructive"
-              }
-              disabled={busy || !pendingAction}
-              onClick={() => void confirmPendingAction()}
-            >
-              {pendingAction?.kind === "deleteOrder"
-                ? t("production.deleteOrder")
-                : t("production.confirmComplete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+                  })
+        }
+        confirmLabel={
+          pendingAction?.kind === "deleteOrder"
+            ? t("production.deleteOrder")
+            : pendingAction?.kind === "archiveOrder"
+              ? t("production.archiveOrder")
+              : t("production.confirmComplete")
+        }
+        cancelLabel={
+          pendingAction?.kind === "completeOrder"
+            ? t("production.keepOrderOpen")
+            : t("common.cancel")
+        }
+        destructive={pendingAction?.kind === "deleteOrder"}
+        busy={busy}
+        onCancel={() => setPendingAction(null)}
+        onConfirm={() => void confirmPendingAction()}
+      />
 
-      <AlertDialog
+      <ConfirmDialog
         open={pendingCancellation !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingCancellation(null);
-        }}
+        title={t("production.cancelDialog.title")}
+        description={t("production.cancelDialog.description")}
+        confirmLabel={t("production.cancelDialog.confirm")}
+        cancelLabel={t("production.cancelDialog.dismiss")}
+        destructive={false}
+        busy={busy}
+        onCancel={() => setPendingCancellation(null)}
+        onConfirm={() => void confirmCancellation()}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("production.cancelDialog.title")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("production.cancelDialog.description")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="production-cancel-note">
-                {t("production.cancelDialog.noteLabel")}
-              </FieldLabel>
-              <Textarea
-                id="production-cancel-note"
-                name="production-cancel-note"
-                value={cancellationNote}
-                onChange={(event) => setCancellationNote(event.target.value)}
-                maxLength={500}
-                placeholder={t("production.cancelDialog.notePlaceholder")}
-                disabled={busy}
-              />
-            </Field>
-          </FieldGroup>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>
-              {t("production.cancelDialog.dismiss")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={busy || !pendingCancellation}
-              onClick={() => void confirmCancellation()}
-            >
-              {t("production.cancelDialog.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="production-cancel-note">
+              {t("production.cancelDialog.noteLabel")}
+            </FieldLabel>
+            <Textarea
+              id="production-cancel-note"
+              name="production-cancel-note"
+              value={cancellationNote}
+              onChange={(event) => setCancellationNote(event.target.value)}
+              maxLength={500}
+              placeholder={t("production.cancelDialog.notePlaceholder")}
+              disabled={busy}
+            />
+          </Field>
+        </FieldGroup>
+      </ConfirmDialog>
+    </Page>
   );
 }

@@ -5,8 +5,10 @@ import { Download, FileText, List } from "lucide-react";
 import { Window as WailsWindow } from "@wailsio/runtime";
 import { LedgerService } from "../../bindings/ledger";
 import type { ProductionReport } from "../../bindings/ledger/internal/domain/models";
+import { EmptyState } from "../components/empty-state";
+import { ErrorBanner } from "../components/error-banner";
+import { Page } from "../components/page";
 import { PageHeader } from "../components/page-header";
-import { StatePanel } from "../components/state-panel";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../components/ui/field";
@@ -70,7 +72,7 @@ export default function ProductionReports() {
   }
 
   return (
-    <div className="space-y-5">
+    <Page>
       <PageHeader
         title={t("production.reports.title")}
         description={t("production.reports.description")}
@@ -91,7 +93,6 @@ export default function ProductionReports() {
               setPeriodError(null);
               clearActionError();
             }}
-            className="h-11"
             disabled={busy}
             required
           />
@@ -110,13 +111,12 @@ export default function ProductionReports() {
               setPeriodError(null);
               clearActionError();
             }}
-            className="h-11"
             disabled={busy}
             aria-invalid={Boolean(periodError)}
             required
           />
         </Field>
-        <Button type="submit" size="lg" className="min-h-11 w-fit" disabled={busy || !startDate || !endDate}>
+        <Button type="submit" size="lg" className="w-fit" disabled={busy || !startDate || !endDate}>
           {busy ? t("production.reports.generating") : t("production.reports.generate")}
         </Button>
         <div className="grid w-full basis-full gap-1">
@@ -125,7 +125,7 @@ export default function ProductionReports() {
         </div>
       </form>
 
-      {actionError ? <FieldError>{actionError}</FieldError> : null}
+      {actionError ? <ErrorBanner>{actionError}</ErrorBanner> : null}
       {report ? (
         <div className="grid gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -133,11 +133,11 @@ export default function ProductionReports() {
               {t("production.reports.selectedPeriod", { start: startDate, end: endDate })}
             </p>
             <div className="flex flex-wrap gap-2 print:hidden">
-              <Button type="button" variant="outline" size="lg" className="min-h-11" onClick={exportCsv}>
+              <Button type="button" variant="outline" size="lg" onClick={exportCsv}>
                 <Download data-icon="inline-start" aria-hidden="true" />
                 {t("production.reports.exportCsv")}
               </Button>
-              <Button type="button" variant="outline" size="lg" className="min-h-11" onClick={() => void exportPdf()}>
+              <Button type="button" variant="outline" size="lg" onClick={() => void exportPdf()}>
                 <FileText data-icon="inline-start" aria-hidden="true" />
                 {t("production.reports.exportPdf")}
               </Button>
@@ -145,7 +145,6 @@ export default function ProductionReports() {
                 type="button"
                 variant="outline"
                 size="lg"
-                className="min-h-11"
                 onClick={() => setDetailsOpen(true)}
               >
                 <List data-icon="inline-start" aria-hidden="true" />
@@ -158,7 +157,11 @@ export default function ProductionReports() {
           <ProductionReportCharts report={report} startDate={startDate} endDate={endDate} locale={locale} />
 
           {report.orders?.length ? null : (
-            <StatePanel message={t("production.reports.noCompletedOrders")} status />
+            <EmptyState
+              icon={FileText}
+              title={t("production.reports.noCompletedOrdersTitle")}
+              description={t("production.reports.noCompletedOrders")}
+            />
           )}
 
           <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
@@ -182,7 +185,7 @@ export default function ProductionReports() {
           </Dialog>
         </div>
       ) : null}
-    </div>
+    </Page>
   );
 }
 
