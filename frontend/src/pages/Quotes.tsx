@@ -4,12 +4,13 @@ import {
   ArrowDown,
   ArrowUp,
   BetweenHorizontalStart,
-  Check,
+  Calculator,
   ChevronLeft,
   ChevronRight,
   Minus,
   Pencil,
   Plus,
+  Search,
   Send,
   Trash2,
 } from "lucide-react";
@@ -18,16 +19,20 @@ import type {
   ProductionOrder,
   QuoteSummary,
 } from "../../bindings/ledger/internal/domain/models";
-import { PageHeader } from "../components/page-header";
-import { StatePanel } from "../components/state-panel";
+import { ConfirmDialog } from "../components/confirm-dialog";
+import { EmptyState } from "../components/empty-state";
+import { ErrorBanner } from "../components/error-banner";
 import { FilamentColors } from "../components/filament-colors";
-import { MarqueeText } from "../components/marquee-text";
-import { Alert, AlertDescription } from "../components/ui/alert";
 import { IconButton } from "../components/icon-button";
+import { MarqueeText } from "../components/marquee-text";
+import { ListToolbar, Page } from "../components/page";
+import { PageHeader } from "../components/page-header";
+import { RowActions } from "../components/row-actions";
+import { StatusText } from "../components/status-text";
+import { TableSurface } from "../components/table-surface";
 import { Button } from "../components/ui/button";
 import {
   Field,
-  FieldError,
   FieldGroup,
   FieldLabel,
   FieldSet,
@@ -95,8 +100,8 @@ function SortButton(props: {
     <Button
       type="button"
       variant="ghost"
-      size="lg"
-      className={`min-h-11 min-w-0 gap-1 px-0 text-left text-sm font-medium text-foreground hover:bg-transparent hover:text-primary ${alignText(align)}`}
+      size="default"
+      className={`min-w-0 gap-1 px-0 text-left text-sm font-medium text-foreground hover:bg-transparent hover:text-primary ${alignText(align)}`}
       onClick={onClick}
       aria-label={
         active
@@ -136,7 +141,7 @@ export default function Quotes({
     () => LedgerService.ListProductionOrders(),
     [],
   );
-  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<QuoteSummary | null>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<QuoteSort>(() => readQuoteSort());
   const [page, setPage] = useState(1);
@@ -165,11 +170,13 @@ export default function Quotes({
     listRef.current?.scrollIntoView({ block: "start" });
   }
 
-  async function remove(id: number) {
+  async function remove() {
+    const quote = pendingDelete;
+    if (!quote) return;
+    setPendingDelete(null);
     clearActionError();
     try {
-      await LedgerService.DeleteQuote(id);
-      setConfirmId(null);
+      await LedgerService.DeleteQuote(quote.id);
       quotes.reload();
     } catch (e) {
       setActionError(e);
@@ -183,58 +190,57 @@ export default function Quotes({
   const visible = sliceQuotePage(rows, range.page, pageSize);
 
   return (
-    <div className="space-y-5">
+    <Page>
       <PageHeader
         title={t("quotes.title")}
         description={t("quotes.description")}
         actions={
-          <>
-            <Input
-              type="search"
-              className="h-11 w-full sm:w-84"
-              placeholder={t("quotes.searchPlaceholder")}
-              aria-label={t("quotes.searchLabel")}
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
-            <Button
-              type="button"
-              variant="cta"
-              size="lg"
-              className="min-h-11"
-              aria-label={t("quotes.create")}
-              onClick={onNew}
-            >
-              <Plus data-icon="inline-start" aria-hidden="true" />
-              {t("quotes.create")}
-            </Button>
-          </>
+          <Button
+            type="button"
+            variant="cta"
+            size="lg"
+            aria-label={t("quotes.create")}
+            onClick={onNew}
+          >
+            <Plus data-icon="inline-start" aria-hidden="true" />
+            {t("quotes.create")}
+          </Button>
         }
       />
 
-      {quotes.error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{quotes.error}</AlertDescription>
-        </Alert>
-      ) : null}
-      {actionError ? (
-        <Alert variant="destructive">
-          <AlertDescription>{actionError}</AlertDescription>
-        </Alert>
-      ) : null}
+      <ListToolbar>
+        <Field className="w-full sm:max-w-sm">
+          <FieldLabel htmlFor="quotes-search">{t("quotes.searchLabel")}</FieldLabel>
+          <Input
+            id="quotes-search"
+            type="search"
+            placeholder={t("quotes.searchPlaceholder")}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
+        </Field>
+      </ListToolbar>
+
+      {quotes.error ? <ErrorBanner>{quotes.error}</ErrorBanner> : null}
+      {actionError ? <ErrorBanner>{actionError}</ErrorBanner> : null}
 
       {list.length === 0 ? (
-        <StatePanel message={t("quotes.empty")} />
+        <EmptyState
+          icon={Calculator}
+          title={t("quotes.emptyTitle")}
+          description={t("quotes.empty")}
+        />
       ) : filtered.length === 0 ? (
-        <StatePanel message={t("quotes.noResults", { term: search.trim() })} />
+        <EmptyState
+          icon={Search}
+          title={t("quotes.noResultsTitle")}
+          description={t("quotes.noResults", { term: search.trim() })}
+        />
       ) : (
-        <div
-          ref={listRef}
-          className="overflow-hidden rounded-xl border border-border bg-card"
-        >
+        <TableSurface ref={listRef} className="overflow-hidden">
           <Table className="min-w-[50rem]">
             <TableCaption className="sr-only">{t("quotes.title")}</TableCaption>
             <TableHeader>
@@ -288,18 +294,6 @@ export default function Quotes({
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <IconButton
-                        type="button"
-                        variant="ghost"
-                        size="icon-lg"
-                        className="size-11"
-                        label={t("common.editItem", {
-                          item: t("quotes.item", { name: q.name }),
-                        })}
-                        onClick={() => onEdit(q.id)}
-                      >
-                        <Pencil aria-hidden="true" />
-                      </IconButton>
                       <QuoteOrderPopover
                         quote={q}
                         orders={productionOrders.data ?? []}
@@ -307,33 +301,22 @@ export default function Quotes({
                         ordersError={productionOrders.error}
                         onRefreshOrders={productionOrders.reload}
                       />
-                      {confirmId === q.id ? (
-                        <IconButton
-                          type="button"
-                          variant="destructive"
-                          size="icon-lg"
-                          className="size-11"
-                          label={t("common.confirmDeleteItem", {
-                            item: t("quotes.item", { name: q.name }),
-                          })}
-                          onClick={() => remove(q.id)}
-                        >
-                          <Check aria-hidden="true" />
-                        </IconButton>
-                      ) : (
-                        <IconButton
-                          type="button"
-                          variant="destructive"
-                          size="icon-lg"
-                          className="size-11"
-                          label={t("common.deleteItem", {
-                            item: t("quotes.item", { name: q.name }),
-                          })}
-                          onClick={() => setConfirmId(q.id)}
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </IconButton>
-                      )}
+                      <RowActions
+                        label={t("settings.rowActions", { item: q.name })}
+                        actions={[
+                          {
+                            label: t("common.edit"),
+                            icon: Pencil,
+                            onSelect: () => onEdit(q.id),
+                          },
+                          {
+                            label: t("common.delete"),
+                            icon: Trash2,
+                            onSelect: () => setPendingDelete(q),
+                            destructive: true,
+                          },
+                        ]}
+                      />
                     </div>
                   </TableCell>
                 </TableRow>
@@ -364,7 +347,7 @@ export default function Quotes({
                 </label>
                 <NativeSelect
                   id="quotes-page-size"
-                  className="h-11 w-20 text-sm"
+                  className="w-20 text-sm!"
                   value={pageSize}
                   onChange={(e) =>
                     changePageSize(parseQuotePageSize(e.target.value))
@@ -383,7 +366,6 @@ export default function Quotes({
                     type="button"
                     variant="outline"
                     size="icon-lg"
-                    className="size-11"
                     label={t("quotes.pagination.previous")}
                     disabled={range.page === 1}
                     onClick={() => goToPage(range.page - 1)}
@@ -400,7 +382,6 @@ export default function Quotes({
                     type="button"
                     variant="outline"
                     size="icon-lg"
-                    className="size-11"
                     label={t("quotes.pagination.next")}
                     disabled={range.page === range.pages}
                     onClick={() => goToPage(range.page + 1)}
@@ -411,9 +392,18 @@ export default function Quotes({
               )}
             </nav>
           </div>
-        </div>
+        </TableSurface>
       )}
-    </div>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={t("settings.deleteTitle", { name: pendingDelete?.name ?? "" })}
+        description={t("settings.deleteDescription")}
+        confirmLabel={t("common.delete")}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void remove()}
+      />
+    </Page>
   );
 }
 
@@ -550,7 +540,6 @@ function QuoteOrderPopover({
         asChild
         variant="outline"
         size="icon-lg"
-        className="size-11"
         label={t("quotes.addToOrder", { quote: quote.name })}
         disabled={busy}
       >
@@ -578,7 +567,6 @@ function QuoteOrderPopover({
               placeholder={t("quotes.orderSearchPlaceholder")}
               value={search}
               disabled={busy || ordersLoading}
-              className="h-11"
               onChange={(event) => setSearch(event.target.value)}
             />
           </Field>
@@ -595,7 +583,7 @@ function QuoteOrderPopover({
               {t("quotes.loadingOrders")}
             </p>
           ) : ordersError ? (
-            <FieldError>{ordersError}</FieldError>
+            <ErrorBanner>{ordersError}</ErrorBanner>
           ) : openOrders.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t("quotes.noOpenOrders")}
@@ -648,7 +636,7 @@ function QuoteOrderPopover({
                             quote: quote.name,
                             order: order.title,
                           })}
-                          className="h-10 w-10 shrink-0 px-0 text-center tabular-nums"
+                          className="h-10! w-10 shrink-0 px-0 text-center tabular-nums"
                           disabled={busy || ordersLoading}
                         />
                         <IconButton
@@ -688,7 +676,6 @@ function QuoteOrderPopover({
                 placeholder={t("quotes.createOrderPlaceholder")}
                 disabled={busy}
                 required
-                className="h-11"
                 onChange={(event) => {
                   setNewOrderName(event.target.value);
                   setStatus(null);
@@ -699,8 +686,8 @@ function QuoteOrderPopover({
             <IconButton
               type="submit"
               variant="default"
-              size="icon"
-              className="size-11 shrink-0"
+              size="icon-lg"
+              className="shrink-0"
               label={t("quotes.createOrderAndAddTooltip")}
               disabled={busy || !newOrderName.trim()}
             >
@@ -708,32 +695,22 @@ function QuoteOrderPopover({
             </IconButton>
           </FieldGroup>
         </form>
-        {status ? (
-          <p
-            className="text-sm text-muted-foreground"
-            role="status"
-            aria-live="polite"
-          >
-            {status}
-          </p>
-        ) : null}
+        {status ? <StatusText code="info">{status}</StatusText> : null}
         {actionError ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {failure ? (
-                <p className="font-medium">
-                  {t(
-                    failure.action === "add"
-                      ? "quotes.addToOrderFailed"
-                      : "quotes.removeFromOrderFailed",
-                    { quote: quote.name, order: failure.order.title },
-                  )}
-                </p>
-              ) : null}
-              <p>{actionError}</p>
-            </AlertDescription>
-            </Alert>
-          ) : null}
+          <ErrorBanner>
+            {failure ? (
+              <p className="font-medium">
+                {t(
+                  failure.action === "add"
+                    ? "quotes.addToOrderFailed"
+                    : "quotes.removeFromOrderFailed",
+                  { quote: quote.name, order: failure.order.title },
+                )}
+              </p>
+            ) : null}
+            <p>{actionError}</p>
+          </ErrorBanner>
+        ) : null}
       </PopoverContent>
     </Popover>
   );

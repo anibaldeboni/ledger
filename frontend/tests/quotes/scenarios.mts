@@ -103,14 +103,25 @@ assert.match(
   /<MarqueeText text=\{q\.name\} \/>/,
   "long quote names marquee on hover instead of resizing the row",
 );
-const editAction = quotePage.indexOf("onClick={() => onEdit(q.id)}");
-const addAction = quotePage.indexOf("<QuoteOrderPopover", editAction);
-const deleteAction = quotePage.indexOf("{confirmId === q.id ? (", addAction);
-assert.ok(editAction < addAction && addAction < deleteAction, "the Send action sits immediately after edit and before delete");
 assert.match(
   quotePage,
-  /<IconButton\s+asChild\s+variant="outline"\s+size="icon-lg"\s+className="size-11"\s+label=\{t\("quotes\.addToOrder"[\s\S]*?<PopoverTrigger type="button">/,
-  "the Send trigger exposes its tooltip and meets the shared action touch target",
+  /<QuoteOrderPopover[\s\S]*?<RowActions[\s\S]*?label=\{t\("settings\.rowActions"/,
+  "the Send primary action stays inline and secondary actions live in the row menu",
+);
+assert.match(
+  quotePage,
+  /<IconButton\s+asChild\s+variant="outline"\s+size="icon-lg"\s+label=\{t\("quotes\.addToOrder"[\s\S]*?<PopoverTrigger type="button">/,
+  "the Send trigger exposes its tooltip and uses the shared 44px icon size",
+);
+assert.match(
+  quotePage,
+  /actions=\{\[[\s\S]*?label: t\("common\.edit"\)[\s\S]*?onSelect: \(\) => onEdit\(q\.id\)[\s\S]*?label: t\("common\.delete"\)[\s\S]*?onSelect: \(\) => setPendingDelete\(q\)[\s\S]*?destructive: true/,
+  "edit and delete are grouped in the overflow menu, with delete confirmed",
+);
+assert.match(
+  quotePage,
+  /<ConfirmDialog[\s\S]*?settings\.deleteTitle/,
+  "deleting a quote goes through the shared confirmation dialog",
 );
 assert.match(quotePage, /<PopoverContent[\s\S]*?align="end"/, "the popover is aligned to its trigger through the shared component");
 assert.match(

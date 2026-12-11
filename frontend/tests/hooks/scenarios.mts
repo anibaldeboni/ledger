@@ -145,7 +145,8 @@ const quotes = readFileSync(new URL("../../src/pages/Quotes.tsx", import.meta.ur
 assert.match(quotes, /catch \(e\) \{\s*setActionError\(e\);/);
 assert.match(
   quotes,
-  /<Alert variant="destructive">\s*<AlertDescription>\{actionError\}<\/AlertDescription>/,
+  /<ErrorBanner>\{actionError\}<\/ErrorBanner>/,
+  "quote action failures use the shared page-level error banner",
 );
 
 // Every insert-capable settings section and the inline category form must use the guard.
