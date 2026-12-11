@@ -89,22 +89,6 @@ export function filterAndSortProductionOrders(
   });
 }
 
-export function countQuoteTickets(
-  order: ProductionOrder,
-  quoteId: number,
-): number {
-  return (order.tickets ?? []).filter((ticket) => ticket.quoteId === quoteId)
-    .length;
-}
-
-export function quoteCountFor(
-  order: ProductionOrder,
-  quoteId: number,
-  overrides: Record<number, number>,
-): number {
-  return overrides[order.id] ?? countQuoteTickets(order, quoteId);
-}
-
 export type ProductionColumnCapability =
   | "entry"
   | "cancelled"

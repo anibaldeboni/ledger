@@ -9,6 +9,7 @@ export type {
     ProductionColumn,
     ProductionFilamentUsage,
     ProductionOrder,
+    ProductionOrderQuoteUsage,
     ProductionOrderReport,
     ProductionReport,
     ProductionStageDuration,

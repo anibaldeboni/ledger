@@ -36,6 +36,10 @@ func (s *LedgerService) ListProductionOrders() ([]domain.ProductionOrder, error)
 	return s.store.ListProductionOrders()
 }
 
+func (s *LedgerService) ListQuoteOrderUsage(quoteID int64) ([]domain.ProductionOrderQuoteUsage, error) {
+	return s.store.ListQuoteOrderUsage(quoteID)
+}
+
 func (s *LedgerService) ListArchivedProductionOrders() ([]domain.ProductionOrder, error) {
 	return s.store.ListArchivedProductionOrders()
 }

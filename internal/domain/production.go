@@ -54,6 +54,14 @@ type ProductionOrder struct {
 	Tickets     []ProductionTicket `json:"tickets"`
 }
 
+// ProductionOrderQuoteUsage is one open order and how many executions of a
+// quote it holds, used by the quote list to add or remove tickets.
+type ProductionOrderQuoteUsage struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+	Count int64  `json:"count"`
+}
+
 // ProductionStageDuration is cumulative time spent by a ticket in one stage.
 type ProductionStageDuration struct {
 	ColumnID        int64  `json:"columnId"`

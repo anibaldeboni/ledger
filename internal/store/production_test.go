@@ -1822,3 +1822,74 @@ func TestProductionPrintedMarksCascadeAndFreezeIntoArchive(t *testing.T) {
 		t.Fatalf("archive lost the frozen filament or its print mark: %+v", got.Filaments)
 	}
 }
+
+func TestListQuoteOrderUsageCountsTicketsPerOpenOrder(t *testing.T) {
+	s := newTestStore(t)
+	quote := saveProductionQuote(t, s, "Usage quote")
+	other := saveProductionQuote(t, s, "Other quote")
+
+	first, err := s.CreateProductionOrder("First order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.CreateProductionOrder("Second order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{first.ID, first.ID} {
+		if _, err := s.AddProductionTicket(id, quote.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.AddProductionTicket(first.ID, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddProductionTicket(second.ID, other.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	archived, err := s.CreateProductionOrder("Archived order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddProductionTicket(archived.ID, quote.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CompleteProductionOrder(archived.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ArchiveProductionOrder(archived.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	deleted, err := s.CreateProductionOrder("Deleted order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddProductionTicket(deleted.ID, quote.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteProductionOrder(deleted.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	usage, err := s.ListQuoteOrderUsage(quote.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := make(map[int64]int64, len(usage))
+	for _, entry := range usage {
+		counts[entry.ID] = entry.Count
+	}
+	if len(usage) != 2 {
+		t.Fatalf("usage returned %d orders, want the 2 open ones: %+v", len(usage), usage)
+	}
+	if counts[first.ID] != 2 || counts[second.ID] != 0 {
+		t.Fatalf("usage counts = %v, want first=2 second=0", counts)
+	}
+	for _, entry := range usage {
+		if entry.Title == "" {
+			t.Fatalf("usage entry for order %d has no title", entry.ID)
+		}
+	}
+}

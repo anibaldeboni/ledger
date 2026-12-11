@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { filterByName } from "../../src/lib/search.ts";
 import {
-  countQuoteTickets,
-  quoteCountFor,
-} from "../../src/lib/production-board.ts";
-import type { ProductionOrder } from "../../bindings/ledger/internal/domain/models.ts";
-import {
   marginPercentFromPrice,
   priceInput,
 } from "../../src/lib/quote-pricing.ts";
@@ -132,45 +127,28 @@ assert.match(
 assert.match(quotePage, /max-w-\[calc\(100vw-2rem\)\]/, "the popover uses responsive Tailwind styling");
 assert.match(
   quotePage,
-  /const openOrders = orders\.filter\([\s\S]*?!order\.completedAt[\s\S]*?!order\.archivedAt[\s\S]*?\);/,
-  "the popover lists only open production orders",
+  /const openOrders = usage \?\? \[\];/,
+  "the popover lists the usage rows returned for the selected quote",
 );
 assert.match(
   quotePage,
   /filterByName\(\s*openOrders,\s*search,\s*\(order\)\s*=>\s*order\.title,?\s*\)/,
   "the popover filters orders with the quote-list name search behavior",
 );
-assert.equal(
-  countQuoteTickets({ id: 8, tickets: null } as unknown as ProductionOrder, 9),
-  0,
-  "an order without tickets has no execution of the quote",
+assert.match(
+  quotePage,
+  /LedgerService\.ListQuoteOrderUsage\(quote\.id\)/,
+  "the popover loads only the selected quote's order usage",
 );
-assert.equal(
-  countQuoteTickets(
-    {
-      id: 7,
-      tickets: [{ quoteId: 3 }, { quoteId: 9 }, { quoteId: 9 }],
-    } as unknown as ProductionOrder,
-    9,
-  ),
-  2,
-  "every execution of the quote counts and other quotes are ignored",
+assert.match(
+  quotePage,
+  /function countFor\(order: ProductionOrderQuoteUsage\) \{\s*return countOverrides\[order\.id\] \?\? order\.count;/,
+  "the execution count starts from the server usage and honors optimistic overrides",
 );
-const countedOrder = { id: 9, tickets: [{ quoteId: 3 }] } as unknown as ProductionOrder;
-assert.equal(
-  quoteCountFor(countedOrder, 3, {}),
-  1,
-  "the count starts from the order's tickets",
-);
-assert.equal(
-  quoteCountFor(countedOrder, 3, { 9: 0 }),
-  0,
-  "the minus button overrides the count before the server confirms",
-);
-assert.equal(
-  quoteCountFor({ id: 9, tickets: null } as unknown as ProductionOrder, 3, { 9: 2 }),
-  2,
-  "the plus button overrides the count before the server confirms",
+assert.doesNotMatch(
+  quotePage,
+  /ListProductionOrders|productionOrders/,
+  "the quotes screen no longer loads the whole production board",
 );
 assert.match(
   quotePage,

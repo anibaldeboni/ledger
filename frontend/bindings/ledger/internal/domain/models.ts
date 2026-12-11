@@ -124,6 +124,16 @@ export interface ProductionOrder {
 }
 
 /**
+ * ProductionOrderQuoteUsage is one open order and how many executions of a
+ * quote it holds, used by the quote list to add or remove tickets.
+ */
+export interface ProductionOrderQuoteUsage {
+    "id": number;
+    "title": string;
+    "count": number;
+}
+
+/**
  * ProductionOrderReport contains one completed order and its full lifecycle.
  */
 export interface ProductionOrderReport {

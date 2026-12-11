@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import type {
-  ProductionOrder,
+  ProductionOrderQuoteUsage,
   QuoteSummary,
 } from "../../bindings/ledger/internal/domain/models";
 import { ConfirmDialog } from "../components/confirm-dialog";
@@ -55,8 +55,7 @@ import {
   TableRow,
 } from "../components/ui/table";
 import { brl, dt } from "../lib/format";
-import { useActionError, useAsync, useSubmission } from "../lib/hooks";
-import { quoteCountFor } from "../lib/production-board";
+import { useActionError, useAsync, useSubmission, errText } from "../lib/hooks";
 import {
   filterByName,
   filterQuotesByName,
@@ -137,10 +136,6 @@ export default function Quotes({
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const quotes = useAsync(() => LedgerService.ListQuotes(), []);
-  const productionOrders = useAsync(
-    () => LedgerService.ListProductionOrders(),
-    [],
-  );
   const [pendingDelete, setPendingDelete] = useState<QuoteSummary | null>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<QuoteSort>(() => readQuoteSort());
@@ -294,13 +289,7 @@ export default function Quotes({
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <QuoteOrderPopover
-                        quote={q}
-                        orders={productionOrders.data ?? []}
-                        ordersLoading={productionOrders.loading}
-                        ordersError={productionOrders.error}
-                        onRefreshOrders={productionOrders.reload}
-                      />
+                      <QuoteOrderPopover quote={q} />
                       <RowActions
                         label={t("settings.rowActions", { item: q.name })}
                         actions={[
@@ -407,41 +396,42 @@ export default function Quotes({
   );
 }
 
-function QuoteOrderPopover({
-  quote,
-  orders,
-  ordersLoading,
-  ordersError,
-  onRefreshOrders,
-}: {
-  quote: QuoteSummary;
-  orders: ProductionOrder[];
-  ordersLoading: boolean;
-  ordersError: string | null;
-  onRefreshOrders: () => void;
-}) {
+function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [countOverrides, setCountOverrides] = useState<Record<number, number>>(
     {},
   );
+  const [usage, setUsage] = useState<ProductionOrderQuoteUsage[] | null>(null);
+  const [usageLoading, setUsageLoading] = useState(false);
+  const [usageError, setUsageError] = useState<string | null>(null);
   const [failure, setFailure] = useState<{
     action: "add" | "remove";
-    order: ProductionOrder;
+    order: ProductionOrderQuoteUsage;
   } | null>(null);
   const [newOrderName, setNewOrderName] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [actionError, setActionError, clearActionError] = useActionError();
   const { busy, run: runExclusive } = useSubmission();
-  const openOrders = orders.filter(
-    (order) => !order.completedAt && !order.archivedAt,
-  );
+  const openOrders = usage ?? [];
   const filteredOrders = filterByName(
     openOrders,
     search,
     (order) => order.title,
   );
+
+  async function loadUsage() {
+    setUsageLoading(true);
+    setUsageError(null);
+    try {
+      setUsage((await LedgerService.ListQuoteOrderUsage(quote.id)) ?? []);
+    } catch (error) {
+      setUsageError(errText(error));
+    } finally {
+      setUsageLoading(false);
+    }
+  }
 
   function changeOpen(nextOpen: boolean) {
     setOpen(nextOpen);
@@ -452,14 +442,17 @@ function QuoteOrderPopover({
     setNewOrderName("");
     setStatus(null);
     clearActionError();
-    if (!ordersLoading) onRefreshOrders();
+    void loadUsage();
   }
 
-  function countFor(order: ProductionOrder) {
-    return quoteCountFor(order, quote.id, countOverrides);
+  function countFor(order: ProductionOrderQuoteUsage) {
+    return countOverrides[order.id] ?? order.count;
   }
 
-  async function changeCount(order: ProductionOrder, delta: 1 | -1) {
+  async function changeCount(
+    order: ProductionOrderQuoteUsage,
+    delta: 1 | -1,
+  ) {
     const current = countFor(order);
     if (delta < 0 && current === 0) return;
     clearActionError();
@@ -482,7 +475,7 @@ function QuoteOrderPopover({
         return true;
       });
       if (done) {
-        onRefreshOrders();
+        void loadUsage();
         return;
       }
     } catch (error) {
@@ -519,7 +512,7 @@ function QuoteOrderPopover({
         return;
       }
       setNewOrderName("");
-      onRefreshOrders();
+      void loadUsage();
       if ("error" in result) {
         setStatus(
           t("quotes.createdOrderButAddFailed", { name: result.order.title }),
@@ -566,7 +559,7 @@ function QuoteOrderPopover({
               autoComplete="off"
               placeholder={t("quotes.orderSearchPlaceholder")}
               value={search}
-              disabled={busy || ordersLoading}
+              disabled={busy || usageLoading}
               onChange={(event) => setSearch(event.target.value)}
             />
           </Field>
@@ -574,7 +567,7 @@ function QuoteOrderPopover({
 
         <FieldSet className="gap-2">
           {/* <FieldLegend variant="label">{t("quotes.openOrders")}</FieldLegend> */}
-          {ordersLoading && openOrders.length === 0 ? (
+          {usageLoading && openOrders.length === 0 ? (
             <p
               className="text-sm text-muted-foreground"
               role="status"
@@ -582,8 +575,8 @@ function QuoteOrderPopover({
             >
               {t("quotes.loadingOrders")}
             </p>
-          ) : ordersError ? (
-            <ErrorBanner>{ordersError}</ErrorBanner>
+          ) : usageError ? (
+            <ErrorBanner>{usageError}</ErrorBanner>
           ) : openOrders.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t("quotes.noOpenOrders")}
@@ -602,7 +595,7 @@ function QuoteOrderPopover({
                     <Field
                       key={order.id}
                       orientation="horizontal"
-                      data-disabled={busy || ordersLoading || undefined}
+                      data-disabled={busy || usageLoading || undefined}
                       className="min-h-11 rounded-md px-2 hover:bg-accent/50"
                     >
                       <FieldLabel
@@ -621,7 +614,7 @@ function QuoteOrderPopover({
                             quote: quote.name,
                             order: order.title,
                           })}
-                          disabled={busy || ordersLoading || count === 0}
+                          disabled={busy || usageLoading || count === 0}
                           onClick={() => changeCount(order, -1)}
                         >
                           <Minus aria-hidden="true" />
@@ -637,7 +630,7 @@ function QuoteOrderPopover({
                             order: order.title,
                           })}
                           className="h-10! w-10 shrink-0 px-0 text-center tabular-nums"
-                          disabled={busy || ordersLoading}
+                          disabled={busy || usageLoading}
                         />
                         <IconButton
                           type="button"
@@ -648,7 +641,7 @@ function QuoteOrderPopover({
                             quote: quote.name,
                             order: order.title,
                           })}
-                          disabled={busy || ordersLoading}
+                          disabled={busy || usageLoading}
                           onClick={() => changeCount(order, 1)}
                         >
                           <Plus aria-hidden="true" />

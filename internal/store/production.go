@@ -362,6 +362,32 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 	return orders, rows.Err()
 }
 
+// ListQuoteOrderUsage returns the open orders and how many executions of the
+// given quote each one holds, for the quote list's order popover.
+func (s *Store) ListQuoteOrderUsage(quoteID int64) ([]domain.ProductionOrderQuoteUsage, error) {
+	rows, err := s.db.Query(`
+		SELECT o.id, o.title, COUNT(t.id)
+		FROM production_orders o
+		LEFT JOIN production_tickets t ON t.order_id = o.id AND t.quote_id = ?
+		WHERE o.deleted_at IS NULL AND o.archived_at IS NULL
+		GROUP BY o.id, o.title, o.created_at
+		ORDER BY o.created_at DESC, o.id DESC`, quoteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]domain.ProductionOrderQuoteUsage, 0)
+	for rows.Next() {
+		var usage domain.ProductionOrderQuoteUsage
+		if err := rows.Scan(&usage.ID, &usage.Title, &usage.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, usage)
+	}
+	return out, rows.Err()
+}
+
 // AddProductionTicket adds one execution of an existing quote to an order.
 func (s *Store) AddProductionTicket(orderID, quoteID int64) (domain.ProductionTicket, error) {
 	tx, err := s.db.Begin()
