@@ -72,3 +72,7 @@ Commit `84d677f` (`refactor(ui): migrate production workspace to shared surfaces
   - QuoteForm: all inputs/selects 44px, nested editor tables, sticky summary bar visible at 700px; no horizontal page overflow.
 - No domain data was mutated during visual checks (no delete/complete/archive executed); the archive confirmation path is covered by the source assertions in `test:production-board`.
 - **Risk: none** — presentation-only changes; no data, security, public contract, concurrency or delivery changes.
+
+### L8 — 2026-12-11 — Native assessment
+
+`gentle-ai review mode status` reports RDD on (global). `gentle-ai review assess --cwd . --agent opencode --base-ref 81859fc --committed-only --json` reports `risk: medium`, `review_due: false`, `review_due_reason: under_budget` (45 changed paths, 1,891 changed lines). No review lifecycle was started; the candidate remains pending against `81859fc`. No push or PR was performed.
