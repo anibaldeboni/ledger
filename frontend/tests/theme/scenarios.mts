@@ -38,20 +38,20 @@ const dark = styles.match(/\.dark\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
 
 assert.match(styles, /@custom-variant dark \(&:is\(\.dark \*\)\);/);
 assert.match(dark, /color-scheme: dark;/);
-assert.match(dark, /--background: #0b0e16;/);
-assert.match(dark, /--foreground: #e8eaf2;/);
+assert.match(dark, /--background: #03050a;/);
+assert.match(dark, /--foreground: #e6e8ea;/);
 
 for (const [token, value] of [
-  ["--background", "#f8fafc"],
-  ["--foreground", "#1e293b"],
-  ["--primary", "#2563eb"],
+  ["--background", "#f8f9fb"],
+  ["--foreground", "#0b132b"],
+  ["--primary", "#227776"],
   ["--primary-foreground", "#ffffff"],
-  ["--accent", "#e9eff8"],
-  ["--accent-foreground", "#0b0e16"],
+  ["--accent", "#e9ebf0"],
+  ["--accent-foreground", "#0b132b"],
   ["--cta", "#ea580c"],
-  ["--cta-foreground", "#0b0e16"],
-  ["--muted-foreground", "#475569"],
-  ["--border", "#e2e8f0"],
+  ["--cta-foreground", "#0b132b"],
+  ["--muted-foreground", "#3a506b"],
+  ["--border", "#d3d6dd"],
 ]) {
   assert.ok(root.includes(`${token}: ${value}`), `:root must define ${token}=${value}`);
   assert.ok(theme.includes(`--color-${token.slice(2)}: var(${token})`), `${token} must expose a Tailwind utility`);
