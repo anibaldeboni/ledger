@@ -148,24 +148,36 @@ assert.match(
   /<Alert variant="destructive">\s*<AlertDescription>\{actionError\}<\/AlertDescription>/,
 );
 
-// Every insert-capable settings form and the inline category form must use the guard.
+// Every insert-capable settings section and the inline category form must use the guard.
+const settingsSections = [
+  "SettingsPrinters.tsx",
+  "SettingsTariffs.tsx",
+  "SettingsFilaments.tsx",
+  "SettingsSpoolman.tsx",
+  "SettingsCostCategories.tsx",
+].map((name) => readFileSync(new URL(`../../src/pages/${name}`, import.meta.url), "utf8"));
+for (const source of settingsSections) {
+  assert.equal(
+    (source.match(/const \{ busy, run \} = useSubmission\(\);/g) ?? []).length,
+    1,
+    "each settings section declares the submission guard once",
+  );
+  assert.ok(
+    (source.match(/await run\(async \(\) => \{/g) ?? []).length >= 1,
+    "each settings section submits through the guard",
+  );
+}
 const settings = readFileSync(new URL("../../src/pages/Settings.tsx", import.meta.url), "utf8");
 const quoteForm = readFileSync(new URL("../../src/pages/QuoteForm.tsx", import.meta.url), "utf8");
-assert.equal((settings.match(/const \{ busy, run \} = useSubmission\(\);/g) ?? []).length, 4);
-assert.equal((settings.match(/await run\(async \(\) => \{/g) ?? []).length, 4);
 assert.match(quoteForm, /const \{ busy, run: runExclusive \} = useSubmission\(\);/);
 assert.match(quoteForm, /await runExclusive\(async \(\) => \{/);
 assert.match(quoteForm, /disabled=\{!newCat\.name\.trim\(\) \|\| busy\}/);
 
 // Importing from Spoolman refreshes the independently loaded filament list.
-assert.match(settings, /<FilamentsSection refreshKey=\{filamentsRefreshKey\} \/>/);
-assert.match(
-  settings,
-  /<SpoolmanSection\s+onImported=\{\(\)\s*=>\s*setFilamentsRefreshKey\(\(key\)\s*=>\s*key\s*\+\s*1\)\}\s*\/>/,
-);
-assert.match(settings, /function FilamentsSection\(\{ refreshKey \}: \{ refreshKey: number \}\)/);
-assert.match(settings, /useAsync\(\(\) => LedgerService\.ListFilaments\(\), \[refreshKey\]\)/);
-assert.match(settings, /const n = await LedgerService\.ImportSpoolman\(value\.trim\(\)\);\s+onImported\(\);/);
+assert.match(settings, /useAsync\(async \(\) => \(await LedgerService\.ListFilaments\(\)\) \?\? \[\], \[\]\)/);
+assert.match(settings, /<SpoolmanSection list=\{spoolman\} onImported=\{filaments\.reload\} \/>/);
+const spoolman = settingsSections[3];
+assert.match(spoolman, /const count = await LedgerService\.ImportSpoolman\(value\.trim\(\)\);\s+onImported\(\);/);
 
 // Search by quote name filters from the third typed character on, ignoring
 // case and accents; shorter or blank terms keep the full list.

@@ -471,7 +471,7 @@
       "add": "Novo filamento",
       "newTitle": "Novo filamento",
       "editTitle": "Editar filamento",
-      "empty": "Nenhum filamento cadastrado — crie manualmente ou importe do Spoolman abaixo.",
+      "empty": "Nenhum filamento cadastrado — crie manualmente ou importe do Spoolman.",
       "emptyHint": "Adicione um filamento ou importe do Spoolman.",
       "name": "Nome",
       "material": "Material",

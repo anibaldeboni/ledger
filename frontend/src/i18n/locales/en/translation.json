@@ -471,7 +471,7 @@
       "add": "New filament",
       "newTitle": "New filament",
       "editTitle": "Edit filament",
-      "empty": "No filaments have been added — create one manually or import from Spoolman below.",
+      "empty": "No filaments have been added — create one manually or import from Spoolman.",
       "emptyHint": "Add a filament or import from Spoolman.",
       "name": "Name",
       "material": "Material",
