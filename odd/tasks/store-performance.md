@@ -24,7 +24,7 @@ Branch: `perf/store-performance` · Delivery: `ask-on-risk` (forecast ~950 autho
 - [x] T5 — S5 — inline — light `ListQuotes` + `ListQuoteFilaments` + per-page colors + tests. Commit `01f9b8f`.
 - [x] T6 — S6 — inline — migration `000008` up/down + version/index tests. Commit `9b92df4`.
 - [x] T7 — S7 — inline — batched `CalculateQuote`, prepared inserts in `SaveQuote`, error tests. Commit `6cc5e33`.
-- [ ] T8 — S8 — inline — bindings, `make test`, independent verification, native review.
+- [x] T8 — S8 — inline — bindings, `make test`, independent verification, native review. Commits `2f0fe2c`, `40b2afb`; 4R approved and acknowledged (authority burned).
 
 ## Log
 
@@ -42,7 +42,7 @@ Gere o plano para implementar p1 a p7 e faça a implementação na sequência
 
 ### L3 — 2026-12-11 — Decisions
 
-- P1 was already implemented before this branch; T1 only needs its verification/commit.
+- P1 was implemented before this branch was created; T1 lands it in this branch (commit `26beb40`).
 - P3 and P5 share the Quotes screen but stay separate work units so each behavior is reviewable alone.
 - P5 keeps search/sort/pagination on the client because name sorting is locale-aware; the heavy part removed is the full-list filament join and the repeated per-quote rows.
 - P7 leaves `GetQuote` on its three indexed point queries; a join would multiply quote rows and add no measurable win.
@@ -57,3 +57,10 @@ Gere o plano para implementar p1 a p7 e faça a implementação na sequência
 - S6: migration version 8; `TestStorePerformanceIndexesExist` and down-migration test green.
 - S7: `TestCalculateQuoteReportsMissingReferences` green before and after the batching; quote round-trip green.
 - `go test ./...`: 91 passed, 7 packages. `make test` and bindings regeneration run at T8.
+
+### L5 — 2026-12-11 — 4R review and correction
+
+- Native 4R review (risk, resilience, readability, reliability) over `master...HEAD`: 4 lens outputs, refuter corroborated the severe finding, one bounded correction.
+- Blocker (all four lenses + verifier): `ListQuoteOrderUsage` returned completed-but-not-archived orders, while the baseline popover also hid `completedAt`. Fixed in `2f0fe2c` (`AND o.completed_at IS NULL`) and pinned by the completed-only order in `TestListQuoteOrderUsageCountsTicketsPerOpenOrder` (correction: 18 authored lines, within the 200-line budget).
+- Targeted validator: original criterion passed, no correction regression. Review state `approved`; `review acknowledge-approved` consumed revision `sha256:be18e...` and burned authority (`gentle-ai.review-acknowledged/v1`).
+- Non-blocking follow-ups reported by the review, deliberately not applied to this candidate: `synchronous=NORMAL` power-loss durability trade-off; backup raw file copy vs a second instance/hot journal; chmod-based backup-failure test is root/Windows dependent; new popover count logic pinned by source assertions rather than a unit test; minor readability suggestions (IN-clause helper, ordering-assumption comment, `visibleIds.join` comment, named pool constants).
