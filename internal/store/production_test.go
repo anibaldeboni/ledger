@@ -1856,6 +1856,17 @@ func TestListQuoteOrderUsageCountsTicketsPerOpenOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	completed, err := s.CreateProductionOrder("Completed order")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddProductionTicket(completed.ID, quote.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CompleteProductionOrder(completed.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	archived, err := s.CreateProductionOrder("Archived order")
 	if err != nil {
 		t.Fatal(err)
