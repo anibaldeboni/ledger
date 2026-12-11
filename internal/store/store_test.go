@@ -324,7 +324,7 @@ func TestQuoteRoundTrip(t *testing.T) {
 	}
 }
 
-func TestListQuotesReturnsFilamentColors(t *testing.T) {
+func TestListQuoteFilamentsReturnsColorsForQuotes(t *testing.T) {
 	s := newTestStore(t)
 
 	printer := domainPrinter()
@@ -350,7 +350,8 @@ func TestListQuotesReturnsFilamentColors(t *testing.T) {
 	}
 
 	// Duas cores em plates distintos, com o mesmo filamento repetido em outro
-	// plate: a listagem devolve cada filamento uma única vez, na ordem dos plates.
+	// plate: a consulta por página devolve cada filamento uma única vez, na
+	// ordem dos plates.
 	multi := domainQuote(printer.ID, tariff.ID, red.ID, category.ID)
 	multi.Name = "Peça colorida"
 	multi.Filaments = []domain.QuoteFilament{
@@ -387,15 +388,27 @@ func TestListQuotesReturnsFilamentColors(t *testing.T) {
 	for _, q := range list {
 		byID[q.ID] = q
 	}
-
-	got, ok := byID[multi.ID]
-	if !ok || got.FinalPrice <= 0 {
+	if got, ok := byID[multi.ID]; !ok || got.FinalPrice <= 0 {
 		t.Fatalf("orçamento colorido ausente ou sem preço: %+v", got)
 	}
+
+	colors, err := s.ListQuoteFilaments([]int64{multi.ID, empty.ID, unpainted.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(colors) != 2 {
+		t.Fatalf("quotes with filaments = %d, want 2: %+v", len(colors), colors)
+	}
+	byQuote := make(map[int64]domain.QuoteFilaments, len(colors))
+	for _, entry := range colors {
+		byQuote[entry.QuoteID] = entry
+	}
+
 	want := []domain.QuoteFilamentColor{
 		{ID: red.ID, Name: "PETG Vermelho", Color: "#ff0000"},
 		{ID: black.ID, Name: "PLA Preto", Color: "#000000"},
 	}
+	got := byQuote[multi.ID]
 	if len(got.Filaments) != len(want) {
 		t.Fatalf("cores divergentes: %+v", got.Filaments)
 	}
@@ -405,11 +418,11 @@ func TestListQuotesReturnsFilamentColors(t *testing.T) {
 		}
 	}
 
-	if got, ok := byID[empty.ID]; !ok || len(got.Filaments) != 0 {
-		t.Fatalf("orçamento sem filamentos deveria vir sem cores: %+v", got)
+	if _, ok := byQuote[empty.ID]; ok {
+		t.Fatalf("orçamento sem filamentos não deveria aparecer: %+v", byQuote[empty.ID])
 	}
 
-	if got, ok := byID[unpainted.ID]; !ok || len(got.Filaments) != 1 || got.Filaments[0].Color != "" {
+	if got, ok := byQuote[unpainted.ID]; !ok || len(got.Filaments) != 1 || got.Filaments[0].Color != "" {
 		t.Fatalf("filamento sem cor deveria manter a cor vazia: %+v", got)
 	}
 }

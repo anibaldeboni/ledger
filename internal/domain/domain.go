@@ -74,12 +74,17 @@ type QuoteFilamentColor struct {
 
 // QuoteSummary é a linha da listagem de orçamentos.
 type QuoteSummary struct {
-	ID            int64                `json:"id"`
-	Name          string               `json:"name"`
-	FinalPrice    float64              `json:"finalPrice"`
-	MarginPercent float64              `json:"marginPercent"`
-	UpdatedAt     string               `json:"updatedAt"`
-	Filaments     []QuoteFilamentColor `json:"filaments"`
+	ID            int64   `json:"id"`
+	Name          string  `json:"name"`
+	FinalPrice    float64 `json:"finalPrice"`
+	MarginPercent float64 `json:"marginPercent"`
+	UpdatedAt     string  `json:"updatedAt"`
+}
+
+// QuoteFilaments são as cores distintas usadas por um orçamento.
+type QuoteFilaments struct {
+	QuoteID   int64                `json:"quoteId"`
+	Filaments []QuoteFilamentColor `json:"filaments"`
 }
 
 // QuoteOption é a referência mínima de um orçamento usada por seletores.

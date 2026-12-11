@@ -113,6 +113,10 @@ func (s *LedgerService) ListQuoteOptions() ([]domain.QuoteOption, error) {
 	return s.store.ListQuoteOptions()
 }
 
+func (s *LedgerService) ListQuoteFilaments(quoteIDs []int64) ([]domain.QuoteFilaments, error) {
+	return s.store.ListQuoteFilaments(quoteIDs)
+}
+
 func (s *LedgerService) GetQuote(id int64) (domain.QuoteEditor, error) {
 	quote, err := s.store.GetQuote(id)
 	if err != nil {

@@ -184,6 +184,15 @@ export default function Quotes({
   const range = quoteRange(page, pageSize, rows.length);
   const visible = sliceQuotePage(rows, range.page, pageSize);
 
+  const visibleIds = visible.map((quote) => quote.id);
+  const colors = useAsync(async () => {
+    if (visibleIds.length === 0) return [];
+    return (await LedgerService.ListQuoteFilaments(visibleIds)) ?? [];
+  }, [visibleIds.join(",")]);
+  const colorsByQuote = new Map(
+    (colors.data ?? []).map((entry) => [entry.quoteId, entry.filaments] as const),
+  );
+
   return (
     <Page>
       <PageHeader
@@ -276,7 +285,7 @@ export default function Quotes({
                     <MarqueeText text={q.name} />
                   </TableCell>
                   <TableCell className="text-right">
-                    <FilamentColors filaments={q.filaments} />
+                    <FilamentColors filaments={colorsByQuote.get(q.id) ?? null} />
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {q.marginPercent.toLocaleString(locale)}%

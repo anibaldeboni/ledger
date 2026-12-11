@@ -247,6 +247,14 @@ export interface QuoteFilamentColor {
 }
 
 /**
+ * QuoteFilaments são as cores distintas usadas por um orçamento.
+ */
+export interface QuoteFilaments {
+    "quoteId": number;
+    "filaments": QuoteFilamentColor[] | null;
+}
+
+/**
  * QuoteFixedCost é um custo fixo aplicado ao orçamento.
  */
 export interface QuoteFixedCost {
@@ -271,7 +279,6 @@ export interface QuoteSummary {
     "finalPrice": number;
     "marginPercent": number;
     "updatedAt": string;
-    "filaments": QuoteFilamentColor[] | null;
 }
 
 /**

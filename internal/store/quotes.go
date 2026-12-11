@@ -3,54 +3,75 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"ledger/internal/domain"
 )
 
-// ListQuotes devolve os orçamentos (mais recentes primeiro), com os filamentos
-// distintos usados em cada um para a indicação de cores da listagem. Uma única
-// query com LEFT JOIN percorre o índice de updated_at e agrupa em Go.
+// ListQuotes devolve os orçamentos (mais recentes primeiro), sem os filamentos:
+// as cores são carregadas só para a página visível por ListQuoteFilaments.
 func (s *Store) ListQuotes() ([]domain.QuoteSummary, error) {
 	rows, err := s.db.Query(`
-		SELECT q.id, q.name, q.final_price, q.margin_percent, q.updated_at,
-		       f.id, f.name, f.color
-		FROM quotes q
-		LEFT JOIN quote_filaments qf ON qf.quote_id = q.id
-		LEFT JOIN filaments f ON f.id = qf.filament_id
-		ORDER BY q.updated_at DESC, q.id DESC, qf.id`)
+		SELECT id, name, final_price, margin_percent, updated_at
+		FROM quotes
+		ORDER BY updated_at DESC, id DESC`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []domain.QuoteSummary
-	var seen map[int64]bool // filamentos já vistos no orçamento corrente
+	out := make([]domain.QuoteSummary, 0)
 	for rows.Next() {
-		var (
-			q             domain.QuoteSummary
-			filamentID    sql.NullInt64
-			filamentName  sql.NullString
-			filamentColor sql.NullString
-		)
-		if err := rows.Scan(&q.ID, &q.Name, &q.FinalPrice, &q.MarginPercent, &q.UpdatedAt,
-			&filamentID, &filamentName, &filamentColor); err != nil {
+		var q domain.QuoteSummary
+		if err := rows.Scan(&q.ID, &q.Name, &q.FinalPrice, &q.MarginPercent, &q.UpdatedAt); err != nil {
 			return nil, err
 		}
-		if len(out) == 0 || out[len(out)-1].ID != q.ID {
-			out = append(out, q)
-			seen = make(map[int64]bool)
+		out = append(out, q)
+	}
+	return out, rows.Err()
+}
+
+// ListQuoteFilaments devolve, para os orçamentos pedidos, as cores distintas
+// usadas em cada um, na ordem do primeiro plate que usa cada filamento.
+func (s *Store) ListQuoteFilaments(quoteIDs []int64) ([]domain.QuoteFilaments, error) {
+	if len(quoteIDs) == 0 {
+		return []domain.QuoteFilaments{}, nil
+	}
+	placeholders := make([]string, len(quoteIDs))
+	args := make([]any, len(quoteIDs))
+	for i, id := range quoteIDs {
+		placeholders[i] = "?"
+		args[i] = id
+	}
+	rows, err := s.db.Query(fmt.Sprintf(`
+		SELECT qf.quote_id, f.id, f.name, f.color
+		FROM quote_filaments qf
+		JOIN filaments f ON f.id = qf.filament_id
+		WHERE qf.quote_id IN (%s)
+		ORDER BY qf.quote_id, qf.id`, strings.Join(placeholders, ",")), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]domain.QuoteFilaments, 0)
+	seen := make(map[int64]map[int64]bool)
+	for rows.Next() {
+		var quoteID int64
+		var color domain.QuoteFilamentColor
+		if err := rows.Scan(&quoteID, &color.ID, &color.Name, &color.Color); err != nil {
+			return nil, err
 		}
-		// Orçamento sem filamentos, ou filamento repetido em outro plate.
-		if !filamentID.Valid || seen[filamentID.Int64] {
+		if seen[quoteID] == nil {
+			seen[quoteID] = make(map[int64]bool)
+			out = append(out, domain.QuoteFilaments{QuoteID: quoteID, Filaments: []domain.QuoteFilamentColor{}})
+		}
+		if seen[quoteID][color.ID] {
 			continue
 		}
-		seen[filamentID.Int64] = true
+		seen[quoteID][color.ID] = true
 		last := &out[len(out)-1]
-		last.Filaments = append(last.Filaments, domain.QuoteFilamentColor{
-			ID:    filamentID.Int64,
-			Name:  filamentName.String,
-			Color: filamentColor.String,
-		})
+		last.Filaments = append(last.Filaments, color)
 	}
 	return out, rows.Err()
 }

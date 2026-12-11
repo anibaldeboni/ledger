@@ -152,6 +152,16 @@ assert.doesNotMatch(
 );
 assert.match(
   quotePage,
+  /LedgerService\.ListQuoteFilaments\(visibleIds\)/,
+  "filament colors are loaded only for the visible page",
+);
+assert.doesNotMatch(
+  quotePage,
+  /q\.filaments/,
+  "the quotes list no longer carries filament colors inside each row",
+);
+assert.match(
+  quotePage,
   /inputMode="numeric"[\s\S]*?readOnly[\s\S]*?value=\{count\}/,
   "each order shows its execution count in a read-only input",
 );

@@ -18,6 +18,7 @@ export type {
     QuoteEditor,
     QuoteEditorFilament,
     QuoteFilamentColor,
+    QuoteFilaments,
     QuoteFixedCost,
     QuoteOption,
     QuoteSummary,
