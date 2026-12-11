@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -1295,8 +1296,14 @@ func TestProductionDownMigrationRemovesOnlyProductionData(t *testing.T) {
 		"migrations/000002_production_kanban.down.sql",
 	}
 	// The table rebuild in 000004 needs foreign keys disabled, as the migration
-	// runner does for every migration.
-	if _, err := s.db.Exec(`PRAGMA foreign_keys=OFF`); err != nil {
+	// runner does for every migration. All down scripts run on one connection so
+	// the pragma and the statements share the same session.
+	conn, err := s.db.Conn(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(context.Background(), `PRAGMA foreign_keys=OFF`); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range downs {
@@ -1304,7 +1311,7 @@ func TestProductionDownMigrationRemovesOnlyProductionData(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.db.Exec(string(down)); err != nil {
+		if _, err := conn.ExecContext(context.Background(), string(down)); err != nil {
 			t.Fatalf("%s failed: %v", name, err)
 		}
 	}
