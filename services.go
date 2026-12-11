@@ -97,10 +97,8 @@ func (s *LedgerService) ImportSpoolman(url string) (int, error) {
 		return 0, err
 	}
 	filaments := spoolman.Filaments(spools)
-	for i := range filaments {
-		if err := s.store.SaveFilament(&filaments[i]); err != nil {
-			return 0, err
-		}
+	if err := s.store.SaveFilaments(filaments); err != nil {
+		return 0, err
 	}
 	return len(filaments), nil
 }

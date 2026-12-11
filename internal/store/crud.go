@@ -106,8 +106,33 @@ func (s *Store) ListFilaments() ([]domain.Filament, error) {
 // SaveFilament insere (ID=0) ou atualiza; filamentos do Spoolman fazem upsert
 // por spoolman_id.
 func (s *Store) SaveFilament(f *domain.Filament) error {
+	return saveFilament(s.db, f)
+}
+
+// SaveFilaments grava vários filamentos numa única transação, mantendo a mesma
+// semântica de SaveFilament (inclusive o upsert por spoolman_id).
+func (s *Store) SaveFilaments(filaments []domain.Filament) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for i := range filaments {
+		if err := saveFilament(tx, &filaments[i]); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// execer é implementado por *sql.DB e *sql.Tx.
+type execer interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
+func saveFilament(db execer, f *domain.Filament) error {
 	if f.SpoolmanID != nil {
-		_, err := s.db.Exec(`
+		_, err := db.Exec(`
 			INSERT INTO filaments (name, material, color, price_per_kg, source, spoolman_id) VALUES (?,?,?,?,?,?)
 			ON CONFLICT(spoolman_id) DO UPDATE SET
 				name=excluded.name, material=excluded.material, color=excluded.color,
@@ -116,7 +141,7 @@ func (s *Store) SaveFilament(f *domain.Filament) error {
 		return err
 	}
 	if f.ID == 0 {
-		res, err := s.db.Exec(`INSERT INTO filaments (name, material, color, price_per_kg, source) VALUES (?,?,?,?,?)`,
+		res, err := db.Exec(`INSERT INTO filaments (name, material, color, price_per_kg, source) VALUES (?,?,?,?,?)`,
 			f.Name, f.Material, f.Color, f.PricePerKg, f.Source)
 		if err != nil {
 			return err
@@ -124,7 +149,7 @@ func (s *Store) SaveFilament(f *domain.Filament) error {
 		f.ID, _ = res.LastInsertId()
 		return nil
 	}
-	_, err := s.db.Exec(`UPDATE filaments SET name=?, material=?, color=?, price_per_kg=? WHERE id=?`,
+	_, err := db.Exec(`UPDATE filaments SET name=?, material=?, color=?, price_per_kg=? WHERE id=?`,
 		f.Name, f.Material, f.Color, f.PricePerKg, f.ID)
 	return err
 }
