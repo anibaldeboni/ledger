@@ -77,4 +77,28 @@ assert.match(
   "changing the language persists it",
 );
 
+const settingsOf = (locale: (typeof localeNames)[number]) =>
+  catalogs[locale].settings as {
+    back: string;
+    hub: Record<string, string>;
+  };
+
+for (const locale of localeNames) {
+  const settings = settingsOf(locale);
+  assert.equal(typeof settings.back, "string", `${locale} must translate the settings back label`);
+  assert.equal(
+    typeof settings.hub.spoolmanConfigured,
+    "string",
+    `${locale} must translate the Spoolman status`,
+  );
+  assert.equal(
+    typeof settings.hub.printersNone,
+    "string",
+    `${locale} must translate the printers summary`,
+  );
+}
+assert.equal(settingsOf("pt-BR").hub.printersNone, "Nenhuma impressora cadastrada");
+assert.equal(settingsOf("en").hub.spoolmanConfigured, "Configured");
+assert.equal(settingsOf("es").hub.spoolmanUnconfigured, "Sin configurar");
+
 console.log("i18n resources and currency formatting passed");
