@@ -3,10 +3,13 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	_ "modernc.org/sqlite"
 )
@@ -25,7 +28,12 @@ func open(path string, migrations fs.FS) (*Store, error) {
 			return nil, fmt.Errorf("criar diretório do banco: %w", err)
 		}
 	}
-	dsn := fmt.Sprintf("file:%s?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", path)
+	if err := migrateDatabaseFile(path); err != nil {
+		return nil, err
+	}
+	// WAL permite leitores concorrentes com um único escritor; NORMAL reduz o
+	// custo de fsync por transação. O busy_timeout serializa escritas concorrentes.
+	dsn := fmt.Sprintf("file:%s?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)", path)
 	if err := applyMigrations(dsn, migrations); err != nil {
 		return nil, fmt.Errorf("migrar schema: %w", err)
 	}
@@ -33,9 +41,88 @@ func open(path string, migrations fs.FS) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("abrir banco: %w", err)
 	}
-	// Uma conexão serializa os acessos e evita SQLITE_BUSY num app desktop.
-	db.SetMaxOpenConns(1)
+	// O WAL permite que as listagens concorrentes do frontend leiam em paralelo;
+	// escritas continuam serializadas pelo próprio SQLite.
+	db.SetMaxOpenConns(4)
+	db.SetMaxIdleConns(4)
 	return &Store{db: db}, nil
+}
+
+// migrateDatabaseFile converte um banco existente para WAL de forma transparente:
+// faz uma cópia de segurança e troca o journal mode uma única vez, antes de
+// qualquer migração de schema. Bancos novos e já convertidos não são alterados.
+func migrateDatabaseFile(path string) error {
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspecionar banco: %w", err)
+	}
+	if info.Size() == 0 {
+		return nil
+	}
+
+	db, err := sql.Open("sqlite", fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)", path))
+	if err != nil {
+		return fmt.Errorf("abrir banco para migrar journal: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	defer db.Close()
+
+	var mode string
+	if err := db.QueryRow(`PRAGMA journal_mode`).Scan(&mode); err != nil {
+		return fmt.Errorf("ler journal mode: %w", err)
+	}
+	if strings.EqualFold(mode, "wal") {
+		return nil
+	}
+
+	if err := backupDatabaseFile(path); err != nil {
+		return fmt.Errorf("backup do banco antes de migrar para WAL: %w", err)
+	}
+	if err := db.QueryRow(`PRAGMA journal_mode=WAL`).Scan(&mode); err != nil {
+		return fmt.Errorf("migrar banco para WAL: %w", err)
+	}
+	if !strings.EqualFold(mode, "wal") {
+		return fmt.Errorf("banco não entrou em modo WAL (journal_mode=%q)", mode)
+	}
+	return nil
+}
+
+// backupDatabaseFile copia o banco antes da conversão para WAL. A primeira
+// cópia é preservada; execuções seguintes não a substituem.
+func backupDatabaseFile(path string) (err error) {
+	backup := path + ".bak"
+	if _, statErr := os.Stat(backup); statErr == nil {
+		return nil
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		return statErr
+	}
+
+	src, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+
+	tmp := backup + ".tmp"
+	dst, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, copyErr := io.Copy(dst, src)
+	syncErr := dst.Sync()
+	closeErr := dst.Close()
+	if copyErr != nil || syncErr != nil || closeErr != nil {
+		os.Remove(tmp)
+		return errors.Join(copyErr, syncErr, closeErr)
+	}
+	if err := os.Rename(tmp, backup); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }

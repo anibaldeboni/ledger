@@ -1,0 +1,48 @@
+# Feature: store-performance
+
+Implement the seven store optimizations from the loading-slowness audit (P1-P7), keeping every user-visible behavior and migrating existing databases transparently.
+
+Branch: `perf/store-performance` · Delivery: `ask-on-risk` (forecast ~950 authored lines, 7 work-unit commits; push/PR remain the user's decision) · Test runner: `make test`; focused: `go test ./internal/store/ ./...` and `cd frontend && npm run test:quotes && npm run test:production-board && npm run build`; bindings: `wails3 task generate:bindings`.
+
+## Specs
+
+- **S1 — Transparent database-file migration (P1).** Opening an existing database in rollback-journal mode creates a one-time backup at `<db>.bak` (first copy preserved), converts the file to WAL before any schema migration, and leaves fresh, empty, or already-WAL databases untouched. The app pool allows concurrent readers (WAL) while writes stay serialized by SQLite. User quote: "gostaria que a app migração o arquivo de banco de dados de forma transparente para o usuário".
+- **S2 — Batched Spoolman import (P2).** The import writes every filament in a single transaction; manual and `spoolman_id` upsert semantics, assigned IDs, and error behavior stay identical to repeated `SaveFilament` calls.
+- **S3 — Light quote-order usage for the Quotes popover (P3).** The Quotes screen no longer loads `ListProductionOrders` for the per-row popover. A dedicated query returns only open orders with the ticket count for the selected quote; it loads on open and reloads after add/remove, and creating an order still adds the quote.
+- **S4 — Light quote options for the production board (P4).** The board and its add-ticket picker load only quote `id`/`name` (same `updated_at` ordering), not full quote summaries with filaments.
+- **S5 — Quotes list without the filament join (P5).** `ListQuotes` returns only quote rows. Filament colors for the visible page are fetched separately, preserving client-side search/sort/pagination, per-quote deduplication, plate order, and the tooltip's full name list.
+- **S6 — Child/FK indexes (P6).** Migration 8 adds indexes for `quote_filaments(filament_id)`, `quote_fixed_costs(category_id)`, `quotes(printer_id)`, `quotes(tariff_id)`, and `production_tickets(column_id)`; the down migration removes them.
+- **S7 — Batched quote calculation and inserts (P7).** `CalculateQuote` resolves all filament prices and category names with one query per collection instead of one per row, keeping the existing error messages; `SaveQuote` prepares its inserts once inside the transaction. `GetQuote` stays as three indexed point queries (a join would multiply rows for no measurable gain).
+- **S8 — Behavior preserved and proven.** Calculation results, margin/price derivation, delete guards, production board/report data, quote ordering, locale-aware client sorting/search, and API shapes used by the UI keep working. Existing tests that pin changed structure are updated intentionally; new tests pin the new queries. `go test ./...`, the frontend suites, `npm run build`, and the Wails bindings generation pass.
+
+## Tasks
+
+- [x] T1 — S1 — inline — transparent WAL migration, `<db>.bak`, `synchronous=NORMAL`, pool 4, tests, README. (commit pending)
+- [ ] T2 — S2 — inline — `Store.SaveFilaments` in one transaction + `ImportSpoolman` uses it + tests.
+- [ ] T3 — S3 — inline — `ListQuoteOrderUsage` + service + Quotes popover lazy load + scenario test updates.
+- [ ] T4 — S4 — inline — `QuoteOption` + `ListQuoteOptions` + board/lane + bindings + tests.
+- [ ] T5 — S5 — inline — light `ListQuotes` + `ListQuoteFilaments` + per-page colors + tests.
+- [ ] T6 — S6 — inline — migration `000008` up/down + version/index tests.
+- [ ] T7 — S7 — inline — batched `CalculateQuote`, prepared inserts in `SaveQuote`, error tests.
+- [ ] T8 — S8 — inline — bindings, `make test`, independent verification, native review.
+
+## Log
+
+### L1 — 2026-12-11 — User request (verbatim)
+
+```text
+gostaria que a app migração o arquivo de banco de dados de forma transparente para o usuário
+```
+
+### L2 — 2026-12-11 — User request (verbatim)
+
+```text
+Gere o plano para implementar p1 a p7 e faça a implementação na sequência
+```
+
+### L3 — 2026-12-11 — Decisions
+
+- P1 was already implemented before this branch; T1 only needs its verification/commit.
+- P3 and P5 share the Quotes screen but stay separate work units so each behavior is reviewable alone.
+- P5 keeps search/sort/pagination on the client because name sorting is locale-aware; the heavy part removed is the full-list filament join and the repeated per-quote rows.
+- P7 leaves `GetQuote` on its three indexed point queries; a join would multiply quote rows and add no measurable win.

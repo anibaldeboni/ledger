@@ -10,7 +10,9 @@ cadastros persistentes em SQLite e integração com o [Spoolman](https://donkie.
 - SQLite via [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite) (sem cgo)
 - React + TypeScript + Vite
 
-O banco fica em `$XDG_DATA_HOME/ledger/ledger.db` (criado no primeiro uso).
+O banco fica em `$XDG_DATA_HOME/ledger/ledger.db` (criado no primeiro uso). Na
+primeira abertura de uma versão nova, o app migra o schema e o journal mode
+(WAL) automaticamente; o arquivo anterior é preservado em `ledger.db.bak`.
 
 ## Desenvolvimento
 

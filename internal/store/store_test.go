@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -84,6 +85,107 @@ func TestOpenAcceptsAlreadyAppliedMigrations(t *testing.T) {
 		t.Fatalf("Open failed when all migrations were already applied: %v", err)
 	}
 	t.Cleanup(func() { second.Close() })
+}
+
+func journalMode(t *testing.T, db *sql.DB) string {
+	t.Helper()
+	var mode string
+	if err := db.QueryRow(`PRAGMA journal_mode`).Scan(&mode); err != nil {
+		t.Fatal(err)
+	}
+	return strings.ToLower(mode)
+}
+
+func TestOpenMigratesExistingDatabaseToWALTransparently(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "legacy.db")
+	legacyDB, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = legacyDB.Exec(`
+		CREATE TABLE printers (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+		INSERT INTO printers (id, name) VALUES (1, 'Impressora legada');
+	`)
+	if err != nil {
+		legacyDB.Close()
+		t.Fatal(err)
+	}
+	if mode := journalMode(t, legacyDB); mode != "delete" {
+		legacyDB.Close()
+		t.Fatalf("legacy journal mode = %q, want delete", mode)
+	}
+	if err := legacyDB.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := journalMode(t, s.db); mode != "wal" {
+		t.Fatalf("journal mode after Open = %q, want wal", mode)
+	}
+	var name string
+	if err := s.db.QueryRow(`SELECT name FROM printers WHERE id = 1`).Scan(&name); err != nil {
+		t.Fatal(err)
+	}
+	if name != "Impressora legada" {
+		t.Fatalf("data changed during the WAL migration: name=%q", name)
+	}
+
+	backup := path + ".bak"
+	backupInfo, err := os.Stat(backup)
+	if err != nil {
+		t.Fatalf("transparent migration did not create a backup: %v", err)
+	}
+	backupDB, err := sql.Open("sqlite", "file:"+backup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var backupName string
+	if err := backupDB.QueryRow(`SELECT name FROM printers WHERE id = 1`).Scan(&backupName); err != nil {
+		backupDB.Close()
+		t.Fatalf("backup is not a readable database copy: %v", err)
+	}
+	if err := backupDB.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if backupName != "Impressora legada" {
+		t.Fatalf("backup lost data: name=%q", backupName)
+	}
+
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { reopened.Close() })
+	after, err := os.Stat(backup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.ModTime() != backupInfo.ModTime() || after.Size() != backupInfo.Size() {
+		t.Fatal("reopening an already migrated database replaced the backup")
+	}
+}
+
+func TestOpenCreatesNewDatabaseInWALMode(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "new.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+
+	if mode := journalMode(t, s.db); mode != "wal" {
+		t.Fatalf("new database journal mode = %q, want wal", mode)
+	}
+	if _, err := os.Stat(path + ".bak"); !os.IsNotExist(err) {
+		t.Fatalf("new database should not get a backup, stat err = %v", err)
+	}
 }
 
 func TestOpenReturnsMigrationFailureWithoutChangingData(t *testing.T) {
