@@ -22,6 +22,7 @@ import {
   legacyPricing,
   pricingMissing,
   pricingWithChannel,
+  pricingWithProfile,
   pricingWithRate,
 } from "../../src/lib/fiscal.ts";
 
@@ -199,6 +200,30 @@ assert.equal(hasPricingSnapshot(taxesOffDirectFailure), true, "falha/frete/NCM m
 
 assert.equal(hasPricingSnapshot(complete), true);
 assert.equal(hasPricingSnapshot(null), false);
+
+// --- Orçamento legado herda o perfil atual -------------------------------------
+
+const meiProfile = profile({ regime: MEI, dasMonthlyMei: 76, productiveHoursMonth: 160 });
+const perQuoteLegacy: PricingSnapshot = {
+  ...legacyPricing(),
+  failureRate: 0.05,
+  ncm: "3926.90.90",
+  ncmReduction: NCM_STANDARD,
+};
+const inherited = pricingWithProfile(perQuoteLegacy, meiProfile, rates);
+assert.equal(inherited.regime, MEI, "legado herda o regime do perfil");
+assert.equal(inherited.dasMonthlyMei, 76);
+assert.equal(inherited.productiveHoursMonth, 160);
+assert.equal(inherited.taxesEnabled, false, "herança não liga impostos sozinha");
+assert.equal(inherited.failureRate, 0.05, "falha do orçamento é preservada");
+assert.equal(inherited.ncm, "3926.90.90");
+assert.equal(inherited.ncmReduction, NCM_STANDARD);
+assert.equal(inherited.channel.id, 0);
+assert.deepEqual(
+  pricingMissing({ ...inherited, taxesEnabled: true }),
+  [],
+  "legado com perfil completo não pede configuração",
+);
 
 // Híbrido só conta quando impostos + Simples + flag estão ativos.
 assert.equal(hybridActive({ ...backendLegacy, taxesEnabled: false, regime: SIMPLES, hybridEnabled: true }), false);

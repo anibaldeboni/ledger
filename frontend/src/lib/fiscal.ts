@@ -143,6 +143,23 @@ export function defaultPricing(profile: FiscalProfile, rates: FiscalRate[]): Pri
   };
 }
 
+/** Herda os dados fiscais do perfil atual num snapshot sem regime (legado). */
+export function pricingWithProfile(
+  pricing: PricingSnapshot,
+  profile: FiscalProfile,
+  rates: FiscalRate[],
+): PricingSnapshot {
+  const base = defaultPricing(profile, rates);
+  return {
+    ...base,
+    taxesEnabled: pricing.taxesEnabled,
+    failureRate: pricing.failureRate,
+    ncm: pricing.ncm,
+    ncmReduction: pricing.ncmReduction,
+    channel: pricing.channel,
+  };
+}
+
 /** Snapshot de orçamentos antigos, sem impostos e sem canal. */
 export function legacyPricing(): PricingSnapshot {
   return {

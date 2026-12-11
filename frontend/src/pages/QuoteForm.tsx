@@ -65,6 +65,7 @@ import {
   legacyPricing,
   pricingMissing,
   pricingWithChannel,
+  pricingWithProfile,
   pricingWithRate,
 } from "../lib/fiscal";
 import { brl, parseNum, pct } from "../lib/format";
@@ -512,7 +513,14 @@ export default function QuoteForm({
   }
 
   function changeTaxes(checked: boolean) {
-    setPricing((current) => (current ? { ...current, taxesEnabled: checked } : current));
+    setPricing((current) => {
+      if (!current) return current;
+      // Snapshot legado não tem dados fiscais: herda o perfil atual.
+      if (checked && !current.regime && profile) {
+        return { ...pricingWithProfile(current, profile, rates), taxesEnabled: true };
+      }
+      return { ...current, taxesEnabled: checked };
+    });
   }
 
   function selectChannel(id: number) {
