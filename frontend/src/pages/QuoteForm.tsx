@@ -9,10 +9,14 @@ import {
   type QuoteEditor,
   type Tariff,
 } from "../../bindings/ledger/internal/domain/models";
-import { PageHeader } from "../components/page-header";
 import { ColorSwatch } from "../components/color-swatch";
+import { ErrorBanner } from "../components/error-banner";
 import { FilamentColors } from "../components/filament-colors";
 import { IconButton } from "../components/icon-button";
+import { Page, PageSection } from "../components/page";
+import { PageHeader } from "../components/page-header";
+import { StatusText } from "../components/status-text";
+import { TableSurface } from "../components/table-surface";
 import { Button } from "../components/ui/button";
 import {
   Card,
@@ -28,7 +32,6 @@ import {
 } from "../components/ui/collapsible";
 import {
   Field,
-  FieldError,
   FieldGroup,
   FieldLabel,
 } from "../components/ui/field";
@@ -38,6 +41,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "../components/ui/popover";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { NativeSelect } from "../components/ui/native-select";
 import { brl, parseNum } from "../lib/format";
@@ -426,8 +437,8 @@ export default function QuoteForm({
         : null;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4">
+    <Page>
+      <PageSection>
         <Button
           type="button"
           variant="ghost"
@@ -447,15 +458,15 @@ export default function QuoteForm({
           }
           description={t("quoteForm.description")}
         />
-      </div>
+      </PageSection>
 
-      {lists.error ? <FieldError>{lists.error}</FieldError> : null}
-      {editing.error ? <FieldError>{editing.error}</FieldError> : null}
-      {actionError ? <FieldError>{actionError}</FieldError> : null}
-      {calcError ? <FieldError>{calcError}</FieldError> : null}
+      {lists.error ? <ErrorBanner>{lists.error}</ErrorBanner> : null}
+      {editing.error ? <ErrorBanner>{editing.error}</ErrorBanner> : null}
+      {actionError ? <ErrorBanner>{actionError}</ErrorBanner> : null}
+      {calcError ? <ErrorBanner>{calcError}</ErrorBanner> : null}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
-        <div className="min-w-0 space-y-5">
+        <div className="flex min-w-0 flex-col gap-5">
           <Card>
             <CardHeader>
               <CardTitle>{t("quoteForm.sections.setup")}</CardTitle>
@@ -468,7 +479,6 @@ export default function QuoteForm({
                   </FieldLabel>
                   <Input
                     id="quote-name"
-                    className="h-11"
                     value={name}
                     placeholder={t("quoteForm.placeholders.quoteName")}
                     onChange={(e) => setName(e.target.value)}
@@ -517,133 +527,141 @@ export default function QuoteForm({
               <CardTitle>{t("quoteForm.sections.filaments")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="overflow-hidden rounded-lg border border-border">
-                <div className="hidden gap-3 border-b border-border bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_7rem_7rem_2.75rem]">
-                  <span>{t("quoteForm.fields.filament")}</span>
-                  <span>{t("quoteForm.fields.duration")}</span>
-                  <span>{t("quoteForm.fields.weight")}</span>
-                  <span className="sr-only">
-                    {t("quoteForm.removeFilament")}
-                  </span>
-                </div>
-                {plates.map((p, i) => {
-                  const fil = filById.get(p.filamentId);
-                  const printTimeValid = isValidPrintDuration(p.time);
-                  const rowTouched =
-                    p.filamentId !== 0 || p.time !== "" || p.weight !== "";
-                  const invalidTime = p.time !== "" && !printTimeValid;
-                  const invalidWeight =
-                    p.weight !== "" && (parseNum(p.weight) ?? 0) <= 0;
-                  return (
-                    <div
-                      className="grid gap-3 border-b border-border px-3 py-3 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_2.75rem] sm:items-center"
-                      key={i}
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <ColorSwatch color={fil?.color} />
-                        <NativeSelect
-                          id={`quote-filament-${i}`}
-                          aria-label={`${t("quoteForm.fields.filament")} ${i + 1}`}
-                          aria-invalid={rowTouched && p.filamentId === 0}
-                          value={p.filamentId}
-                          onChange={(e) =>
-                            setPlates((ps) =>
-                              ps.map((row, j) =>
-                                j === i
-                                  ? {
-                                      ...row,
-                                      filamentId: Number(e.target.value),
-                                    }
-                                  : row,
-                              ),
-                            )
-                          }
-                        >
-                          <option value={0}>
-                            {t("quoteForm.options.chooseFilament")}
-                          </option>
-                          {filaments.map((f: Filament) => (
-                            <option key={f.id} value={f.id}>
-                              {f.name}
-                              {f.material ? ` · ${f.material}` : ""} ·{" "}
-                              {brl(f.pricePerKg, locale)}/kg
-                            </option>
-                          ))}
-                        </NativeSelect>
-                      </div>
-                      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] gap-2 sm:contents">
-                        <Tooltip>
-                          <TooltipTrigger asChild>
+              <TableSurface className="overflow-hidden">
+                <Table className="min-w-[44rem]">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("quoteForm.fields.filament")}</TableHead>
+                      <TableHead className="w-32">{t("quoteForm.fields.duration")}</TableHead>
+                      <TableHead className="w-32">{t("quoteForm.fields.weight")}</TableHead>
+                      <TableHead className="w-14" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {plates.map((p, i) => {
+                      const fil = filById.get(p.filamentId);
+                      const printTimeValid = isValidPrintDuration(p.time);
+                      const rowTouched =
+                        p.filamentId !== 0 || p.time !== "" || p.weight !== "";
+                      const invalidTime = p.time !== "" && !printTimeValid;
+                      const invalidWeight =
+                        p.weight !== "" && (parseNum(p.weight) ?? 0) <= 0;
+                      return (
+                        <TableRow key={i}>
+                          <TableCell className="whitespace-normal">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <ColorSwatch color={fil?.color} />
+                              <NativeSelect
+                                id={`quote-filament-${i}`}
+                                aria-label={`${t("quoteForm.fields.filament")} ${i + 1}`}
+                                aria-invalid={rowTouched && p.filamentId === 0}
+                                value={p.filamentId}
+                                onChange={(e) =>
+                                  setPlates((ps) =>
+                                    ps.map((row, j) =>
+                                      j === i
+                                        ? {
+                                            ...row,
+                                            filamentId: Number(e.target.value),
+                                          }
+                                        : row,
+                                    ),
+                                  )
+                                }
+                              >
+                                <option value={0}>
+                                  {t("quoteForm.options.chooseFilament")}
+                                </option>
+                                {filaments.map((f: Filament) => (
+                                  <option key={f.id} value={f.id}>
+                                    {f.name}
+                                    {f.material ? ` · ${f.material}` : ""} ·{" "}
+                                    {brl(f.pricePerKg, locale)}/kg
+                                  </option>
+                                ))}
+                              </NativeSelect>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Input
+                                  id={`quote-duration-${i}`}
+                                  aria-label={`${t("quoteForm.fields.duration")} ${i + 1}`}
+                                  aria-invalid={invalidTime}
+                                  value={p.time}
+                                  placeholder="1h57m"
+                                  spellCheck={false}
+                                  onChange={(e) =>
+                                    setPlates((ps) =>
+                                      ps.map((row, j) =>
+                                        j === i
+                                          ? { ...row, time: e.target.value }
+                                          : row,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </TooltipTrigger>
+                              <TooltipContent>{t("quoteForm.printTimeHint")}</TooltipContent>
+                            </Tooltip>
+                          </TableCell>
+                          <TableCell>
                             <Input
-                              id={`quote-duration-${i}`}
-                              className="h-11"
-                              aria-label={`${t("quoteForm.fields.duration")} ${i + 1}`}
-                              aria-invalid={invalidTime}
-                              value={p.time}
-                              placeholder="1h57m"
-                              spellCheck={false}
+                              id={`quote-weight-${i}`}
+                              inputMode="decimal"
+                              aria-label={`${t("quoteForm.fields.weight")} ${i + 1}`}
+                              aria-invalid={invalidWeight}
+                              value={p.weight}
+                              placeholder="35"
                               onChange={(e) =>
                                 setPlates((ps) =>
                                   ps.map((row, j) =>
                                     j === i
-                                      ? { ...row, time: e.target.value }
+                                      ? { ...row, weight: e.target.value }
                                       : row,
                                   ),
                                 )
                               }
                             />
-                          </TooltipTrigger>
-                          <TooltipContent>{t("quoteForm.printTimeHint")}</TooltipContent>
-                        </Tooltip>
-                        <Input
-                          id={`quote-weight-${i}`}
-                          className="h-11"
-                          inputMode="decimal"
-                          aria-label={`${t("quoteForm.fields.weight")} ${i + 1}`}
-                          aria-invalid={invalidWeight}
-                          value={p.weight}
-                          placeholder="35"
-                          onChange={(e) =>
-                            setPlates((ps) =>
-                              ps.map((row, j) =>
-                                j === i
-                                  ? { ...row, weight: e.target.value }
-                                  : row,
-                              ),
-                            )
-                          }
-                        />
-                        <IconButton
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex justify-end">
+                              <IconButton
+                                type="button"
+                                variant="destructive"
+                                size="icon-lg"
+                                label={`${t("quoteForm.removeFilament")} ${i + 1}`}
+                                onClick={() =>
+                                  setPlates((ps) => ps.filter((_, j) => j !== i))
+                                }
+                              >
+                                <Trash2 aria-hidden="true" />
+                              </IconButton>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={4} className="p-3">
+                        <Button
                           type="button"
-                          variant="destructive"
-                          size="icon-lg"
-                          className="size-11"
-                          label={`${t("quoteForm.removeFilament")} ${i + 1}`}
+                          variant="outline"
+                          size="lg"
+                          className="w-full"
                           onClick={() =>
-                            setPlates((ps) => ps.filter((_, j) => j !== i))
+                            setPlates((ps) => [...ps, { ...emptyPlate }])
                           }
                         >
-                          <Trash2 aria-hidden="true" />
-                        </IconButton>
-                      </div>
-                    </div>
-                  );
-                })}
-                <div className="p-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="lg"
-                    className="min-h-11 w-full"
-                    onClick={() =>
-                      setPlates((ps) => [...ps, { ...emptyPlate }])
-                    }
-                  >
-                    <Plus aria-hidden="true" />
-                    {t("quoteForm.addFilament")}
-                  </Button>
-                </div>
-              </div>
+                          <Plus data-icon="inline-start" aria-hidden="true" />
+                          {t("quoteForm.addFilament")}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </TableSurface>
               {plates.length === 0 ? (
                 <p className="mt-2 text-sm text-muted-foreground">
                   {t("quoteForm.needFilament")}
@@ -656,83 +674,92 @@ export default function QuoteForm({
             <CardHeader>
               <CardTitle>{t("quoteForm.sections.fixedCosts")}</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="overflow-hidden rounded-lg border border-border">
-                <div className="hidden gap-3 border-b border-border bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_8rem_2.75rem]">
-                  <span>{t("quoteForm.fields.category")}</span>
-                  <span>{t("quoteForm.fields.fixedCost")}</span>
-                  <span className="sr-only">{t("quoteForm.removeCost")}</span>
-                </div>
-                {fixed.map((f, i) => (
-                  <div
-                    className="grid gap-3 border-b border-border px-3 py-3 sm:grid-cols-[minmax(0,1fr)_8rem_2.75rem] sm:items-center"
-                    key={i}
-                  >
-                    <NativeSelect
-                      id={`quote-category-${i}`}
-                      aria-label={`${t("quoteForm.fields.category")} ${i + 1}`}
-                      value={f.categoryId}
-                      onChange={(e) =>
-                        pickCategory(i, Number(e.target.value))
-                      }
-                    >
-                      <option value={0}>
-                        {t("quoteForm.options.chooseCategory")}
-                      </option>
-                      {categories.map((c: CostCategory) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                    <div className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2 sm:contents">
-                      <Input
-                        id={`quote-fixed-cost-${i}`}
-                        className="h-11"
-                        inputMode="decimal"
-                        aria-label={`${t("quoteForm.fields.fixedCost")} ${i + 1}`}
-                        value={f.value}
-                        placeholder="0"
-                        onChange={(e) =>
-                          setFixed((fs) =>
-                            fs.map((row, j) =>
-                              j === i
-                                ? { ...row, value: e.target.value }
-                                : row,
-                            ),
-                          )
-                        }
-                      />
-                      <IconButton
-                        type="button"
-                        variant="destructive"
-                        size="icon-lg"
-                        className="size-11"
-                        label={`${t("quoteForm.removeCost")} ${i + 1}`}
-                        onClick={() =>
-                          setFixed((fs) => fs.filter((_, j) => j !== i))
-                        }
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </IconButton>
-                    </div>
-                  </div>
-                ))}
-                <div className="p-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="lg"
-                    className="min-h-11 w-full"
-                    onClick={() =>
-                      setFixed((fs) => [...fs, { categoryId: 0, value: "" }])
-                    }
-                  >
-                    <Plus aria-hidden="true" />
-                    {t("quoteForm.addCost")}
-                  </Button>
-                </div>
-              </div>
+            <CardContent className="flex flex-col gap-4">
+              <TableSurface className="overflow-hidden">
+                <Table className="min-w-[34rem]">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("quoteForm.fields.category")}</TableHead>
+                      <TableHead className="w-32">{t("quoteForm.fields.fixedCost")}</TableHead>
+                      <TableHead className="w-14" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {fixed.map((f, i) => (
+                      <TableRow key={i}>
+                        <TableCell className="whitespace-normal">
+                          <NativeSelect
+                            id={`quote-category-${i}`}
+                            aria-label={`${t("quoteForm.fields.category")} ${i + 1}`}
+                            value={f.categoryId}
+                            onChange={(e) =>
+                              pickCategory(i, Number(e.target.value))
+                            }
+                          >
+                            <option value={0}>
+                              {t("quoteForm.options.chooseCategory")}
+                            </option>
+                            {categories.map((c: CostCategory) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </NativeSelect>
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            id={`quote-fixed-cost-${i}`}
+                            inputMode="decimal"
+                            aria-label={`${t("quoteForm.fields.fixedCost")} ${i + 1}`}
+                            value={f.value}
+                            placeholder="0"
+                            onChange={(e) =>
+                              setFixed((fs) =>
+                                fs.map((row, j) =>
+                                  j === i
+                                    ? { ...row, value: e.target.value }
+                                    : row,
+                                ),
+                              )
+                            }
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex justify-end">
+                            <IconButton
+                              type="button"
+                              variant="destructive"
+                              size="icon-lg"
+                              label={`${t("quoteForm.removeCost")} ${i + 1}`}
+                              onClick={() =>
+                                setFixed((fs) => fs.filter((_, j) => j !== i))
+                              }
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </IconButton>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={3} className="p-3">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="lg"
+                          className="w-full"
+                          onClick={() =>
+                            setFixed((fs) => [...fs, { categoryId: 0, value: "" }])
+                          }
+                        >
+                          <Plus data-icon="inline-start" aria-hidden="true" />
+                          {t("quoteForm.addCost")}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </TableSurface>
 
               <Collapsible open={newCatOpen} onOpenChange={setNewCatOpen}>
                 <CollapsibleTrigger asChild>
@@ -740,7 +767,7 @@ export default function QuoteForm({
                     type="button"
                     variant="outline"
                     size="lg"
-                    className="min-h-11 w-full justify-between [&[data-state=open]_svg]:rotate-180 sm:w-auto"
+                    className="w-full justify-between [&[data-state=open]_svg]:rotate-180 sm:w-auto"
                   >
                     {t("quoteForm.fields.newCategory")}
                     <ChevronDown
@@ -757,7 +784,6 @@ export default function QuoteForm({
                       </FieldLabel>
                       <Input
                         id="quote-new-category"
-                        className="h-11"
                         value={newCat.name}
                         placeholder={t("quoteForm.placeholders.newCategory")}
                         onChange={(e) =>
@@ -771,7 +797,6 @@ export default function QuoteForm({
                       </FieldLabel>
                       <Input
                         id="quote-new-category-value"
-                        className="h-11"
                         inputMode="decimal"
                         value={newCat.value}
                         placeholder="0"
@@ -784,7 +809,6 @@ export default function QuoteForm({
                       type="button"
                       variant="outline"
                       size="lg"
-                      className="min-h-11"
                       onClick={createCategory}
                       disabled={!newCat.name.trim() || busy}
                     >
@@ -808,7 +832,6 @@ export default function QuoteForm({
                   </FieldLabel>
                   <Input
                     id="quote-margin"
-                    className="h-11"
                     inputMode="decimal"
                     value={margin}
                     placeholder={t("quoteForm.placeholders.margin")}
@@ -825,7 +848,6 @@ export default function QuoteForm({
                   </FieldLabel>
                   <Input
                     id="quote-adjusted-price"
-                    className="h-11"
                     inputMode="decimal"
                     value={adjustedPrice}
                     placeholder={t("quoteForm.placeholders.adjustedPrice")}
@@ -851,14 +873,9 @@ export default function QuoteForm({
                 </CardAction>
               ) : null}
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="flex flex-col gap-4">
               {calculating ? (
-                <p
-                  className="text-xs text-muted-foreground"
-                  role="status"
-                >
-                  {t("quoteForm.summary.calculating")}
-                </p>
+                <StatusText code="info">{t("quoteForm.summary.calculating")}</StatusText>
               ) : null}
               <CostBreakdown
                 result={result}
@@ -875,7 +892,7 @@ export default function QuoteForm({
                 type="button"
                 variant="cta"
                 size="lg"
-                className="min-h-11 w-full"
+                className="w-full"
                 disabled={!canSave || busy}
                 onClick={save}
               >
@@ -886,7 +903,7 @@ export default function QuoteForm({
         </aside>
       </div>
 
-      <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 xl:hidden">
+      <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 print:hidden xl:hidden">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-xs text-muted-foreground">
@@ -902,7 +919,6 @@ export default function QuoteForm({
                 type="button"
                 variant="outline"
                 size="lg"
-                className="min-h-11"
               >
                 {t("quoteForm.summary.title")}
               </Button>
@@ -913,9 +929,7 @@ export default function QuoteForm({
               className="w-80 max-w-[calc(100vw-2rem)]"
             >
               {calculating ? (
-                <p className="text-xs text-muted-foreground" role="status">
-                  {t("quoteForm.summary.calculating")}
-                </p>
+                <StatusText code="info">{t("quoteForm.summary.calculating")}</StatusText>
               ) : null}
               <CostBreakdown
                 result={result}
@@ -934,7 +948,6 @@ export default function QuoteForm({
             type="button"
             variant="cta"
             size="lg"
-            className="min-h-11"
             disabled={!canSave || busy}
             onClick={save}
           >
@@ -942,6 +955,6 @@ export default function QuoteForm({
           </Button>
         </div>
       </div>
-    </div>
+    </Page>
   );
 }
