@@ -286,6 +286,8 @@
   },
   "quotes": {
     "title": "Quotes",
+    "description": "Create and manage the quotes used in production.",
+    "back": "Back to quotes",
     "searchPlaceholder": "Search by quote name...",
     "searchLabel": "Search quotes by name",
     "create": "Create quote",
@@ -337,6 +339,7 @@
       "new": "New quote",
       "edit": "Edit quote"
     },
+    "description": "Fill in the print details to calculate the price.",
     "sections": {
       "setup": "Setup",
       "filaments": "Filaments (one per plate)",

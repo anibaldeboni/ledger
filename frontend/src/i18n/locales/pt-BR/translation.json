@@ -286,6 +286,8 @@
   },
   "quotes": {
     "title": "Orçamentos",
+    "description": "Crie e gerencie os orçamentos usados na produção.",
+    "back": "Voltar para orçamentos",
     "searchPlaceholder": "Procure pelo nome do orçamento...",
     "searchLabel": "Buscar orçamento pelo nome",
     "create": "Criar orçamento",
@@ -337,6 +339,7 @@
       "new": "Novo orçamento",
       "edit": "Editar orçamento"
     },
+    "description": "Preencha os dados da impressão para calcular o preço.",
     "sections": {
       "setup": "Configuração",
       "filaments": "Filamentos (um por plate)",

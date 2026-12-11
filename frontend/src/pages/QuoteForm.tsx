@@ -45,7 +45,7 @@ import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import { isValidPrintDuration } from "../lib/print-time";
 import { fixedCostValue } from "../lib/quote-fixed-cost";
 import { marginPercentFromPrice, priceInput } from "../lib/quote-pricing";
-import { ArrowLeft, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Calculator, ChevronDown, Plus, Trash2 } from "lucide-react";
 
 /** Um "plate": filamento + tempo + peso. */
 type PlateForm = { filamentId: number; time: string; weight: string };
@@ -427,21 +427,27 @@ export default function QuoteForm({
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={quoteId ? t("quoteForm.title.edit") : t("quoteForm.title.new")}
-        actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-lg"
-            className="size-11"
-            aria-label={t("common.back")}
-            onClick={onBack}
-          >
-            <ArrowLeft aria-hidden="true" />
-          </Button>
-        }
-      />
+      <div className="flex flex-col gap-4">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-2 w-fit"
+          onClick={onBack}
+        >
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+          {t("quotes.back")}
+        </Button>
+        <PageHeader
+          title={
+            <span className="flex items-center gap-2.5">
+              <Calculator aria-hidden="true" className="size-6 text-muted-foreground" />
+              {quoteId ? t("quoteForm.title.edit") : t("quoteForm.title.new")}
+            </span>
+          }
+          description={t("quoteForm.description")}
+        />
+      </div>
 
       {lists.error ? <FieldError>{lists.error}</FieldError> : null}
       {editing.error ? <FieldError>{editing.error}</FieldError> : null}

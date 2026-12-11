@@ -286,6 +286,8 @@
   },
   "quotes": {
     "title": "Presupuestos",
+    "description": "Crea y gestiona los presupuestos usados en producción.",
+    "back": "Volver a presupuestos",
     "searchPlaceholder": "Buscar presupuestos por nombre...",
     "searchLabel": "Buscar presupuestos por nombre",
     "create": "Crear un presupuesto",
@@ -337,6 +339,7 @@
       "new": "Nuevo presupuesto",
       "edit": "Editar presupuesto"
     },
+    "description": "Completa los datos de impresión para calcular el precio.",
     "sections": {
       "setup": "Configuración",
       "filaments": "Filamentos (uno por placa)",

@@ -186,6 +186,7 @@ export default function Quotes({
     <div className="space-y-5">
       <PageHeader
         title={t("quotes.title")}
+        description={t("quotes.description")}
         actions={
           <>
             <Input
