@@ -1289,6 +1289,7 @@ func TestProductionDownMigrationRemovesOnlyProductionData(t *testing.T) {
 		t.Fatal(err)
 	}
 	downs := []string{
+		"migrations/000008_store_performance_indexes.down.sql",
 		"migrations/000007_production_cancellation_notes.down.sql",
 		"migrations/000006_production_column_capabilities.down.sql",
 		"migrations/000005_production_printed_filaments.down.sql",

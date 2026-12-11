@@ -65,8 +65,27 @@ func TestOpenMigratesExistingDatabaseWithoutLosingData(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT version FROM schema_migrations`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 7 {
-		t.Fatalf("migration version = %d, want 7", version)
+	if version != 8 {
+		t.Fatalf("migration version = %d, want 8", version)
+	}
+}
+
+func TestStorePerformanceIndexesExist(t *testing.T) {
+	s := newTestStore(t)
+	for _, index := range []string{
+		"idx_quote_filaments_filament",
+		"idx_quote_fixed_costs_category",
+		"idx_quotes_printer",
+		"idx_quotes_tariff",
+		"idx_production_tickets_column",
+	} {
+		var count int
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?`, index).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count != 1 {
+			t.Fatalf("index %s was not created", index)
+		}
 	}
 }
 
