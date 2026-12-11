@@ -581,3 +581,35 @@ func TestListQuoteOptionsReturnsOrderedReferences(t *testing.T) {
 		t.Fatalf("older quote should come second: %+v", options)
 	}
 }
+
+func TestCalculateQuoteReportsMissingReferences(t *testing.T) {
+	s := newTestStore(t)
+	printer := domainPrinter()
+	if err := s.SavePrinter(&printer); err != nil {
+		t.Fatal(err)
+	}
+	tariff := domainTariff()
+	if err := s.SaveTariff(&tariff); err != nil {
+		t.Fatal(err)
+	}
+	category := domainCategory()
+	if err := s.SaveCostCategory(&category); err != nil {
+		t.Fatal(err)
+	}
+	filament := domainFilament()
+	if err := s.SaveFilament(&filament); err != nil {
+		t.Fatal(err)
+	}
+
+	missingFilament := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
+	missingFilament.Filaments = append(missingFilament.Filaments, domain.QuoteFilament{FilamentID: 9999, PrintTimeHours: 1, WeightG: 1})
+	if _, err := s.CalculateQuote(&missingFilament); err == nil || !strings.Contains(err.Error(), "filamento 9999") {
+		t.Fatalf("missing filament error = %v, want the filament id in the message", err)
+	}
+
+	missingCategory := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
+	missingCategory.FixedCosts = append(missingCategory.FixedCosts, domain.QuoteFixedCost{CategoryID: 8888, Value: 1})
+	if _, err := s.CalculateQuote(&missingCategory); err == nil || !strings.Contains(err.Error(), "categoria de custo 8888") {
+		t.Fatalf("missing category error = %v, want the category id in the message", err)
+	}
+}

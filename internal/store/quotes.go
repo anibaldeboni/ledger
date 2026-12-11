@@ -174,9 +174,13 @@ func (s *Store) SaveQuote(q *domain.Quote) error {
 	if _, err := tx.Exec(`DELETE FROM quote_filaments WHERE quote_id=?`, q.ID); err != nil {
 		return err
 	}
+	filamentInsert, err := tx.Prepare(`INSERT INTO quote_filaments (quote_id, filament_id, print_time_hours, weight_g) VALUES (?,?,?,?)`)
+	if err != nil {
+		return err
+	}
+	defer filamentInsert.Close()
 	for _, qf := range q.Filaments {
-		if _, err := tx.Exec(`INSERT INTO quote_filaments (quote_id, filament_id, print_time_hours, weight_g) VALUES (?,?,?,?)`,
-			q.ID, qf.FilamentID, qf.PrintTimeHours, qf.WeightG); err != nil {
+		if _, err := filamentInsert.Exec(q.ID, qf.FilamentID, qf.PrintTimeHours, qf.WeightG); err != nil {
 			return err
 		}
 	}
@@ -184,9 +188,13 @@ func (s *Store) SaveQuote(q *domain.Quote) error {
 	if _, err := tx.Exec(`DELETE FROM quote_fixed_costs WHERE quote_id=?`, q.ID); err != nil {
 		return err
 	}
+	costInsert, err := tx.Prepare(`INSERT INTO quote_fixed_costs (quote_id, category_id, value) VALUES (?,?,?)`)
+	if err != nil {
+		return err
+	}
+	defer costInsert.Close()
 	for _, fc := range q.FixedCosts {
-		if _, err := tx.Exec(`INSERT INTO quote_fixed_costs (quote_id, category_id, value) VALUES (?,?,?)`,
-			q.ID, fc.CategoryID, fc.Value); err != nil {
+		if _, err := costInsert.Exec(q.ID, fc.CategoryID, fc.Value); err != nil {
 			return err
 		}
 	}
@@ -241,10 +249,42 @@ func (s *Store) CalculateQuote(q *domain.Quote) (domain.Costs, error) {
 		KwhPrice:        t.KwhPrice,
 		MarginPercent:   q.MarginPercent,
 	}
+
+	filamentIDs := make([]any, 0, len(q.Filaments))
+	filamentPlaceholders := make([]string, 0, len(q.Filaments))
+	seenFilaments := make(map[int64]bool, len(q.Filaments))
 	for _, qf := range q.Filaments {
-		var pricePerKg float64
-		if err := s.db.QueryRow(`SELECT price_per_kg FROM filaments WHERE id=?`, qf.FilamentID).Scan(&pricePerKg); err != nil {
-			return domain.Costs{}, fmt.Errorf("filamento %d do orçamento: %w", qf.FilamentID, err)
+		if seenFilaments[qf.FilamentID] {
+			continue
+		}
+		seenFilaments[qf.FilamentID] = true
+		filamentIDs = append(filamentIDs, qf.FilamentID)
+		filamentPlaceholders = append(filamentPlaceholders, "?")
+	}
+	prices := make(map[int64]float64, len(filamentIDs))
+	if len(filamentIDs) > 0 {
+		rows, err := s.db.Query(`SELECT id, price_per_kg FROM filaments WHERE id IN (`+strings.Join(filamentPlaceholders, ",")+`)`, filamentIDs...)
+		if err != nil {
+			return domain.Costs{}, err
+		}
+		for rows.Next() {
+			var id int64
+			var price float64
+			if err := rows.Scan(&id, &price); err != nil {
+				rows.Close()
+				return domain.Costs{}, err
+			}
+			prices[id] = price
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return domain.Costs{}, err
+		}
+	}
+	for _, qf := range q.Filaments {
+		pricePerKg, ok := prices[qf.FilamentID]
+		if !ok {
+			return domain.Costs{}, fmt.Errorf("filamento %d do orçamento: %w", qf.FilamentID, sql.ErrNoRows)
 		}
 		in.Filaments = append(in.Filaments, domain.FilamentUsage{
 			PricePerKg: pricePerKg,
@@ -252,10 +292,42 @@ func (s *Store) CalculateQuote(q *domain.Quote) (domain.Costs, error) {
 			TimeHours:  qf.PrintTimeHours,
 		})
 	}
+
+	categoryIDs := make([]any, 0, len(q.FixedCosts))
+	categoryPlaceholders := make([]string, 0, len(q.FixedCosts))
+	seenCategories := make(map[int64]bool, len(q.FixedCosts))
 	for _, fc := range q.FixedCosts {
-		var name string
-		if err := s.db.QueryRow(`SELECT name FROM cost_categories WHERE id=?`, fc.CategoryID).Scan(&name); err != nil {
-			return domain.Costs{}, fmt.Errorf("categoria de custo %d do orçamento: %w", fc.CategoryID, err)
+		if seenCategories[fc.CategoryID] {
+			continue
+		}
+		seenCategories[fc.CategoryID] = true
+		categoryIDs = append(categoryIDs, fc.CategoryID)
+		categoryPlaceholders = append(categoryPlaceholders, "?")
+	}
+	names := make(map[int64]string, len(categoryIDs))
+	if len(categoryIDs) > 0 {
+		rows, err := s.db.Query(`SELECT id, name FROM cost_categories WHERE id IN (`+strings.Join(categoryPlaceholders, ",")+`)`, categoryIDs...)
+		if err != nil {
+			return domain.Costs{}, err
+		}
+		for rows.Next() {
+			var id int64
+			var name string
+			if err := rows.Scan(&id, &name); err != nil {
+				rows.Close()
+				return domain.Costs{}, err
+			}
+			names[id] = name
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return domain.Costs{}, err
+		}
+	}
+	for _, fc := range q.FixedCosts {
+		name, ok := names[fc.CategoryID]
+		if !ok {
+			return domain.Costs{}, fmt.Errorf("categoria de custo %d do orçamento: %w", fc.CategoryID, sql.ErrNoRows)
 		}
 		in.FixedCosts = append(in.FixedCosts, domain.FixedCost{CategoryName: name, Value: fc.Value})
 	}
