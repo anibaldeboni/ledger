@@ -2,11 +2,17 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LedgerService } from "../../bindings/ledger";
 import {
+  NCMReduction,
+  TaxRegime,
   type CostCategory,
   type Costs,
   type Filament,
+  type FiscalProfile,
+  type FiscalRate,
+  type PricingSnapshot,
   type Printer,
   type QuoteEditor,
+  type SalesChannel,
   type Tariff,
 } from "../../bindings/ledger/internal/domain/models";
 import { ColorSwatch } from "../components/color-swatch";
@@ -51,12 +57,21 @@ import {
 } from "../components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { NativeSelect } from "../components/ui/native-select";
-import { brl, parseNum } from "../lib/format";
+import { Switch } from "../components/ui/switch";
+import {
+  defaultPricing,
+  hasPricingSnapshot,
+  legacyPricing,
+  pricingMissing,
+  pricingWithChannel,
+  pricingWithRate,
+} from "../lib/fiscal";
+import { brl, parseNum, pct } from "../lib/format";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import { isValidPrintDuration } from "../lib/print-time";
 import { fixedCostValue } from "../lib/quote-fixed-cost";
-import { marginPercentFromPrice, priceInput } from "../lib/quote-pricing";
-import { ArrowLeft, Calculator, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { priceInput } from "../lib/quote-pricing";
+import { ArrowLeft, Calculator, ChevronDown, CircleAlert, Plus, Trash2 } from "lucide-react";
 
 /** Um "plate": filamento + tempo + peso. */
 type PlateForm = { filamentId: number; time: string; weight: string };
@@ -67,16 +82,18 @@ const emptyPlate: PlateForm = { filamentId: 0, time: "", weight: "" };
 // Cálculo ao vivo: evita resultados antigos enquanto o usuário digita.
 const CALC_DEBOUNCE_MS = 300;
 
+function percentString(value: number): string {
+  return value > 0 ? String(Math.round(value * 10000) / 100) : "";
+}
+
 function CostBreakdown({
   result,
-  finalPrice,
-  profit,
   locale,
+  onSelectChannel,
 }: {
   result: Costs | null;
-  finalPrice: number;
-  profit: number;
   locale: string;
+  onSelectChannel: (id: number) => void;
 }) {
   const { t } = useTranslation();
   if (!result) {
@@ -87,37 +104,155 @@ function CostBreakdown({
     );
   }
 
-  const rows = [
+  const selected = result.selected;
+  if (selected.error) {
+    return <p className="text-sm text-muted-foreground">{selected.error}</p>;
+  }
+
+  const channelName = selected.id === 0 ? t("fiscal.directChannel") : selected.name;
+  const estimatedTaxes = selected.taxes + result.meiDas;
+  const rows: { label: string; value: number; strong?: boolean }[] = [
     { label: t("quoteForm.result.filament"), value: result.filament },
     { label: t("quoteForm.result.energy"), value: result.energy },
     { label: t("quoteForm.result.amortization"), value: result.amortization },
-    { label: t("quoteForm.result.fixedCosts"), value: result.fixedCosts },
-    { label: t("quoteForm.result.totalCost"), value: result.totalCost },
-    { label: t("quoteForm.result.profit"), value: profit },
+    { label: t("quoteForm.result.maintenance"), value: result.maintenance },
+    { label: t("quoteForm.result.extras"), value: result.extras },
+    { label: t("quoteForm.result.failure"), value: result.failure },
   ];
+  if (result.meiDas > 0) {
+    rows.push({ label: t("quoteForm.result.meiDas"), value: result.meiDas });
+  }
+  rows.push({ label: t("quoteForm.result.productionCost"), value: result.productionCost, strong: true });
+  if (result.credit > 0) {
+    rows.push({ label: t("quoteForm.result.credit"), value: -result.credit });
+    rows.push({ label: t("quoteForm.result.netProductionCost"), value: result.netProductionCost, strong: true });
+  }
+  rows.push({ label: t("quoteForm.result.commission"), value: selected.commission });
+  rows.push({ label: t("quoteForm.result.fixedFee"), value: selected.fixedFee });
+  if (selected.freight > 0) {
+    rows.push({ label: t("quoteForm.result.freight"), value: selected.freight });
+  }
+  if (selected.das > 0) {
+    rows.push({ label: t("quoteForm.result.das"), value: selected.das });
+  }
+  if (selected.cbs > 0) {
+    rows.push({ label: t("quoteForm.result.cbs"), value: selected.cbs });
+  }
+  if (selected.ibs > 0) {
+    rows.push({ label: t("quoteForm.result.ibs"), value: selected.ibs });
+  }
+  rows.push({ label: t("quoteForm.result.profit"), value: selected.profit });
 
   return (
-    <>
-      <dl className="space-y-2">
-        {rows.map((row) => (
-          <div
-            className="flex items-center justify-between gap-4 text-sm"
-            key={row.label}
-          >
-            <dt className="text-muted-foreground">{row.label}</dt>
-            <dd className="m-0 tabular-nums">{brl(row.value, locale)}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
-        <span className="text-sm font-medium">
-          {t("quoteForm.result.finalPrice")}
-        </span>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="text-sm font-medium">{t("quoteForm.result.finalPrice")}</span>
         <span className="text-2xl font-semibold tabular-nums text-cta">
-          {brl(finalPrice, locale)}
+          {brl(selected.finalPrice, locale)}
         </span>
       </div>
-    </>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className="text-xs text-muted-foreground">{t("quoteForm.summary.netProfit")}</p>
+          <p className="text-base font-semibold tabular-nums">{brl(selected.profit, locale)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">{t("quoteForm.summary.realMargin")}</p>
+          <p className="text-base font-semibold tabular-nums">
+            {pct(selected.realMarginPercent / 100, locale)}
+          </p>
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {t("quoteForm.summary.estimatedTaxes")}: {brl(estimatedTaxes, locale)}
+      </p>
+      <p className="text-sm text-muted-foreground">
+        {t("quoteForm.result.channel", { name: channelName })}
+      </p>
+
+      {selected.fixedFeeWarning ? (
+        <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-sm">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p>{t("quoteForm.result.fixedFeeWarning")}</p>
+        </div>
+      ) : null}
+
+      <Collapsible>
+        <CollapsibleTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="w-full justify-between [&[data-state=open]_svg]:rotate-180"
+          >
+            {t("quoteForm.summary.breakdown")}
+            <ChevronDown aria-hidden="true" className="transition-transform" />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <dl className="mt-3 space-y-2">
+            {rows.map((item) => (
+              <div
+                className="flex items-center justify-between gap-4 text-sm"
+                key={item.label}
+              >
+                <dt className={item.strong ? "font-medium" : "text-muted-foreground"}>
+                  {item.label}
+                </dt>
+                <dd className={`m-0 tabular-nums${item.strong ? " font-medium" : ""}`}>
+                  {brl(item.value, locale)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </CollapsibleContent>
+      </Collapsible>
+
+      {result.channels && result.channels.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium">{t("quoteForm.summary.comparison")}</p>
+          <p className="text-xs text-muted-foreground">{t("quoteForm.summary.comparisonHint")}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {result.channels.map((channel) => {
+              const active = channel.id === selected.id;
+              const name = channel.id === 0 ? t("fiscal.directChannel") : channel.name;
+              return (
+                <button
+                  key={`${channel.id}-${channel.name}`}
+                  type="button"
+                  aria-pressed={active}
+                  title={channel.error || undefined}
+                  className={`flex flex-col gap-1 rounded-lg p-2.5 text-left text-sm ring-1 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none ${
+                    active
+                      ? "bg-muted/60 ring-primary"
+                      : "bg-card ring-foreground/10 hover:bg-muted/30"
+                  }`}
+                  onClick={() => onSelectChannel(channel.id)}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate font-medium">{name}</span>
+                    {channel.fixedFeeWarning ? (
+                      <CircleAlert
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-muted-foreground"
+                      />
+                    ) : null}
+                  </span>
+                  <span className="tabular-nums">
+                    {channel.error ? "—" : brl(channel.finalPrice, locale)}
+                  </span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {channel.error
+                      ? t("quoteForm.summary.channelError")
+                      : `${t("quoteForm.summary.netProfit")}: ${brl(channel.profit, locale)}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -137,6 +272,9 @@ export default function QuoteForm({
         LedgerService.ListTariffs(),
         LedgerService.ListFilaments(),
         LedgerService.ListCostCategories(),
+        LedgerService.GetFiscalProfile(),
+        LedgerService.ListFiscalRates(),
+        LedgerService.ListSalesChannels(),
       ] as const),
     [],
   );
@@ -156,6 +294,9 @@ export default function QuoteForm({
   const [priceWasAdjusted, setPriceWasAdjusted] = useState(false);
   const [plates, setPlates] = useState<PlateForm[]>([{ ...emptyPlate }]);
   const [fixed, setFixed] = useState<FixedForm[]>([]);
+  const [pricing, setPricing] = useState<PricingSnapshot | null>(null);
+  const [failure, setFailure] = useState("");
+  const [freight, setFreight] = useState("");
   const [result, setResult] = useState<Costs | null>(null);
   const [calculating, setCalculating] = useState(false);
   const [newCat, setNewCat] = useState({ name: "", value: "" });
@@ -170,7 +311,9 @@ export default function QuoteForm({
     setTariffId(q.tariffId);
     setMargin(String(q.marginPercent));
     setAdjustedPrice(q.finalPrice > 0 ? priceInput(q.finalPrice) : "");
-    setPriceWasAdjusted(q.finalPrice > 0);
+    // O preço salvo já reproduz a margem; abrir no modo margem mantém a
+    // comparação entre canais no preço forward de cada um.
+    setPriceWasAdjusted(false);
     setPlates(
       (q.filaments ?? []).map((f) => ({
         filamentId: f.filamentId,
@@ -184,12 +327,30 @@ export default function QuoteForm({
         value: String(c.value),
       })),
     );
+    const savedPricing = hasPricingSnapshot(q.pricing) ? q.pricing : legacyPricing();
+    setPricing(savedPricing);
+    setFailure(percentString(savedPricing.failureRate));
+    setFreight(String(savedPricing.channel.sellerFreight));
   }, [editing.data]);
+
+  // Orçamento novo: parte do perfil fiscal global.
+  useEffect(() => {
+    if (quoteId !== undefined || pricing !== null || !lists.data) return;
+    const profile = lists.data[4];
+    if (!profile) return;
+    const initial = defaultPricing(profile, lists.data[5] ?? []);
+    setPricing(initial);
+    setFailure(percentString(initial.failureRate));
+    setFreight(String(initial.channel.sellerFreight));
+  }, [quoteId, pricing, lists.data]);
 
   const printers = lists.data?.[0] ?? [];
   const tariffs = lists.data?.[1] ?? [];
   const filaments = lists.data?.[2] ?? [];
   const categories = lists.data?.[3] ?? [];
+  const profile: FiscalProfile | undefined = lists.data?.[4];
+  const rates: FiscalRate[] = lists.data?.[5] ?? [];
+  const channels: SalesChannel[] = lists.data?.[6] ?? [];
 
   // Validação (S8) derivada do estado, sem efeitos.
   const platesValid =
@@ -206,16 +367,30 @@ export default function QuoteForm({
     adjustedPriceNum !== null &&
     Number.isFinite(adjustedPriceNum) &&
     adjustedPriceNum > 0;
+  const failureNum = failure.trim() === "" ? 0 : parseNum(failure);
+  const failureValid =
+    failureNum !== null &&
+    Number.isFinite(failureNum) &&
+    failureNum >= 0 &&
+    failureNum <= 100;
+  const pricingReady = pricing !== null;
   const valid =
+    pricingReady &&
     printerId > 0 &&
     tariffId > 0 &&
     platesValid &&
+    failureValid &&
     marginNum !== null &&
     Number.isFinite(marginNum) &&
     ((priceWasAdjusted || result)
       ? adjustedPriceValid
       : marginNum > 0 && marginNum < 100);
-  const canSave = valid && name.trim() !== "";
+  const canSave =
+    valid &&
+    name.trim() !== "" &&
+    result !== null &&
+    result.selected.error === "" &&
+    calcError === null;
 
   // Cálculo só é possível com insumos válidos; margem negativa é permitida em
   // orçamentos já salvos (preço ajustado com prejuízo), nunca em um novo.
@@ -225,7 +400,31 @@ export default function QuoteForm({
     marginNum < 100 &&
     (marginNum > 0 || quoteId !== undefined);
   const calcReady =
-    printerId > 0 && tariffId > 0 && platesValid && canCalculate;
+    pricingReady && printerId > 0 && tariffId > 0 && platesValid && failureValid && canCalculate;
+
+  const missing = pricing ? pricingMissing(pricing) : [];
+  const missingText = missing.map((key) => t(`fiscal.missing.${key}`)).join(", ");
+  const taxesOn = pricing?.taxesEnabled ?? false;
+  const regimeLabel =
+    pricing?.regime === TaxRegime.RegimeMEI
+      ? t("fiscal.regime.mei")
+      : pricing?.regime === TaxRegime.RegimeSimples
+        ? t("fiscal.regime.simples")
+        : t("settings.fiscal.regimeNone");
+
+  const rateOptions = [...rates];
+  if (
+    pricing &&
+    pricing.fiscalRateId > 0 &&
+    !rateOptions.some((rate) => rate.id === pricing.fiscalRateId) &&
+    pricing.fiscalRateName
+  ) {
+    rateOptions.push({
+      id: pricing.fiscalRateId,
+      name: pricing.fiscalRateName,
+      rate: pricing.fiscalRate,
+    });
+  }
 
   // Recalcula com debounce e descarta respostas fora de ordem.
   useEffect(() => {
@@ -245,17 +444,18 @@ export default function QuoteForm({
           const costs = await LedgerService.CalculateQuote(buildQuote());
           if (cancelled) return;
           setResult(costs);
-          clearCalcError();
+          if (costs.selected.error) {
+            setCalcError(costs.selected.error);
+          } else {
+            clearCalcError();
+          }
           if (priceWasAdjusted && adjustedPriceNum !== null && adjustedPriceNum > 0) {
-            const nextMargin = marginPercentFromPrice(
-              costs.totalCost,
-              adjustedPriceNum,
-            );
-            if (nextMargin !== null) {
+            const nextMargin = costs.selected.marginPercent;
+            if (Number.isFinite(nextMargin)) {
               setMargin(String(Math.round(nextMargin * 100) / 100));
             }
           } else {
-            setAdjustedPrice(priceInput(costs.finalPrice));
+            setAdjustedPrice(priceInput(costs.selected.finalPrice));
           }
         } catch (e) {
           if (cancelled) return;
@@ -279,6 +479,8 @@ export default function QuoteForm({
     margin,
     plates,
     fixed,
+    failure,
+    pricing,
     priceWasAdjusted,
     priceWasAdjusted ? adjustedPrice : "",
   ]);
@@ -286,62 +488,85 @@ export default function QuoteForm({
   function changeMargin(value: string) {
     setMargin(value);
     setPriceWasAdjusted(false);
-    const nextMargin = parseNum(value);
-    if (!result) {
-      setAdjustedPrice("");
-      return;
-    }
-    if (
-      nextMargin === null ||
-      !Number.isFinite(nextMargin) ||
-      nextMargin >= 100
-    ) {
-      setAdjustedPrice("");
-      return;
-    }
+  }
 
-    const nextPrice = result.totalCost / (1 - nextMargin / 100);
-    setAdjustedPrice(priceInput(nextPrice));
-    setResult((current) =>
+  function changeAdjustedPrice(value: string) {
+    setAdjustedPrice(value);
+    if (value.trim() === "") {
+      setPriceWasAdjusted(false);
+      return;
+    }
+    const price = parseNum(value);
+    setPriceWasAdjusted(price !== null && Number.isFinite(price) && price > 0);
+  }
+
+  function changeTaxes(checked: boolean) {
+    setPricing((current) => (current ? { ...current, taxesEnabled: checked } : current));
+  }
+
+  function selectChannel(id: number) {
+    if (pricing && id === pricing.channel.id && id !== 0) return;
+    const channel = channels.find((item) => item.id === id) ?? null;
+    setPricing((current) => (current ? pricingWithChannel(current, channel) : current));
+    setFreight(String(channel?.sellerFreight ?? 0));
+  }
+
+  function changeRate(id: number) {
+    const rate = rateOptions.find((item) => item.id === id) ?? null;
+    setPricing((current) => (current ? pricingWithRate(current, rate) : current));
+  }
+
+  function changeFreight(value: string) {
+    setFreight(value);
+    setPricing((current) =>
       current
         ? {
             ...current,
-            finalPrice: nextPrice,
-            profit: nextPrice - current.totalCost,
+            channel: { ...current.channel, sellerFreight: parseNum(value) ?? 0 },
           }
         : current,
     );
   }
 
-  function changeAdjustedPrice(value: string) {
-    setAdjustedPrice(value);
-    if (value.trim() === "" && result) {
-      setPriceWasAdjusted(false);
-      setAdjustedPrice(priceInput(result.finalPrice));
-      const nextMargin = marginPercentFromPrice(
-        result.totalCost,
-        result.finalPrice,
-      );
-      if (nextMargin !== null) {
-        setMargin(String(Math.round(nextMargin * 100) / 100));
-      }
-      return;
-    }
+  function changeFailure(value: string) {
+    setFailure(value);
+    setPricing((current) =>
+      current ? { ...current, failureRate: (parseNum(value) ?? 0) / 100 } : current,
+    );
+  }
 
-    const price = parseNum(value);
-    if (!result || price === null || !Number.isFinite(price) || price <= 0) {
-      setPriceWasAdjusted(false);
-      return;
-    }
+  function changeNCM(value: string) {
+    setPricing((current) => (current ? { ...current, ncm: value } : current));
+  }
 
-    const nextMargin = marginPercentFromPrice(result.totalCost, price);
-    if (nextMargin !== null) {
-      setPriceWasAdjusted(true);
-      setMargin(String(Math.round(nextMargin * 100) / 100));
+  function changeNCMReduction(value: NCMReduction) {
+    setPricing((current) => (current ? { ...current, ncmReduction: value } : current));
+  }
+
+  function refreshPricing() {
+    if (!profile) return;
+    const current = pricing;
+    const channelId = current?.channel.id ?? 0;
+    let initial = defaultPricing(profile, rates);
+    if (channelId !== 0) {
+      const channel = channels.find((item) => item.id === channelId);
+      if (channel) initial = pricingWithChannel(initial, channel);
     }
+    if (current) {
+      initial = {
+        ...initial,
+        failureRate: current.failureRate,
+        ncm: current.ncm,
+        ncmReduction: current.ncmReduction,
+      };
+    }
+    setPricing(initial);
+    setFailure(percentString(initial.failureRate));
+    setFreight(String(initial.channel.sellerFreight));
   }
 
   function buildQuote(): QuoteEditor {
+    const currentPricing = pricing ?? legacyPricing();
     return {
       id: quoteId ?? 0,
       name: name.trim(),
@@ -358,6 +583,10 @@ export default function QuoteForm({
         value: parseNum(f.value) ?? 0,
       })),
       finalPrice: priceWasAdjusted ? (adjustedPriceNum ?? 0) : 0,
+      pricing: {
+        ...currentPricing,
+        failureRate: (failureNum ?? 0) / 100,
+      },
       createdAt: "",
       updatedAt: "",
     };
@@ -420,12 +649,6 @@ export default function QuoteForm({
         .map((f) => [f.id, { id: f.id, name: f.name, color: f.color }]),
     ).values(),
   );
-  const effectivePrice = result
-    ? priceWasAdjusted && adjustedPriceValid && adjustedPriceNum !== null
-      ? adjustedPriceNum
-      : result.finalPrice
-    : 0;
-  const effectiveProfit = result ? effectivePrice - result.totalCost : 0;
   const saveLabel = quoteId
     ? t("quoteForm.saveChanges")
     : t("quoteForm.saveQuote");
@@ -435,6 +658,11 @@ export default function QuoteForm({
       : !valid
         ? t("quoteForm.requiredFields")
         : null;
+  const finalPrice = result && !result.selected.error ? result.selected.finalPrice : null;
+
+  const breakdown = (
+    <CostBreakdown result={result} locale={locale} onSelectChannel={selectChannel} />
+  );
 
   return (
     <Page>
@@ -519,6 +747,192 @@ export default function QuoteForm({
                   </NativeSelect>
                 </Field>
               </FieldGroup>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("quoteForm.sections.tax")}</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium">{t("quoteForm.fields.taxes")}</p>
+                  <p className="text-sm text-muted-foreground">{t("quoteForm.tax.taxesHint")}</p>
+                </div>
+                <Switch
+                  id="quote-taxes"
+                  aria-label={t("quoteForm.fields.taxes")}
+                  checked={taxesOn}
+                  disabled={!pricing}
+                  onCheckedChange={changeTaxes}
+                />
+              </div>
+
+              {taxesOn && missing.length > 0 ? (
+                <div className="flex flex-col gap-1 rounded-lg bg-muted/40 p-3 text-sm">
+                  <p className="flex items-start gap-2">
+                    <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                    {t("quoteForm.tax.missing", { fields: missingText })}
+                  </p>
+                  <p className="text-muted-foreground">{t("quoteForm.tax.missingHint")}</p>
+                </div>
+              ) : null}
+
+              <p className="text-sm text-muted-foreground">
+                {t("quoteForm.tax.regime")}:{" "}
+                <span className="font-medium text-foreground">{regimeLabel}</span>
+                {pricing?.hybridEnabled ? ` · ${t("quoteForm.tax.hybrid")}` : ""}
+              </p>
+
+              <FieldGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <Field>
+                  <FieldLabel htmlFor="quote-channel">{t("quoteForm.fields.channel")}</FieldLabel>
+                  <NativeSelect
+                    id="quote-channel"
+                    value={pricing?.channel.id ?? 0}
+                    disabled={!pricing}
+                    onChange={(e) => selectChannel(Number(e.target.value))}
+                  >
+                    <option value={0}>{t("fiscal.directChannel")}</option>
+                    {channels.map((channel) => (
+                      <option key={channel.id} value={channel.id}>
+                        {channel.name} · {pct(channel.commissionPercent, locale)} +{" "}
+                        {brl(channel.fixedFee, locale)}
+                      </option>
+                    ))}
+                    {pricing && pricing.channel.id > 0 && !channels.some((c) => c.id === pricing.channel.id) ? (
+                      <option value={pricing.channel.id}>{pricing.channel.name}</option>
+                    ) : null}
+                  </NativeSelect>
+                </Field>
+
+                {pricing?.regime === TaxRegime.RegimeSimples && !pricing.hybridEnabled ? (
+                  <Field>
+                    <FieldLabel htmlFor="quote-rate">{t("quoteForm.fields.rate")}</FieldLabel>
+                    <NativeSelect
+                      id="quote-rate"
+                      value={pricing?.fiscalRateId ?? 0}
+                      disabled={!pricing}
+                      onChange={(e) => changeRate(Number(e.target.value))}
+                    >
+                      <option value={0}>{t("common.select")}</option>
+                      {rateOptions.map((rate) => (
+                        <option key={rate.id} value={rate.id}>
+                          {rate.name} · {pct(rate.rate, locale)}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </Field>
+                ) : null}
+
+                <Field>
+                  <FieldLabel htmlFor="quote-freight">{t("quoteForm.fields.freight")}</FieldLabel>
+                  <Input
+                    id="quote-freight"
+                    inputMode="decimal"
+                    value={freight}
+                    onChange={(e) => changeFreight(e.target.value)}
+                    placeholder="0,00"
+                  />
+                  <p className="text-sm text-muted-foreground">{t("quoteForm.tax.freightHint")}</p>
+                </Field>
+
+                <Field data-invalid={!failureValid || undefined}>
+                  <FieldLabel htmlFor="quote-failure">{t("quoteForm.fields.failure")}</FieldLabel>
+                  <Input
+                    id="quote-failure"
+                    inputMode="decimal"
+                    aria-invalid={!failureValid || undefined}
+                    value={failure}
+                    onChange={(e) => changeFailure(e.target.value)}
+                    placeholder="0"
+                  />
+                </Field>
+              </FieldGroup>
+
+              <Collapsible>
+                <CollapsibleTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    className="w-full justify-between [&[data-state=open]_svg]:rotate-180 sm:w-auto"
+                  >
+                    {t("quoteForm.tax.advanced")}
+                    <ChevronDown aria-hidden="true" className="transition-transform" />
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <FieldGroup className="mt-4 grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="quote-ncm">{t("quoteForm.fields.ncm")}</FieldLabel>
+                      <Input
+                        id="quote-ncm"
+                        value={pricing?.ncm ?? ""}
+                        onChange={(e) => changeNCM(e.target.value)}
+                        placeholder="3926.90.90"
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="quote-ncm-reduction">
+                        {t("quoteForm.fields.ncmReduction")}
+                      </FieldLabel>
+                      <NativeSelect
+                        id="quote-ncm-reduction"
+                        value={pricing?.ncmReduction ?? NCMReduction.NCMStandard}
+                        onChange={(e) => changeNCMReduction(e.target.value as NCMReduction)}
+                      >
+                        <option value={NCMReduction.NCMStandard}>
+                          {t("quoteForm.options.ncmStandard")}
+                        </option>
+                        <option value={NCMReduction.NCMReduced60}>
+                          {t("quoteForm.options.ncmReduced60")}
+                        </option>
+                        <option value={NCMReduction.NCMExempt}>
+                          {t("quoteForm.options.ncmExempt")}
+                        </option>
+                      </NativeSelect>
+                      <p className="text-sm text-muted-foreground">{t("quoteForm.tax.ncmHint")}</p>
+                    </Field>
+                  </FieldGroup>
+
+                  <div className="mt-4 grid gap-2 rounded-lg bg-muted/30 p-3 text-sm sm:grid-cols-2">
+                    <p>
+                      {t("quoteForm.tax.meiDas")}: {brl(pricing?.dasMonthlyMei ?? 0, locale)}
+                    </p>
+                    <p>
+                      {t("quoteForm.tax.hours")}:{" "}
+                      {(pricing?.productiveHoursMonth ?? 0).toLocaleString(locale)}
+                    </p>
+                    <p>
+                      {t("quoteForm.tax.rateLabel")}:{" "}
+                      {pricing && pricing.fiscalRate > 0 ? pct(pricing.fiscalRate, locale) : "—"}
+                    </p>
+                    <p>
+                      {t("quoteForm.tax.cbs")}: {pct(pricing?.cbsRate ?? 0, locale)}
+                    </p>
+                    <p>
+                      {t("quoteForm.tax.ibs")}: {pct(pricing?.ibsRate ?? 0, locale)}
+                    </p>
+                    <p>
+                      {t("quoteForm.tax.reducedDas")}: {pct(pricing?.reducedDasRate ?? 0, locale)}
+                    </p>
+                    <p>
+                      {t("quoteForm.tax.credit")}: {pct(pricing?.inputCreditPercent ?? 0, locale)}
+                    </p>
+                  </div>
+
+                  {quoteId ? (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-sm text-muted-foreground">{t("quoteForm.tax.snapshot")}</p>
+                      <Button type="button" variant="outline" size="lg" onClick={refreshPricing}>
+                        {t("quoteForm.tax.refresh")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </CollapsibleContent>
+              </Collapsible>
             </CardContent>
           </Card>
 
@@ -675,6 +1089,7 @@ export default function QuoteForm({
               <CardTitle>{t("quoteForm.sections.fixedCosts")}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
+              <p className="text-sm text-muted-foreground">{t("quoteForm.fixedCostsHint")}</p>
               <TableSurface className="overflow-hidden">
                 <Table className="min-w-[34rem]">
                   <TableHeader>
@@ -877,12 +1292,7 @@ export default function QuoteForm({
               {calculating ? (
                 <StatusText code="info">{t("quoteForm.summary.calculating")}</StatusText>
               ) : null}
-              <CostBreakdown
-                result={result}
-                finalPrice={effectivePrice}
-                profit={effectiveProfit}
-                locale={locale}
-              />
+              {breakdown}
               {hint ? (
                 <p className="text-sm text-muted-foreground" role="status">
                   {hint}
@@ -910,7 +1320,7 @@ export default function QuoteForm({
               {t("quoteForm.result.finalPrice")}
             </p>
             <p className="truncate text-lg font-semibold tabular-nums text-cta">
-              {result ? brl(effectivePrice, locale) : "—"}
+              {finalPrice !== null ? brl(finalPrice, locale) : "—"}
             </p>
           </div>
           <Popover>
@@ -926,17 +1336,12 @@ export default function QuoteForm({
             <PopoverContent
               side="top"
               align="end"
-              className="w-80 max-w-[calc(100vw-2rem)]"
+              className="w-96 max-w-[calc(100vw-2rem)]"
             >
               {calculating ? (
                 <StatusText code="info">{t("quoteForm.summary.calculating")}</StatusText>
               ) : null}
-              <CostBreakdown
-                result={result}
-                finalPrice={effectivePrice}
-                profit={effectiveProfit}
-                locale={locale}
-              />
+              {breakdown}
               {hint ? (
                 <p className="text-sm text-muted-foreground" role="status">
                   {hint}

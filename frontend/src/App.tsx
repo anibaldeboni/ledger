@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Calculator, Factory, Moon, Settings as SettingsIcon, Sun } from "lucide-react";
+import { Calculator, Factory, Moon, Scale, Settings as SettingsIcon, Sun } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import appIcon from "../../assets/app.png";
 import { languageOptions } from "./i18n";
@@ -12,9 +12,15 @@ import { applyTheme, readTheme, resolveTheme, saveTheme, type Theme } from "./li
 import ProductionWorkspace from "./pages/ProductionWorkspace";
 import Quotes from "./pages/Quotes";
 import QuoteForm from "./pages/QuoteForm";
+import ReverseSimulator from "./pages/ReverseSimulator";
 import Settings from "./pages/Settings";
 
-type View = { page: "quotes" } | { page: "production" } | { page: "settings" } | { page: "form"; quoteId?: number };
+type View =
+  | { page: "quotes" }
+  | { page: "production" }
+  | { page: "reverse" }
+  | { page: "settings" }
+  | { page: "form"; quoteId?: number };
 
 function NavItem({
   current,
@@ -92,6 +98,12 @@ export default function App() {
             onClick={() => setView({ page: "production" })}
           />
           <NavItem
+            current={view.page === "reverse"}
+            icon={Scale}
+            label={t("nav.reverse")}
+            onClick={() => setView({ page: "reverse" })}
+          />
+          <NavItem
             current={view.page === "settings"}
             icon={SettingsIcon}
             label={t("nav.settings")}
@@ -142,6 +154,8 @@ export default function App() {
             <QuoteForm quoteId={view.quoteId} onBack={() => setView({ page: "quotes" })} />
           ) : view.page === "production" ? (
             <ProductionWorkspace />
+          ) : view.page === "reverse" ? (
+            <ReverseSimulator />
           ) : (
             <Settings />
           )}

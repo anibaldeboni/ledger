@@ -65,8 +65,8 @@ func TestOpenMigratesExistingDatabaseWithoutLosingData(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT version FROM schema_migrations`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 8 {
-		t.Fatalf("migration version = %d, want 8", version)
+	if version != 9 {
+		t.Fatalf("migration version = %d, want 9", version)
 	}
 }
 
@@ -481,7 +481,7 @@ func TestSaveQuoteUsesAdjustedSalePriceAndRecalculatesMargin(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantPrice := costs.TotalCost * tc.priceFactor
+			wantPrice := costs.ProductionCost * tc.priceFactor
 			quote.FinalPrice = wantPrice
 
 			if err := s.SaveQuote(&quote); err != nil {

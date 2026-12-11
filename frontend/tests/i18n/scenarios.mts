@@ -28,7 +28,11 @@ function keys(value: unknown, prefix = ""): string[] {
 const portugueseKeys = keys(catalogs["pt-BR"]).sort();
 for (const locale of localeNames) {
   assert.deepEqual(keys(catalogs[locale]).sort(), portugueseKeys, `${locale} must translate every key`);
-  assert.equal(JSON.stringify(catalogs[locale]).includes("R$"), false, `${locale} must use $ in currency labels`);
+  assert.equal(JSON.stringify(catalogs[locale]).includes("US$"), false, `${locale} must not use US$ labels`);
+  assert.ok(
+    JSON.stringify(catalogs[locale]).includes("R$"),
+    `${locale} must label money in BRL`,
+  );
 }
 
 assert.equal((catalogs["pt-BR"].nav as Record<string, string>).quotes, "Orçamentos");
@@ -38,9 +42,9 @@ assert.equal((catalogs.es.nav as Record<string, string>).quotes, "Presupuestos")
 const fixedCostSection = (locale: (typeof localeNames)[number]) =>
   (catalogs[locale].quoteForm as { sections: Record<string, string> }).sections
     .fixedCosts;
-assert.equal(fixedCostSection("pt-BR"), "Custos adicionais");
-assert.equal(fixedCostSection("en"), "Additional costs");
-assert.equal(fixedCostSection("es"), "Costos adicionales");
+assert.equal(fixedCostSection("pt-BR"), "Acabamento e embalagem");
+assert.equal(fixedCostSection("en"), "Finishing and packaging");
+assert.equal(fixedCostSection("es"), "Acabado y embalaje");
 
 const translator = i18next.createInstance();
 await translator.init({
@@ -55,8 +59,20 @@ for (const locale of localeNames) {
 
 for (const locale of localeNames) {
   const currency = brl(1234.5, locale);
-  assert.ok(currency.includes("$"), `${locale} must display a dollar sign`);
-  assert.equal(currency.includes("R$"), false, `${locale} must not display R$`);
+  assert.ok(currency.includes("R$"), `${locale} must display R$`);
+  assert.equal(currency.includes("US$"), false, `${locale} must not display US$`);
+}
+
+const fiscalOf = (locale: (typeof localeNames)[number]) =>
+  catalogs[locale].fiscal as {
+    directChannel: string;
+    missing: Record<string, string>;
+  };
+assert.equal(fiscalOf("pt-BR").directChannel, "Venda direta");
+assert.equal(fiscalOf("en").directChannel, "Direct sale");
+assert.equal(fiscalOf("es").directChannel, "Venta directa");
+for (const locale of localeNames) {
+  assert.equal(typeof fiscalOf(locale).missing.rate, "string", `${locale} must translate the missing-rate message`);
 }
 
 assert.equal(parseLanguage("en"), "en");

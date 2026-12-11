@@ -12,7 +12,8 @@
   "nav": {
     "quotes": "Presupuestos",
     "production": "Producción",
-    "settings": "Configuración"
+    "settings": "Configuración",
+    "reverse": "Simulador inverso"
   },
   "production": {
     "title": "Producción",
@@ -354,8 +355,9 @@
     "sections": {
       "setup": "Configuración",
       "filaments": "Filamentos (uno por placa)",
-      "fixedCosts": "Costos adicionales",
-      "price": "Precio"
+      "fixedCosts": "Acabado y embalaje",
+      "price": "Precio",
+      "tax": "Impuestos y canal"
     },
     "fields": {
       "printer": "Impresora",
@@ -364,16 +366,26 @@
       "category": "Categoría",
       "duration": "Duración",
       "weight": "Peso (g)",
-      "fixedCost": "Importe ($)",
+      "fixedCost": "Importe (R$)",
       "newCategory": "Nueva categoría",
-      "defaultValue": "Valor predeterminado ($)",
+      "defaultValue": "Valor predeterminado (R$)",
       "margin": "Margen (%)",
       "adjustedPrice": "Precio ajustado",
-      "quoteName": "Nombre del presupuesto"
+      "quoteName": "Nombre del presupuesto",
+      "taxes": "Incluir impuestos en el cálculo",
+      "channel": "Canal de venta",
+      "rate": "Tasa efectiva (DAS)",
+      "freight": "Flete del vendedor (R$)",
+      "failure": "Tasa de falla (%)",
+      "ncm": "NCM (opcional)",
+      "ncmReduction": "Reducción de CBS/IBS"
     },
     "options": {
       "chooseFilament": "Selecciona un filamento…",
-      "chooseCategory": "Selecciona una categoría…"
+      "chooseCategory": "Selecciona una categoría…",
+      "ncmStandard": "Estándar 100%",
+      "ncmReduced60": "Reducción 60% (paga 40%)",
+      "ncmExempt": "Exento"
     },
     "printTimeHint": "La duración debe ser mayor que cero; introduce números enteros con d, h, m y/o s, en ese orden.\nLos espacios entre unidades son opcionales.\nEjemplos: 2d6h55m, 1h57m, 2m o 35s.",
     "removeFilament": "Quitar filamento",
@@ -388,25 +400,67 @@
       "quoteName": "P. ej.: Capibara articulada"
     },
     "createAndAddCategory": "Crear y añadir",
-    "finalPriceFormula": "Precio final = coste total ÷ (1 − margen/100).",
+    "finalPriceFormula": "El precio de venta descuenta margen, comisión del canal e impuestos; el detalle completo está en el resumen.",
     "summary": {
       "title": "Resumen",
       "pending": "Completa los datos para ver el total.",
-      "calculating": "Calculando…"
+      "calculating": "Calculando…",
+      "netProfit": "Lucro neto",
+      "realMargin": "Margen real",
+      "estimatedTaxes": "Impuestos estimados",
+      "breakdown": "Ver detalle",
+      "comparison": "Comparar canales",
+      "comparisonHint": "Haz clic en un canal para usarlo en el cálculo.",
+      "channelError": "Error en el canal"
     },
-    "requiredFields": "Introduce una impresora, una tarifa, al menos un filamento (tiempo y peso) y el margen.",
+    "requiredFields": "Completa impresora, tarifa, al menos un filamento (tiempo y peso), la tasa de falla y el margen.",
     "result": {
       "filament": "Filamento",
       "energy": "Energía",
       "amortization": "Amortización",
       "fixedCosts": "Costos adicionales",
       "totalCost": "Coste total",
-      "profit": "Beneficio",
-      "finalPrice": "Precio final"
+      "profit": "Lucro neto",
+      "finalPrice": "Precio de venta",
+      "maintenance": "Mantenimiento",
+      "failure": "Tasa de falla",
+      "meiDas": "DAS-MEI prorrateado",
+      "productionCost": "Costo de producción",
+      "extras": "Acabado y embalaje",
+      "credit": "Crédito de CBS/IBS",
+      "netProductionCost": "Costo neto",
+      "commission": "Comisión del marketplace",
+      "fixedFee": "Tarifa fija",
+      "freight": "Flete del vendedor",
+      "das": "DAS",
+      "cbs": "CBS",
+      "ibs": "IBS",
+      "channel": "Canal: {{name}}",
+      "fixedFeeWarning": "La tarifa fija del marketplace está encareciendo demasiado esta pieza. Considera vender kits (ej.: kit de 3 o 5 unidades) para diluir la tarifa fija."
     },
     "saveChanges": "Guardar cambios",
     "saveQuote": "Guardar presupuesto",
-    "needName": "Asigna un nombre al presupuesto para guardarlo."
+    "needName": "Asigna un nombre al presupuesto para guardarlo.",
+    "tax": {
+      "taxesHint": "Los impuestos siguen el perfil fiscal; las tasas del canal siempre se aplican.",
+      "regime": "Régimen",
+      "hybrid": "Simples Híbrido",
+      "missing": "Completa la configuración fiscal: {{fields}}.",
+      "missingHint": "Abre Configuración → Perfil fiscal.",
+      "freightHint": "Reemplaza el flete predeterminado del canal; los rangos de precio siguen aplicándose.",
+      "advanced": "Opciones fiscales avanzadas",
+      "ncmHint": "La reducción solo se aplica a CBS/IBS en el Simples Híbrido.",
+      "snapshot": "Parámetros guardados en este presupuesto.",
+      "refresh": "Actualizar con la configuración actual",
+      "meiDas": "DAS-MEI mensual",
+      "hours": "Horas productivas/mes",
+      "rateLabel": "Tasa del DAS",
+      "cbs": "CBS",
+      "ibs": "IBS",
+      "reducedDas": "DAS reducido",
+      "credit": "Crédito de insumos"
+    },
+    "fixedCostsHint": "El acabado y el embalaje entran en el costo de producción después de la tasa de falla."
   },
   "settings": {
     "title": "Configuración",
@@ -433,7 +487,13 @@
       "categoriesSummary_other": "{{count}} categorías",
       "categoriesNone": "Ninguna categoría",
       "spoolmanConfigured": "Configurado",
-      "spoolmanUnconfigured": "Sin configurar"
+      "spoolmanUnconfigured": "Sin configurar",
+      "fiscalNone": "Sin configurar",
+      "fiscalComplete": "Configurado",
+      "fiscalIncomplete": "Incompleto",
+      "channelsNone": "Ningún canal registrado",
+      "channelsSummary_one": "{{count}} canal",
+      "channelsSummary_other": "{{count}} canales"
     },
     "items": {
       "printer": "impresora {{name}}",
@@ -454,14 +514,16 @@
         "purchase": "Compra",
         "resale": "Reventa",
         "lifespan": "Vida útil (h)",
-        "power": "Potencia (W)"
+        "power": "Potencia (W)",
+        "maintenance": "Mantenimiento (R$/h)"
       },
       "fields": {
         "name": "Nombre",
-        "purchase": "Precio de compra ($)",
-        "resale": "Reventa ($)",
+        "purchase": "Precio de compra (R$)",
+        "resale": "Reventa (R$)",
         "lifespan": "Vida útil (h)",
-        "power": "Potencia (W)"
+        "power": "Potencia (W)",
+        "maintenance": "Mantenimiento (R$/h)"
       },
       "namePlaceholder": "P. ej.: Bambu A1"
     },
@@ -477,7 +539,7 @@
       "kwh": "kWh",
       "namePlaceholder": "P. ej.: Verde",
       "pricePlaceholder": "0,80",
-      "pricePerKwh": "Precio por kWh ($)"
+      "pricePerKwh": "Precio por kWh (R$)"
     },
     "filaments": {
       "title": "Filamentos",
@@ -495,7 +557,7 @@
       "namePlaceholder": "P. ej.: PLA negro",
       "materialPlaceholder": "PLA",
       "color": "Color",
-      "price": "Precio/kg ($)"
+      "price": "Precio/kg (R$)"
     },
     "spoolman": {
       "title": "Spoolman",
@@ -523,7 +585,113 @@
       "name": "Nombre",
       "defaultValue": "Valor predeterminado",
       "namePlaceholder": "P. ej.: Mano de obra",
-      "value": "Valor predeterminado ($)"
+      "value": "Valor predeterminado (R$)"
+    },
+    "fiscal": {
+      "title": "Perfil fiscal",
+      "description": "Datos de la empresa usados en el cálculo de impuestos.",
+      "regime": "Régimen tributario",
+      "regimeNone": "Sin configurar",
+      "regimeHint": "MEI o Simples Nacional ME/EPP.",
+      "das": "DAS-MEI mensual (R$)",
+      "hours": "Horas productivas/mes",
+      "meiHint": "El DAS se prorratea por las horas productivas y entra en el costo de producción.",
+      "ratesTitle": "Tasas efectivas del Simples",
+      "ratesDescription": "Registra las tasas que usas y marca una como predeterminada.",
+      "rateName": "Nombre",
+      "rateValue": "Tasa (%)",
+      "rateNamePlaceholder": "Ej.: Anexo II — Industria",
+      "rateValuePlaceholder": "4,5",
+      "addRate": "Agregar tasa",
+      "newRateTitle": "Nueva tasa",
+      "editRateTitle": "Editar tasa",
+      "defaultRate": "Tasa predeterminada",
+      "noDefaultRate": "Sin predeterminada",
+      "ratesEmpty": "Ninguna tasa registrada",
+      "ratesEmptyHint": "Registra la tasa efectiva de tu Simples para agilizar los cálculos.",
+      "reformTitle": "Reforma 2027 (CBS/IBS)",
+      "hybrid": "Usar Simples Híbrido",
+      "hybridHint": "CBS e IBS por fuera, con DAS reducido.",
+      "cbs": "CBS (%)",
+      "ibs": "IBS (%)",
+      "reducedDas": "DAS reducido (%)",
+      "credit": "Crédito de insumos (%)",
+      "reformHint": "Aplicable solo al Simples Híbrido.",
+      "save": "Guardar perfil",
+      "saved": "Perfil guardado.",
+      "complete": "Perfil completo.",
+      "incomplete": "Completa los campos: {{fields}}."
+    },
+    "channels": {
+      "title": "Canales de venta",
+      "description": "Comisiones, tarifas fijas, flete y rangos por marketplace.",
+      "add": "Agregar canal",
+      "newTitle": "Nuevo canal",
+      "editTitle": "Editar canal",
+      "name": "Nombre",
+      "namePlaceholder": "Ej.: Shopee",
+      "commission": "Comisión (%)",
+      "fixedFee": "Tarifa fija (R$)",
+      "freight": "Flete del vendedor (R$)",
+      "tiers": "Rangos de precio",
+      "tierThreshold": "A partir de (R$)",
+      "tierFixed": "Tarifa fija (R$)",
+      "tierFreight": "Flete (R$)",
+      "addTier": "Agregar rango",
+      "removeTier": "Quitar rango",
+      "tiersHint": "Al alcanzar el valor, el rango reemplaza la tarifa fija y el flete del canal.",
+      "exampleHint": "Valores de ejemplo; verifica las tasas actuales de la plataforma.",
+      "table": {
+        "name": "Canal",
+        "commission": "Comisión",
+        "fixedFee": "Tarifa fija",
+        "freight": "Flete",
+        "tiers": "Rangos"
+      },
+      "empty": "Ningún canal registrado",
+      "emptyHint": "Agrega el primer marketplace.",
+      "tierCount_one": "{{count}} rango",
+      "tierCount_other": "{{count}} rangos"
     }
+  },
+  "fiscal": {
+    "regime": {
+      "mei": "MEI",
+      "simples": "Simples Nacional"
+    },
+    "directChannel": "Venta directa",
+    "missing": {
+      "regime": "régimen tributario",
+      "das": "DAS-MEI mensual",
+      "hours": "horas productivas/mes",
+      "cbs": "tasa de CBS",
+      "ibs": "tasa de IBS",
+      "rate": "tasa efectiva del Simples"
+    }
+  },
+  "reverse": {
+    "title": "Simulador inverso",
+    "description": "Mira cuánto queda al practicar el precio de un competidor.",
+    "quote": "Presupuesto",
+    "channel": "Canal de venta",
+    "competitorPrice": "Precio del competidor (R$)",
+    "competitorPricePlaceholder": "100,00",
+    "pending": "Selecciona un presupuesto e ingresa el precio del competidor.",
+    "calculating": "Calculando…",
+    "resultTitle": "Cuánto queda en el bolsillo",
+    "profit": "Lucro neto",
+    "realMargin": "Margen real",
+    "productionCost": "Costo de producción",
+    "commission": "Comisión",
+    "fixedFee": "Tarifa fija",
+    "freight": "Flete",
+    "taxes": "Impuestos",
+    "loss": "Pérdida neta por unidad vendida.",
+    "formulaHint": "Lucro = precio del competidor − costo de producción − tasas del canal − impuestos.",
+    "noQuotes": "Ningún presupuesto guardado",
+    "noQuotesHint": "Crea un presupuesto antes de simular.",
+    "hybridUnavailable": "Este presupuesto usa Simples Híbrido; el simulador inverso está disponible para MEI y Simples Tradicional.",
+    "taxesOff": "Este presupuesto está sin impuestos; el resultado no incluye DAS/CBS/IBS.",
+    "quoteSummary": "Presupuesto: {{name}} · precio guardado {{price}}"
   }
 }

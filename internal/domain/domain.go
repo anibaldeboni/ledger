@@ -4,12 +4,13 @@ package domain
 
 // Printer é uma impressora cadastrada.
 type Printer struct {
-	ID            int64   `json:"id"`
-	Name          string  `json:"name"`
-	PurchasePrice float64 `json:"purchasePrice"` // R$
-	ResalePrice   float64 `json:"resalePrice"`   // R$ ao final da vida útil
-	LifespanHours float64 `json:"lifespanHours"` // horas
-	PowerWatts    float64 `json:"powerWatts"`    // W
+	ID                 int64   `json:"id"`
+	Name               string  `json:"name"`
+	PurchasePrice      float64 `json:"purchasePrice"` // R$
+	ResalePrice        float64 `json:"resalePrice"`   // R$ ao final da vida útil
+	LifespanHours      float64 `json:"lifespanHours"` // horas
+	PowerWatts         float64 `json:"powerWatts"`    // W
+	MaintenancePerHour float64 `json:"maintenancePerHour"`
 }
 
 // Tariff é uma bandeira tarifária de energia.
@@ -60,6 +61,7 @@ type Quote struct {
 	Filaments     []QuoteFilament  `json:"filaments"`
 	FixedCosts    []QuoteFixedCost `json:"fixedCosts"`
 	FinalPrice    float64          `json:"finalPrice"`
+	Pricing       PricingSnapshot  `json:"pricing"`
 	CreatedAt     string           `json:"createdAt"`
 	UpdatedAt     string           `json:"updatedAt"`
 }

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+
 	"ledger/internal/domain"
 	"ledger/internal/spoolman"
 	"ledger/internal/store"
@@ -147,4 +149,87 @@ func (s *LedgerService) SaveQuote(form domain.QuoteEditor) (domain.QuoteEditor, 
 
 func (s *LedgerService) DeleteQuote(id int64) error {
 	return s.store.DeleteQuote(id)
+}
+
+// --- Perfil fiscal -------------------------------------------------------------
+
+func (s *LedgerService) GetFiscalProfile() (domain.FiscalProfile, error) {
+	return s.store.GetFiscalProfile()
+}
+
+func (s *LedgerService) SaveFiscalProfile(profile domain.FiscalProfile) (domain.FiscalProfile, error) {
+	if err := s.store.SaveFiscalProfile(&profile); err != nil {
+		return domain.FiscalProfile{}, err
+	}
+	return profile, nil
+}
+
+func (s *LedgerService) ListFiscalRates() ([]domain.FiscalRate, error) {
+	return s.store.ListFiscalRates()
+}
+
+func (s *LedgerService) SaveFiscalRate(rate domain.FiscalRate) (domain.FiscalRate, error) {
+	if err := s.store.SaveFiscalRate(&rate); err != nil {
+		return domain.FiscalRate{}, err
+	}
+	return rate, nil
+}
+
+func (s *LedgerService) DeleteFiscalRate(id int64) error {
+	return s.store.DeleteFiscalRate(id)
+}
+
+// --- Canais de venda -----------------------------------------------------------
+
+func (s *LedgerService) ListSalesChannels() ([]domain.SalesChannel, error) {
+	return s.store.ListSalesChannels()
+}
+
+func (s *LedgerService) SaveSalesChannel(channel domain.SalesChannel) (domain.SalesChannel, error) {
+	if err := s.store.SaveSalesChannel(&channel); err != nil {
+		return domain.SalesChannel{}, err
+	}
+	return channel, nil
+}
+
+func (s *LedgerService) DeleteSalesChannel(id int64) error {
+	return s.store.DeleteSalesChannel(id)
+}
+
+// --- Simulador reverso ---------------------------------------------------------
+
+// ReverseQuote calcula quanto sobra ao praticar o preço do concorrente.
+func (s *LedgerService) ReverseQuote(quoteID int64, channelID int64, competitorPrice float64) (domain.ReverseResult, error) {
+	quote, err := s.store.GetQuote(quoteID)
+	if err != nil {
+		return domain.ReverseResult{}, err
+	}
+
+	channel := domain.DirectChannel()
+	if channelID != 0 {
+		channels, err := s.store.ListSalesChannels()
+		if err != nil {
+			return domain.ReverseResult{}, err
+		}
+		found := false
+		for _, c := range channels {
+			if c.ID == channelID {
+				channel = c.Snapshot()
+				found = true
+				break
+			}
+		}
+		if !found {
+			return domain.ReverseResult{}, fmt.Errorf("canal %d não encontrado", channelID)
+		}
+	}
+
+	return domain.Reverse(domain.ReverseInput{
+		QuoteName:          quote.Name,
+		QuoteFinalPrice:    quote.FinalPrice,
+		QuoteMarginPercent: quote.MarginPercent,
+		Pricing:            quote.Pricing,
+		Channel:            channel,
+		CompetitorPrice:    competitorPrice,
+	})
 }

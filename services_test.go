@@ -101,3 +101,57 @@ func TestQuoteServiceRejectsInvalidDurationBeforeSaving(t *testing.T) {
 		t.Fatalf("invalid duration persisted %d quote(s)", len(quotes))
 	}
 }
+
+func TestReverseQuoteService(t *testing.T) {
+	service := newTestQuoteService(t)
+	printer, tariff, filament := seedQuoteService(t, service)
+
+	channels, err := service.ListSalesChannels()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shopee domain.SalesChannel
+	for _, channel := range channels {
+		if channel.Name == "Shopee" {
+			shopee = channel
+			break
+		}
+	}
+	if shopee.ID == 0 {
+		t.Fatal("preset Shopee não encontrado")
+	}
+
+	form := domain.QuoteEditor{
+		Name:          "Reverse service",
+		PrinterID:     printer.ID,
+		TariffID:      tariff.ID,
+		MarginPercent: 25,
+		Filaments:     []domain.QuoteEditorFilament{{FilamentID: filament.ID, PrintTime: "1h", WeightG: 10}},
+		FixedCosts:    []domain.QuoteFixedCost{},
+		Pricing: domain.PricingSnapshot{
+			TaxesEnabled:         true,
+			Regime:               domain.RegimeMEI,
+			DasMonthlyMEI:        76,
+			ProductiveHoursMonth: 160,
+			Channel:              shopee.Snapshot(),
+		},
+	}
+	saved, err := service.SaveQuote(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := service.ReverseQuote(saved.ID, shopee.ID, saved.FinalPrice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(result.RealMarginPercent-saved.MarginPercent) > 1e-9 {
+		t.Fatalf("reverse margin = %.6f, want %.6f", result.RealMarginPercent, saved.MarginPercent)
+	}
+	if result.Loss {
+		t.Fatal("reverse at the saved price should not report a loss")
+	}
+	if result.ProductionCost <= 0 {
+		t.Fatalf("reverse production cost = %.2f, want > 0", result.ProductionCost)
+	}
+}

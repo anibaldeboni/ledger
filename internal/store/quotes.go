@@ -2,6 +2,8 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -98,10 +100,16 @@ func (s *Store) ListQuoteOptions() ([]domain.QuoteOption, error) {
 // GetQuote carrega um orçamento com seus filamentos e custos fixos.
 func (s *Store) GetQuote(id int64) (domain.Quote, error) {
 	var q domain.Quote
-	err := s.db.QueryRow(`SELECT id, name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at FROM quotes WHERE id=?`, id).
-		Scan(&q.ID, &q.Name, &q.PrinterID, &q.TariffID, &q.MarginPercent, &q.FinalPrice, &q.CreatedAt, &q.UpdatedAt)
+	var pricingJSON string
+	err := s.db.QueryRow(`SELECT id, name, printer_id, tariff_id, margin_percent, final_price, pricing_snapshot_json, created_at, updated_at FROM quotes WHERE id=?`, id).
+		Scan(&q.ID, &q.Name, &q.PrinterID, &q.TariffID, &q.MarginPercent, &q.FinalPrice, &pricingJSON, &q.CreatedAt, &q.UpdatedAt)
 	if err != nil {
 		return q, err
+	}
+	if pricingJSON != "" {
+		if err := json.Unmarshal([]byte(pricingJSON), &q.Pricing); err != nil {
+			return q, fmt.Errorf("snapshot de preço do orçamento: %w", err)
+		}
 	}
 
 	rows, err := s.db.Query(`SELECT filament_id, print_time_hours, weight_g FROM quote_filaments WHERE quote_id=? ORDER BY id`, id)
@@ -143,10 +151,17 @@ func (s *Store) SaveQuote(q *domain.Quote) error {
 	if err != nil {
 		return err
 	}
+	if costs.Selected.Error != "" {
+		return errors.New(costs.Selected.Error)
+	}
 	if q.FinalPrice > 0 {
-		q.MarginPercent = (q.FinalPrice - costs.TotalCost) / q.FinalPrice * 100
+		q.MarginPercent = costs.Selected.MarginPercent
 	} else {
-		q.FinalPrice = costs.FinalPrice
+		q.FinalPrice = costs.Selected.FinalPrice
+	}
+	pricingJSON, err := json.Marshal(q.Pricing)
+	if err != nil {
+		return err
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
 
@@ -158,15 +173,15 @@ func (s *Store) SaveQuote(q *domain.Quote) error {
 
 	if q.ID == 0 {
 		q.CreatedAt = now
-		res, err := tx.Exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at) VALUES (?,?,?,?,?,?,?)`,
-			q.Name, q.PrinterID, q.TariffID, q.MarginPercent, q.FinalPrice, q.CreatedAt, now)
+		res, err := tx.Exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, pricing_snapshot_json, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`,
+			q.Name, q.PrinterID, q.TariffID, q.MarginPercent, q.FinalPrice, string(pricingJSON), q.CreatedAt, now)
 		if err != nil {
 			return err
 		}
 		q.ID, _ = res.LastInsertId()
 	} else {
-		if _, err := tx.Exec(`UPDATE quotes SET name=?, printer_id=?, tariff_id=?, margin_percent=?, final_price=?, updated_at=? WHERE id=?`,
-			q.Name, q.PrinterID, q.TariffID, q.MarginPercent, q.FinalPrice, now, q.ID); err != nil {
+		if _, err := tx.Exec(`UPDATE quotes SET name=?, printer_id=?, tariff_id=?, margin_percent=?, final_price=?, pricing_snapshot_json=?, updated_at=? WHERE id=?`,
+			q.Name, q.PrinterID, q.TariffID, q.MarginPercent, q.FinalPrice, string(pricingJSON), now, q.ID); err != nil {
 			return err
 		}
 	}
@@ -230,8 +245,8 @@ func (s *Store) DeleteQuote(id int64) error {
 // aplica as regras de cálculo.
 func (s *Store) CalculateQuote(q *domain.Quote) (domain.Costs, error) {
 	var p domain.Printer
-	if err := s.db.QueryRow(`SELECT id, name, purchase_price, resale_price, lifespan_hours, power_watts FROM printers WHERE id=?`, q.PrinterID).
-		Scan(&p.ID, &p.Name, &p.PurchasePrice, &p.ResalePrice, &p.LifespanHours, &p.PowerWatts); err != nil {
+	if err := s.db.QueryRow(`SELECT id, name, purchase_price, resale_price, lifespan_hours, power_watts, maintenance_per_hour FROM printers WHERE id=?`, q.PrinterID).
+		Scan(&p.ID, &p.Name, &p.PurchasePrice, &p.ResalePrice, &p.LifespanHours, &p.PowerWatts, &p.MaintenancePerHour); err != nil {
 		return domain.Costs{}, fmt.Errorf("impressora do orçamento: %w", err)
 	}
 
@@ -242,12 +257,15 @@ func (s *Store) CalculateQuote(q *domain.Quote) (domain.Costs, error) {
 	}
 
 	in := domain.CalcInput{
-		PrinterPowerW:   p.PowerWatts,
-		PrinterPurchase: p.PurchasePrice,
-		PrinterResale:   p.ResalePrice,
-		LifespanHours:   p.LifespanHours,
-		KwhPrice:        t.KwhPrice,
-		MarginPercent:   q.MarginPercent,
+		PrinterPowerW:      p.PowerWatts,
+		PrinterPurchase:    p.PurchasePrice,
+		PrinterResale:      p.ResalePrice,
+		LifespanHours:      p.LifespanHours,
+		MaintenancePerHour: p.MaintenancePerHour,
+		KwhPrice:           t.KwhPrice,
+		MarginPercent:      q.MarginPercent,
+		FinalPrice:         q.FinalPrice,
+		Pricing:            q.Pricing,
 	}
 
 	filamentIDs := make([]any, 0, len(q.Filaments))
@@ -331,6 +349,26 @@ func (s *Store) CalculateQuote(q *domain.Quote) (domain.Costs, error) {
 		}
 		in.FixedCosts = append(in.FixedCosts, domain.FixedCost{CategoryName: name, Value: fc.Value})
 	}
+
+	channels, err := s.ListSalesChannels()
+	if err != nil {
+		return domain.Costs{}, err
+	}
+	in.AvailableChannels = make([]domain.ChannelSnapshot, 0, len(channels)+1)
+	for _, channel := range channels {
+		snapshot := channel.Snapshot()
+		if q.Pricing.Channel.ID != 0 && snapshot.ID == q.Pricing.Channel.ID {
+			// O canal selecionado usa o snapshot do orçamento; os demais usam a
+			// configuração atual para a comparação.
+			snapshot = q.Pricing.Channel
+		}
+		in.AvailableChannels = append(in.AvailableChannels, snapshot)
+	}
+	direct := domain.DirectChannel()
+	if q.Pricing.Channel.ID == 0 {
+		direct = q.Pricing.Channel
+	}
+	in.AvailableChannels = append(in.AvailableChannels, direct)
 
 	return domain.Calculate(in), nil
 }

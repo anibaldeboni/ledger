@@ -36,6 +36,7 @@ type PrinterForm = {
   resale: string;
   lifespan: string;
   watts: string;
+  maintenance: string;
 };
 
 const emptyForm: PrinterForm = {
@@ -45,6 +46,7 @@ const emptyForm: PrinterForm = {
   resale: "",
   lifespan: "",
   watts: "",
+  maintenance: "",
 };
 
 export function PrintersSection({ list }: { list: Async<Printer[]> }) {
@@ -73,6 +75,7 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
       resale: String(printer.resalePrice),
       lifespan: String(printer.lifespanHours),
       watts: String(printer.powerWatts),
+      maintenance: String(printer.maintenancePerHour),
     });
   }
 
@@ -97,6 +100,7 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
           resalePrice: parseNum(form.resale) ?? 0,
           lifespanHours: parseNum(form.lifespan) ?? 0,
           powerWatts: parseNum(form.watts) ?? 0,
+          maintenancePerHour: parseNum(form.maintenance) ?? 0,
         });
         closeForm();
         list.reload();
@@ -152,7 +156,7 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
           />
         ) : (
           <TableSurface className="overflow-hidden">
-            <Table className="min-w-[56rem]">
+            <Table className="min-w-[64rem]">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("settings.printers.table.name")}</TableHead>
@@ -160,6 +164,7 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
                   <TableHead className="text-right">{t("settings.printers.table.resale")}</TableHead>
                   <TableHead className="text-right">{t("settings.printers.table.lifespan")}</TableHead>
                   <TableHead className="text-right">{t("settings.printers.table.power")}</TableHead>
+                  <TableHead className="text-right">{t("settings.printers.table.maintenance")}</TableHead>
                   <TableHead className="w-14" />
                 </TableRow>
               </TableHeader>
@@ -171,6 +176,7 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
                     <TableCell className="text-right tabular-nums">{brl(printer.resalePrice, locale)}</TableCell>
                     <TableCell className="text-right tabular-nums">{printer.lifespanHours.toLocaleString(locale)}</TableCell>
                     <TableCell className="text-right tabular-nums">{printer.powerWatts.toLocaleString(locale)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{brl(printer.maintenancePerHour, locale)}</TableCell>
                     <TableCell>
                       <div className="flex justify-end">
                         <RowActions
@@ -283,6 +289,20 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
                     value={form?.watts ?? ""}
                     onChange={(event) => setForm((current) => (current ? { ...current, watts: event.target.value } : current))}
                     placeholder="250"
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="settings-printer-maintenance">
+                    {t("settings.printers.fields.maintenance")}
+                  </FieldLabel>
+                  <Input
+                    id="settings-printer-maintenance"
+                    name="printer-maintenance"
+                    autoComplete="off"
+                    inputMode="decimal"
+                    value={form?.maintenance ?? ""}
+                    onChange={(event) => setForm((current) => (current ? { ...current, maintenance: event.target.value } : current))}
+                    placeholder="1,20"
                   />
                 </Field>
               </FieldGroup>

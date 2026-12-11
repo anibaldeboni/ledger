@@ -18,7 +18,17 @@ Linguagem do domínio do Ledger. Termos em pt-BR, como na interface.
 - **Bandeira tarifária** — a faixa de preço da energia, com o valor do kWh vigente naquela bandeira.
 - **Filamento** — um material de impressão do inventário, com preço por kg, material e cor. Pode ser cadastrado manualmente ou importado do Spoolman.
 - **Uso de filamento (plate)** — um filamento empregado num orçamento, com o tempo de impressão e o peso (gramas) consumidos. Em impressões coloridas multi-parte, cada plate é uma cor.
-- **Categoria de custo** — um elemento de custo fixo reutilizável entre orçamentos (Mão de Obra, Manutenção, Embalagem…), com valor padrão.
+- **Categoria de custo** — um elemento de custo fixo reutilizável entre orçamentos (acabamento, embalagem…), com valor padrão; entra no C3D como custo extra.
 - **Amortização** — o rateio da perda líquida da impressora (preço de compra menos o preço de revenda) ao longo da vida útil, proporcional ao tempo de impressão.
-- **Margem de lucro** — a porcentagem aplicada sobre o preço de venda, não sobre o custo: preço final = custo total ÷ (1 − margem/100).
+- **Margem de lucro** — a porcentagem aplicada sobre o preço de venda, não sobre o custo. No MEI e no Simples Tradicional, preço = custo ÷ (1 − margem − comissão − impostos). No Simples Híbrido, a margem é aplicada sobre o preço líquido de CBS/IBS (PV_base).
 - **Spoolman** — sistema externo de gestão de spools usado como fonte da verdade para preço e inventário de filamentos.
+
+- **Perfil fiscal** — os dados da empresa usados no cálculo: regime (MEI ou Simples Nacional), DAS-MEI e horas produtivas, alíquotas efetivas nomeadas do Simples, e o bloco da reforma 2027 (Simples Híbrido, CBS/IBS, DAS reduzido, crédito de insumos). Fica nas Configurações; o orçamento escolhe uma alíquota e guarda uma cópia dos valores usados.
+- **Alíquota efetiva do Simples** — uma alíquota nomeada pelo usuário (por exemplo, "Anexo II — Indústria", 4,5%), guardada no perfil fiscal e escolhida em cada orçamento. Não há cálculo automático por RBT12 nem Fator R nesta versão.
+- **Canal de venda** — um marketplace ou venda direta com comissão percentual, taxa fixa por unidade, frete do vendedor e faixas de preço. O canal direto é embutido e não tem taxas.
+- **Faixa de preço** — um patamar do canal de venda: a partir de um preço de anúncio, a faixa substitui a taxa fixa e o frete do canal. O motor recalcula até estabilizar e, se houver oscilação, usa a opção mais cara.
+- **Snapshot de preço do orçamento** — a cópia dos parâmetros fiscais, do canal, da taxa de falha e do NCM usada ao salvar um orçamento. Reabrir o orçamento reproduz o preço mesmo que o perfil fiscal ou o canal mudem depois.
+- **Simples Híbrido** — opção da reforma 2027 para o Simples Nacional ME/EPP: CBS e IBS são recolhidos "por fora", com DAS reduzido. O MEI não usa esse modelo nesta versão.
+- **Crédito de insumos** — percentual de CBS/IBS recuperado sobre o material e a energia elétrica da peça, aplicado ao C3D antes da formação do preço no Simples Híbrido.
+- **Custo de produção (C3D)** — material + energia + depreciação + manutenção + taxa de falha + acabamento/embalagem + DAS-MEI rateado. Não inclui comissão, taxa fixa, frete nem impostos sobre a venda.
+- **Simulador reverso** — tela separada da calculadora que reconstrói o C3D de um orçamento salvo e mostra o lucro e a margem real ao praticar o preço de um concorrente. O Simples Híbrido fica fora desta versão; lucro ≤ 0 é destacado como prejuízo líquido por unidade.

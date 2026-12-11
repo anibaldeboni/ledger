@@ -12,6 +12,7 @@ type QuoteEditor struct {
 	Filaments     []QuoteEditorFilament `json:"filaments"`
 	FixedCosts    []QuoteFixedCost      `json:"fixedCosts"`
 	FinalPrice    float64               `json:"finalPrice"`
+	Pricing       PricingSnapshot       `json:"pricing"`
 	CreatedAt     string                `json:"createdAt"`
 	UpdatedAt     string                `json:"updatedAt"`
 }
@@ -33,6 +34,7 @@ func QuoteFromEditor(editor QuoteEditor) (Quote, error) {
 		MarginPercent: editor.MarginPercent,
 		FixedCosts:    editor.FixedCosts,
 		FinalPrice:    editor.FinalPrice,
+		Pricing:       editor.Pricing,
 		CreatedAt:     editor.CreatedAt,
 		UpdatedAt:     editor.UpdatedAt,
 	}
@@ -60,6 +62,7 @@ func QuoteEditorFromQuote(quote Quote) QuoteEditor {
 		MarginPercent: quote.MarginPercent,
 		FixedCosts:    quote.FixedCosts,
 		FinalPrice:    quote.FinalPrice,
+		Pricing:       quote.Pricing,
 		CreatedAt:     quote.CreatedAt,
 		UpdatedAt:     quote.UpdatedAt,
 	}

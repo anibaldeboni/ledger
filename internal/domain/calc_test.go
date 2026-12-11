@@ -28,14 +28,14 @@ func TestCalculateCalc3dReference(t *testing.T) {
 	if round(c.Amortization) != 0.90 {
 		t.Errorf("Amortização: esperado 0.90, obtido %.2f", c.Amortization)
 	}
-	if round(c.TotalCost) != 2.09 {
-		t.Errorf("Custo total: esperado 2.09, obtido %.2f", c.TotalCost)
+	if round(c.ProductionCost) != 2.09 {
+		t.Errorf("Custo de produção: esperado 2.09, obtido %.2f", c.ProductionCost)
 	}
-	if round(c.FinalPrice) != 4.18 {
-		t.Errorf("Preço final: esperado 4.18, obtido %.2f", c.FinalPrice)
+	if round(c.Selected.FinalPrice) != 4.18 {
+		t.Errorf("Preço final: esperado 4.18, obtido %.2f", c.Selected.FinalPrice)
 	}
-	if round(c.Profit) != 2.09 {
-		t.Errorf("Lucro: esperado 2.09, obtido %.2f", c.Profit)
+	if round(c.Selected.Profit) != 2.09 {
+		t.Errorf("Lucro: esperado 2.09, obtido %.2f", c.Selected.Profit)
 	}
 }
 
@@ -67,26 +67,29 @@ func TestCalculateMultiFilament(t *testing.T) {
 	if round(c.Amortization) != 1.20 { // (4500-500)/5000 * 1.5
 		t.Errorf("Amortização: esperado 1.20, obtido %.2f", c.Amortization)
 	}
-	if round(c.FixedCosts) != 3 {
-		t.Errorf("Custos fixos: esperado 3.00, obtido %.2f", c.FixedCosts)
+	if round(c.Extras) != 3 {
+		t.Errorf("Extras: esperado 3.00, obtido %.2f", c.Extras)
 	}
-	if round(c.TotalCost) != 8.49 {
-		t.Errorf("Custo total: esperado 8.49, obtido %.2f", c.TotalCost)
+	if round(c.ProductionCost) != 8.49 {
+		t.Errorf("Custo de produção: esperado 8.49, obtido %.2f", c.ProductionCost)
 	}
-	if round(c.FinalPrice) != 16.98 {
-		t.Errorf("Preço final: esperado 16.98, obtido %.2f", c.FinalPrice)
+	if round(c.Selected.FinalPrice) != 16.98 {
+		t.Errorf("Preço final: esperado 16.98, obtido %.2f", c.Selected.FinalPrice)
 	}
 }
 
-// Margem >= 100 não pode dividir por zero/negativo: preço final = custo total.
-func TestCalculateMargem100(t *testing.T) {
+// Margem >= 100 bloqueia o cálculo pelo denominador inválido (regra S7).
+func TestCalculateMargem100Blocks(t *testing.T) {
 	c := Calculate(CalcInput{
 		PrinterPowerW: 250, PrinterPurchase: 4500, LifespanHours: 5000, KwhPrice: 0.8,
 		Filaments:     []FilamentUsage{{PricePerKg: 99, WeightG: 10, TimeHours: 1}},
 		MarginPercent: 100,
 	})
-	if round(c.FinalPrice) != round(c.TotalCost) {
-		t.Errorf("Margem 100: preço final deveria igualar o custo total (%.2f), obtido %.2f", c.TotalCost, c.FinalPrice)
+	if c.Selected.Error != DenominatorError {
+		t.Errorf("erro: esperado %q, obtido %q", DenominatorError, c.Selected.Error)
+	}
+	if c.Selected.FinalPrice != 0 {
+		t.Errorf("Margem 100: preço final deveria ser 0, obtido %.2f", c.Selected.FinalPrice)
 	}
 }
 

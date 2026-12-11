@@ -8,8 +8,17 @@ export function parseNum(s: string): number | null {
 export function brl(n: number, locale = "pt-BR"): string {
   return new Intl.NumberFormat(locale, {
     style: "currency",
-    currency: "USD",
+    currency: "BRL",
     currencyDisplay: "narrowSymbol",
+  }).format(n);
+}
+
+/** Percentual a partir de um decimal (0.045 → "4,50%"). */
+export function pct(n: number, locale = "pt-BR"): string {
+  return new Intl.NumberFormat(locale, {
+    style: "percent",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(n);
 }
 

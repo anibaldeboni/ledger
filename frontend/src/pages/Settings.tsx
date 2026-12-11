@@ -5,24 +5,37 @@ import {
   ArrowRight,
   CircleAlert,
   CircleCheck,
+  Landmark,
   Plug,
   Printer,
   Spool,
+  Store,
   Tags,
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
+import { TaxRegime } from "../../bindings/ledger/internal/domain/models";
 import { PageHeader } from "../components/page-header";
 import { Button } from "../components/ui/button";
+import { fiscalReady } from "../lib/fiscal";
 import { useAsync } from "../lib/hooks";
 import { CostCategoriesSection } from "./SettingsCostCategories";
 import { FilamentsSection } from "./SettingsFilaments";
+import { FiscalSection } from "./SettingsFiscal";
 import { PrintersSection } from "./SettingsPrinters";
+import { SalesChannelsSection } from "./SettingsChannels";
 import { SpoolmanSection } from "./SettingsSpoolman";
 import { TariffsSection } from "./SettingsTariffs";
 
-type SectionId = "printers" | "tariffs" | "filaments" | "spoolman" | "categories";
+type SectionId =
+  | "fiscal"
+  | "channels"
+  | "printers"
+  | "tariffs"
+  | "filaments"
+  | "spoolman"
+  | "categories";
 
 function HubCard({
   icon: Icon,
@@ -70,6 +83,9 @@ export default function Settings() {
   const filaments = useAsync(async () => (await LedgerService.ListFilaments()) ?? [], []);
   const spoolman = useAsync(async () => (await LedgerService.GetSpoolmanURL()) ?? "", []);
   const categories = useAsync(async () => (await LedgerService.ListCostCategories()) ?? [], []);
+  const fiscalProfile = useAsync(async () => LedgerService.GetFiscalProfile(), []);
+  const fiscalRates = useAsync(async () => (await LedgerService.ListFiscalRates()) ?? [], []);
+  const salesChannels = useAsync(async () => (await LedgerService.ListSalesChannels()) ?? [], []);
 
   if (section !== null) {
     return (
@@ -84,6 +100,8 @@ export default function Settings() {
           <ArrowLeft data-icon="inline-start" aria-hidden="true" />
           {t("settings.back")}
         </Button>
+        {section === "fiscal" ? <FiscalSection profile={fiscalProfile} rates={fiscalRates} /> : null}
+        {section === "channels" ? <SalesChannelsSection list={salesChannels} /> : null}
         {section === "printers" ? <PrintersSection list={printers} /> : null}
         {section === "tariffs" ? <TariffsSection list={tariffs} /> : null}
         {section === "filaments" ? <FilamentsSection list={filaments} /> : null}
@@ -96,6 +114,30 @@ export default function Settings() {
   }
 
   const pending = (list: { error: string | null }) => (list.error ? "—" : t("settings.loading"));
+
+  const fiscalData = fiscalProfile.data;
+  const fiscalSummary =
+    fiscalData === null
+      ? pending(fiscalProfile)
+      : !fiscalData.regime
+        ? t("settings.hub.fiscalNone")
+        : `${t(
+            fiscalData.regime === TaxRegime.RegimeMEI
+              ? "fiscal.regime.mei"
+              : "fiscal.regime.simples",
+          )} · ${
+            fiscalReady(fiscalData, fiscalRates.data ?? [])
+              ? t("settings.hub.fiscalComplete")
+              : t("settings.hub.fiscalIncomplete")
+          }`;
+
+  const channelCount = salesChannels.data?.length;
+  const channelSummary =
+    channelCount === undefined
+      ? pending(salesChannels)
+      : channelCount === 0
+        ? t("settings.hub.channelsNone")
+        : t("settings.hub.channelsSummary", { count: channelCount });
 
   const printerCount = printers.data?.length;
   const printerSummary =
@@ -156,6 +198,18 @@ export default function Settings() {
     <div className="flex flex-col gap-5">
       <PageHeader title={t("settings.title")} description={t("settings.description")} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <HubCard
+          icon={Landmark}
+          title={t("settings.fiscal.title")}
+          summary={fiscalSummary}
+          onOpen={() => setSection("fiscal")}
+        />
+        <HubCard
+          icon={Store}
+          title={t("settings.channels.title")}
+          summary={channelSummary}
+          onOpen={() => setSection("channels")}
+        />
         <HubCard
           icon={Printer}
           title={t("settings.printers.title")}

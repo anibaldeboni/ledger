@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { filterByName } from "../../src/lib/search.ts";
-import {
-  marginPercentFromPrice,
-  priceInput,
-} from "../../src/lib/quote-pricing.ts";
+import { priceInput } from "../../src/lib/quote-pricing.ts";
 import { fixedCostValue } from "../../src/lib/quote-fixed-cost.ts";
 import {
   defaultQuotePageSize,
@@ -20,10 +17,6 @@ import {
   saveQuoteSort,
   sliceQuotePage,
 } from "../../src/lib/quotes-pagination.ts";
-
-assert.equal(marginPercentFromPrice(75, 100), 25, "calculates margin from the sale price");
-assert.equal(marginPercentFromPrice(125, 100), -25, "reports a loss when sale price is below cost");
-assert.equal(marginPercentFromPrice(75, 0), null, "does not calculate a margin for a zero sale price");
 
 assert.equal(
   priceInput(148.88888888),
@@ -87,9 +80,10 @@ assert.doesNotMatch(
 assert.match(quoteFormPage, /quoteForm\.fields\.adjustedPrice/, "the quote result exposes an adjusted sale-price field");
 assert.match(quoteFormPage, /xl:grid-cols-\[minmax\(0,1fr\)_20rem\]/, "the quote form uses a two-column workspace on wide screens");
 assert.match(quoteFormPage, /sticky bottom-0[^"]*xl:hidden/, "narrow screens keep a sticky summary action bar");
-assert.match(quoteFormPage, /marginPercentFromPrice\(result\.totalCost,\s*price\)/, "adjusting the sale price recalculates the displayed margin");
+assert.match(quoteFormPage, /costs\.selected\.marginPercent/, "the engine derives the margin for an adjusted sale price");
 assert.match(quoteFormPage, /finalPrice:\s*priceWasAdjusted\s*\?\s*\(adjustedPriceNum\s*\?\?\s*0\)\s*:\s*0/, "auto-calculated prices are recomputed while manual sale prices are preserved");
-assert.match(quoteFormPage, /if \(value\.trim\(\) === "" && result\)[\s\S]*?setAdjustedPrice\(priceInput\(result\.finalPrice\)\)/, "clearing an adjustment restores the calculated sale price");
+assert.match(quoteFormPage, /if \(value\.trim\(\) === ""\) \{\s*setPriceWasAdjusted\(false\);/, "clearing an adjustment returns to the calculated sale price");
+assert.match(quoteFormPage, /setAdjustedPrice\(priceInput\(costs\.selected\.finalPrice\)\)/, "auto-calculated prices fill the sale-price input");
 assert.match(quoteFormPage, /\(\(priceWasAdjusted \|\| result\)[\s\S]*?\?\s*adjustedPriceValid\s*:\s*marginNum > 0 && marginNum < 100/, "saved loss-making quotes remain editable without relaxing new-quote margin validation");
 assert.match(quotePage, /\bSend\b/, "each quote row has a Send action");
 assert.match(quotePage, /\bBetweenHorizontalStart\b/, "new-order creation uses the requested icon");

@@ -10,7 +10,7 @@ import (
 // --- Impressoras ---------------------------------------------------------------
 
 func (s *Store) ListPrinters() ([]domain.Printer, error) {
-	rows, err := s.db.Query(`SELECT id, name, purchase_price, resale_price, lifespan_hours, power_watts FROM printers ORDER BY name`)
+	rows, err := s.db.Query(`SELECT id, name, purchase_price, resale_price, lifespan_hours, power_watts, maintenance_per_hour FROM printers ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -18,7 +18,7 @@ func (s *Store) ListPrinters() ([]domain.Printer, error) {
 	var out []domain.Printer
 	for rows.Next() {
 		var p domain.Printer
-		if err := rows.Scan(&p.ID, &p.Name, &p.PurchasePrice, &p.ResalePrice, &p.LifespanHours, &p.PowerWatts); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.PurchasePrice, &p.ResalePrice, &p.LifespanHours, &p.PowerWatts, &p.MaintenancePerHour); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -29,16 +29,16 @@ func (s *Store) ListPrinters() ([]domain.Printer, error) {
 // SavePrinter insere (ID=0) ou atualiza uma impressora.
 func (s *Store) SavePrinter(p *domain.Printer) error {
 	if p.ID == 0 {
-		res, err := s.db.Exec(`INSERT INTO printers (name, purchase_price, resale_price, lifespan_hours, power_watts) VALUES (?,?,?,?,?)`,
-			p.Name, p.PurchasePrice, p.ResalePrice, p.LifespanHours, p.PowerWatts)
+		res, err := s.db.Exec(`INSERT INTO printers (name, purchase_price, resale_price, lifespan_hours, power_watts, maintenance_per_hour) VALUES (?,?,?,?,?,?)`,
+			p.Name, p.PurchasePrice, p.ResalePrice, p.LifespanHours, p.PowerWatts, p.MaintenancePerHour)
 		if err != nil {
 			return err
 		}
 		p.ID, _ = res.LastInsertId()
 		return nil
 	}
-	_, err := s.db.Exec(`UPDATE printers SET name=?, purchase_price=?, resale_price=?, lifespan_hours=?, power_watts=? WHERE id=?`,
-		p.Name, p.PurchasePrice, p.ResalePrice, p.LifespanHours, p.PowerWatts, p.ID)
+	_, err := s.db.Exec(`UPDATE printers SET name=?, purchase_price=?, resale_price=?, lifespan_hours=?, power_watts=?, maintenance_per_hour=? WHERE id=?`,
+		p.Name, p.PurchasePrice, p.ResalePrice, p.LifespanHours, p.PowerWatts, p.MaintenancePerHour, p.ID)
 	return err
 }
 
