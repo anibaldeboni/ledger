@@ -109,6 +109,10 @@ func (s *LedgerService) ListQuotes() ([]domain.QuoteSummary, error) {
 	return s.store.ListQuotes()
 }
 
+func (s *LedgerService) ListQuoteOptions() ([]domain.QuoteOption, error) {
+	return s.store.ListQuoteOptions()
+}
+
 func (s *LedgerService) GetQuote(id int64) (domain.QuoteEditor, error) {
 	quote, err := s.store.GetQuote(id)
 	if err != nil {

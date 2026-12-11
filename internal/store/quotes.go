@@ -55,6 +55,25 @@ func (s *Store) ListQuotes() ([]domain.QuoteSummary, error) {
 	return out, rows.Err()
 }
 
+// ListQuoteOptions returns the minimal quote references used by selectors.
+func (s *Store) ListQuoteOptions() ([]domain.QuoteOption, error) {
+	rows, err := s.db.Query(`SELECT id, name FROM quotes ORDER BY updated_at DESC, id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	options := make([]domain.QuoteOption, 0)
+	for rows.Next() {
+		var option domain.QuoteOption
+		if err := rows.Scan(&option.ID, &option.Name); err != nil {
+			return nil, err
+		}
+		options = append(options, option)
+	}
+	return options, rows.Err()
+}
+
 // GetQuote carrega um orçamento com seus filamentos e custos fixos.
 func (s *Store) GetQuote(id int64) (domain.Quote, error) {
 	var q domain.Quote

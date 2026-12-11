@@ -81,3 +81,9 @@ type QuoteSummary struct {
 	UpdatedAt     string               `json:"updatedAt"`
 	Filaments     []QuoteFilamentColor `json:"filaments"`
 }
+
+// QuoteOption é a referência mínima de um orçamento usada por seletores.
+type QuoteOption struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}

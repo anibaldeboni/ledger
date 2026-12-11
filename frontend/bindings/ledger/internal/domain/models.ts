@@ -255,6 +255,14 @@ export interface QuoteFixedCost {
 }
 
 /**
+ * QuoteOption é a referência mínima de um orçamento usada por seletores.
+ */
+export interface QuoteOption {
+    "id": number;
+    "name": string;
+}
+
+/**
  * QuoteSummary é a linha da listagem de orçamentos.
  */
 export interface QuoteSummary {

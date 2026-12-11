@@ -110,6 +110,10 @@ export function ListProductionOrders(): $CancellablePromise<domain$0.ProductionO
     return $Call.ByID(2064439306);
 }
 
+export function ListQuoteOptions(): $CancellablePromise<domain$0.QuoteOption[] | null> {
+    return $Call.ByID(2035964602);
+}
+
 export function ListQuoteOrderUsage(quoteID: number): $CancellablePromise<domain$0.ProductionOrderQuoteUsage[] | null> {
     return $Call.ByID(3384139795, quoteID);
 }

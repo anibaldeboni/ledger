@@ -128,7 +128,7 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
       Promise.all([
         LedgerService.ListProductionColumns(),
         LedgerService.ListProductionOrders(),
-        LedgerService.ListQuotes(),
+        LedgerService.ListQuoteOptions(),
       ] as const),
     [],
   );

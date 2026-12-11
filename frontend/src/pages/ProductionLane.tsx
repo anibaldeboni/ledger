@@ -23,7 +23,7 @@ import type {
   ProductionColumn,
   ProductionOrder,
   ProductionTicket,
-  QuoteSummary,
+  QuoteOption,
 } from "../../bindings/ledger/internal/domain/models";
 import { brl } from "../lib/format";
 import { getProductionOrderTotal } from "../lib/production-board";
@@ -59,7 +59,7 @@ import {
 type Props = {
   order: ProductionOrder;
   columns: ProductionColumn[];
-  quotes: QuoteSummary[];
+  quotes: QuoteOption[];
   locale: string;
   busy: boolean;
   addingTicket: boolean;

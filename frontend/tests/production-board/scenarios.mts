@@ -332,6 +332,9 @@ const laneText = await readFile(new URL("../../src/pages/ProductionLane.tsx", im
 const marqueeText = await readFile(new URL("../../src/components/marquee-text.tsx", import.meta.url), "utf8");
 const settingsText = await readFile(new URL("../../src/pages/ProductionSettings.tsx", import.meta.url), "utf8");
 const stageManagerText = await readFile(new URL("../../src/pages/ProductionStageManager.tsx", import.meta.url), "utf8");
+assert.match(boardText, /LedgerService\.ListQuoteOptions\(\)/, "the board loads lightweight quote references for the ticket picker");
+assert.doesNotMatch(boardText, /LedgerService\.ListQuotes\(\)/, "the board no longer loads full quote summaries with filaments");
+assert.match(laneText, /quotes: QuoteOption\[\]/, "the lane picker receives only quote ids and names");
 assert.match(laneText, /getProductionOrderTotal\(order,\s*columns\)/, "each production lane derives its total from the frozen agreed prices and stages");
 assert.match(laneText, /t\("production\.orderTotal"\)/, "the order total has a localized visible label");
 assert.match(laneText, /brl\(orderTotal,\s*locale\)/, "the order total uses the app's currency formatter");

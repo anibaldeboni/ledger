@@ -529,3 +529,23 @@ func domainQuote(printerID, tariffID, filamentID, categoryID int64) domain.Quote
 		FixedCosts:    []domain.QuoteFixedCost{{CategoryID: categoryID, Value: 2}},
 	}
 }
+
+func TestListQuoteOptionsReturnsOrderedReferences(t *testing.T) {
+	s := newTestStore(t)
+	first := saveProductionQuote(t, s, "Primeiro")
+	second := saveProductionQuote(t, s, "Segundo")
+
+	options, err := s.ListQuoteOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(options) != 2 {
+		t.Fatalf("options returned %d entries, want 2: %+v", len(options), options)
+	}
+	if options[0].ID != second.ID || options[0].Name != "Segundo" {
+		t.Fatalf("most recently updated quote should come first: %+v", options)
+	}
+	if options[1].ID != first.ID || options[1].Name != "Primeiro" {
+		t.Fatalf("older quote should come second: %+v", options)
+	}
+}

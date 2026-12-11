@@ -19,6 +19,7 @@ export type {
     QuoteEditorFilament,
     QuoteFilamentColor,
     QuoteFixedCost,
+    QuoteOption,
     QuoteSummary,
     Tariff
 } from "./models.js";
