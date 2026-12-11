@@ -26,13 +26,13 @@ Branch: `feat/tax-engine`. Delivery: local work-unit commits; push/PR stay a use
 
 ## Tasks
 
-- T1 — Domain engine: production cost, tax regimes, tier loop, NCM/credit, comparison, inverse margin, reverse; Go tests. Route: inline. Status: done. Commit: feature commit (L5). Specs: S3-S9, S12, S16.
-- T2 — Persistence: migration 000009 (printer maintenance, fiscal profile, fiscal rates, sales channels, quote pricing snapshot), store CRUD and quote save/load; store tests. Route: inline. Status: done. Commit: feature commit (L5). Specs: S1, S2, S10, S15.
-- T3 — Wails services and bindings: fiscal/channel CRUD, reverse quote, DTO changes; regenerate bindings; frontend typecheck. Route: inline. Status: done. Commit: feature commit (L5). Specs: S1-S12.
-- T4 — Settings UI: fiscal profile + named rates + channels + printer maintenance + hub cards; i18n; tests. Route: inline. Status: done. Commit: feature commit (L5). Specs: S1, S2, S11, S14, S17.
-- T5 — Quote form: pricing snapshot state, tax switch, rate/channel/failure/NCM, cost breakdown, warnings, channel comparison, inverse margin; i18n; tests. Route: inline. Status: done. Commit: feature commit (L5). Specs: S3-S8, S10-S14, S18.
-- T6 — Reverse simulator page + navigation; i18n; tests. Route: inline. Status: done. Commit: feature commit (L5). Specs: S9, S14.
-- T7 — Verification: `make test`, Wails MCP end-to-end, BRL currency check, docs/glossary, RDD assess. Route: inline. Status: done. Commit: feature commit (L5). Specs: S14-S18.
+- T1 — Domain engine: production cost, tax regimes, tier loop, NCM/credit, comparison, inverse margin, reverse; Go tests. Route: inline. Status: done. Commit: `65aebec`. Specs: S3-S9, S12, S16.
+- T2 — Persistence: migration 000009 (printer maintenance, fiscal profile, fiscal rates, sales channels, quote pricing snapshot), store CRUD and quote save/load; store tests. Route: inline. Status: done. Commit: `65aebec`. Specs: S1, S2, S10, S15.
+- T3 — Wails services and bindings: fiscal/channel CRUD, reverse quote, DTO changes; regenerate bindings; frontend typecheck. Route: inline. Status: done. Commit: `65aebec`. Specs: S1-S12.
+- T4 — Settings UI: fiscal profile + named rates + channels + printer maintenance + hub cards; i18n; tests. Route: inline. Status: done. Commit: `65aebec`. Specs: S1, S2, S11, S14, S17.
+- T5 — Quote form: pricing snapshot state, tax switch, rate/channel/failure/NCM, cost breakdown, warnings, channel comparison, inverse margin; i18n; tests. Route: inline. Status: done. Commit: `65aebec`. Specs: S3-S8, S10-S14, S18.
+- T6 — Reverse simulator page + navigation; i18n; tests. Route: inline. Status: done. Commit: `65aebec`. Specs: S9, S14.
+- T7 — Verification: `make test`, Wails MCP end-to-end, BRL currency check, docs/glossary, RDD assess. Route: inline. Status: done. Commit: `65aebec`. Specs: S14-S18.
 
 ## Log
 
@@ -272,7 +272,7 @@ Para não intimidar o maker iniciante (que muitas vezes ainda é pessoa física 
 - L3 (plan): branch `feat/tax-engine` created. Tasks T1-T7 recorded. No source writes yet.
 - L4 (hybrid formula correction, user decision): the document's literal 3.3 denominator `1 − [T + (M+D)/(1+C+I)]` omitted the CBS/IBS remittance and under-priced by `(C+I) × PV_base`. The user chose the corrected Option 1 (margin on `PV_base`): `PV_final = N / (1 − [T + (M + D + C + I)/(1 + C + I)])`, `N = C3D_liquid + fixed fee + freight`, `profit = M × PV_base`, `PV_base = PV_final/(1+C+I)`. S6 updated. Example with N=5.971, T=14%, M=25%, D=1%, C+I=14%: PV=11.729, profit=2.572, decomposition closes at 11.729.
 
-- L5 (implementation and verification evidence): backend `go test ./...` and frontend `make test` pass (domain: C3D, MEI/Simples/Híbrido, credit/NCM/tiers/inverse/comparison/reverse; store: migration 000009, fiscal profile/rates, channels/tiers, quote snapshot, blocked saves; frontend: i18n pt-BR/en/es, fiscal helper, quotes, hooks, print-time, TypeScript/Vite build). Wails MCP with `make dev` and `XDG_DATA_HOME=/tmp/opencode/ledger-tax-mcp-data`:
+- L5 (implementation and verification evidence; feature commit `65aebec`): backend `go test ./...` and frontend `make test` pass (domain: C3D, MEI/Simples/Híbrido, credit/NCM/tiers/inverse/comparison/reverse; store: migration 000009, fiscal profile/rates, channels/tiers, quote snapshot, blocked saves; frontend: i18n pt-BR/en/es, fiscal helper, quotes, hooks, print-time, TypeScript/Vite build). Wails MCP with `make dev` and `XDG_DATA_HOME=/tmp/opencode/ledger-tax-mcp-data`:
   - Hub at 1400×861 and 900×561: "Perfil fiscal — Simples Nacional · Configurado", "Canais de venda — 3 canais cadastrados", 2 columns at 900, no horizontal overflow.
   - Fiscal section: named rate "Anexo II — Indústria 4,50%" with default, "Perfil completo."; hybrid toggled and saved with CBS 9%/IBS 5% → "Perfil completo." / "Perfil salvo."; hub stays "Configurado".
   - Channels: Shopee 14% + R$4, Mercado Livre 16%, Elo7 12%; edit dialog with tier 40/0/20; table shows "1 faixa".
@@ -285,4 +285,4 @@ Para não intimidar o maker iniciante (que muitas vezes ainda é pessoa física 
   - Reverse simulator: "MCP Peça fiscal" at R$43,19 → lucro R$10,80 / margem 25,00%; at R$20,00 → -R$8,10 / -40,51%, red card (`bg-destructive/5 ring-2 ring-destructive`) with the exact loss text; stacked at 900×561, no horizontal overflow.
   - Quote form at 900×561: aside hidden, sticky 69px summary bar, popover breakdown/comparison, no horizontal overflow.
   - Verification found and fixed: saved quotes now open in margin mode (forward comparison per channel); the selected comparison card uses the quote channel snapshot; "Atualizar" preserves the selected channel and the per-quote failure/NCM.
-- L6 (RDD): pending `gentle-ai review assess` over the feature commit.
+- L6 (RDD): `gentle-ai review mode status` → on (global). `gentle-ai review assess --base-ref master --committed-only --json` on `65aebec` → `risk: medium`, `review_due: false`, `review_due_reason: under_budget` (`configuration_change`: `Makefile`). No review transaction opened; delivery remains under ordinary repository policy.
