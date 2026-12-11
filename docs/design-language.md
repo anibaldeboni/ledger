@@ -39,6 +39,14 @@ The Settings screen is the visual baseline. Shared components enforce the rules;
 - Errors: `ErrorBanner` for a page/action failure; `FieldError` only under the field that failed.
 - Loading: `StatePanel busy` for the page; button labels use the `…` form (`Saving…`).
 
+## Typography
+
+- Page title: `PageHeader` h1, `text-2xl font-semibold tracking-tight`.
+- Card title: `CardTitle` `text-base font-medium`; empty title: `text-sm font-medium`.
+- Sub-section heading inside a card (ticket list, capability group): `h3`/`h4` `text-sm font-semibold`. These are not card titles.
+- Form dialog title: `text-lg font-semibold`; confirmation dialog title: `text-base font-medium` (compact by design).
+- `font-heading` is an alias of the sans family; hierarchy comes from size and weight, not a second family.
+
 ## Tables
 
 - Header: `bg-muted/50` from the `TableHeader` primitive; do not override per page.
