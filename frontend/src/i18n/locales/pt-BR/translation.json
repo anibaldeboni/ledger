@@ -92,7 +92,10 @@
       "archivedAt": "Arquivado em",
       "ticketCount": "Tickets",
       "tickets": "Tickets ({{count}})",
-      "noTickets": "Este pedido não tem tickets."
+      "noTickets": "Este pedido não tem tickets.",
+      "emptyTitle": "Arquivo vazio",
+      "confirmTitle": "Arquivar pedido?",
+      "confirmDescription": "O pedido sai do quadro ativo e não pode ser desarquivado."
     },
     "reports": {
       "title": "Relatórios de produção",
@@ -207,7 +210,8 @@
           "ticket": "Ticket",
           "stage": "Etapa"
         }
-      }
+      },
+      "noCompletedOrdersTitle": "Nenhum pedido concluído"
     },
     "columns": {
       "title": "Etapas do quadro",
@@ -267,8 +271,12 @@
       },
       "confirmDeleteTitle": "Excluir a etapa “{{name}}”?",
       "confirmDeleteDescription": "Só é possível excluir uma etapa vazia. O histórico registrado nela será preservado.",
-      "occupiedError": "Esta etapa não pode ser excluída porque contém tickets."
-    }
+      "occupiedError": "Esta etapa não pode ser excluída porque contém tickets.",
+      "tab": "Etapas"
+    },
+    "emptyOrdersTitle": "Nenhum pedido",
+    "noStagesTitle": "Nenhuma etapa",
+    "noSearchResultsTitle": "Nenhum resultado"
   },
   "common": {
     "add": "Adicionar",
@@ -282,7 +290,8 @@
     "confirmDeleteItem": "Confirmar exclusão: {{item}}",
     "save": "Salvar",
     "saving": "Salvando…",
-    "select": "Selecione…"
+    "select": "Selecione…",
+    "close": "Fechar"
   },
   "quotes": {
     "title": "Orçamentos",
@@ -332,7 +341,9 @@
       "previous": "Página anterior",
       "next": "Próxima página",
       "label": "Paginação dos orçamentos"
-    }
+    },
+    "emptyTitle": "Nenhum orçamento",
+    "noResultsTitle": "Nenhum resultado"
   },
   "quoteForm": {
     "title": {
@@ -498,7 +509,8 @@
       "save": "Salvar",
       "testConnection": "Testar conexão",
       "import": "Importar spools",
-      "hint": "Importar atualiza os filamentos existentes (por spool) e adiciona os novos; spools arquivados são ignorados."
+      "hint": "Importar atualiza os filamentos existentes (por spool) e adiciona os novos; spools arquivados são ignorados.",
+      "connection": "Conexão"
     },
     "categories": {
       "title": "Categorias de custo fixo",

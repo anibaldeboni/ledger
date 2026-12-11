@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Pencil, Plus, Printer as PrinterIcon, Trash2 } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import type { Printer } from "../../bindings/ledger/internal/domain/models";
+import { ErrorBanner } from "../components/error-banner";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
 import { Button } from "../components/ui/button";
@@ -131,7 +132,7 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
         }
         description={t("settings.printers.description")}
         actions={
-          <Button type="button" size="lg" className="min-h-11" onClick={openCreate}>
+          <Button type="button" size="lg" onClick={openCreate}>
             <Plus data-icon="inline-start" aria-hidden="true" />
             {t("settings.printers.add")}
           </Button>
@@ -139,8 +140,8 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
       />
 
       <div className="flex flex-col gap-4">
-        {err && !form ? <FieldError>{err}</FieldError> : null}
-        {list.error ? <FieldError>{list.error}</FieldError> : null}
+        {err && !form ? <ErrorBanner>{err}</ErrorBanner> : null}
+        {list.error ? <ErrorBanner>{list.error}</ErrorBanner> : null}
         {list.loading && !list.data ? (
           <StatePanel message={t("settings.loading")} busy />
         ) : rows.length === 0 ? (
@@ -150,10 +151,10 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
             description={t("settings.printers.emptyHint")}
           />
         ) : (
-          <TableSurface>
+          <TableSurface className="overflow-hidden">
             <Table className="min-w-[56rem]">
               <TableHeader>
-                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableRow>
                   <TableHead>{t("settings.printers.table.name")}</TableHead>
                   <TableHead className="text-right">{t("settings.printers.table.purchase")}</TableHead>
                   <TableHead className="text-right">{t("settings.printers.table.resale")}</TableHead>
@@ -288,10 +289,10 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
             </FieldGroup>
             {err ? <FieldError>{err}</FieldError> : null}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={closeForm} disabled={busy}>
+              <Button type="button" variant="outline" size="lg" onClick={closeForm} disabled={busy}>
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={busy}>
+              <Button type="submit" size="lg" disabled={busy}>
                 {busy ? t("common.saving") : t("common.save")}
               </Button>
             </DialogFooter>

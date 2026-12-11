@@ -176,14 +176,6 @@
     @apply bg-background font-sans text-base text-foreground antialiased;
     line-height: 1.5;
   }
-  input,
-  select {
-    @apply min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base text-foreground;
-  }
-  input:focus-visible,
-  select:focus-visible {
-    @apply border-ring outline-none ring-2 ring-ring/30;
-  }
   html {
     @apply font-sans;
   }

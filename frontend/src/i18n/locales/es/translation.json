@@ -92,7 +92,10 @@
       "archivedAt": "Archivado",
       "ticketCount": "Tickets",
       "tickets": "Tickets ({{count}})",
-      "noTickets": "Este pedido no tiene tickets."
+      "noTickets": "Este pedido no tiene tickets.",
+      "emptyTitle": "Archivo vacío",
+      "confirmTitle": "¿Archivar pedido?",
+      "confirmDescription": "El pedido sale del tablero activo y no se puede desarchivar."
     },
     "reports": {
       "title": "Informes de producción",
@@ -207,7 +210,8 @@
           "ticket": "Ticket",
           "stage": "Etapa"
         }
-      }
+      },
+      "noCompletedOrdersTitle": "Sin pedidos completados"
     },
     "columns": {
       "title": "Etapas del tablero",
@@ -267,8 +271,12 @@
       },
       "confirmDeleteTitle": "¿Eliminar la etapa “{{name}}”?",
       "confirmDeleteDescription": "Solo se puede eliminar una etapa vacía. Se conservará su historial registrado.",
-      "occupiedError": "No se puede eliminar esta etapa porque contiene tickets."
-    }
+      "occupiedError": "No se puede eliminar esta etapa porque contiene tickets.",
+      "tab": "Etapas"
+    },
+    "emptyOrdersTitle": "Sin pedidos",
+    "noStagesTitle": "Sin etapas",
+    "noSearchResultsTitle": "Sin resultados"
   },
   "common": {
     "add": "Añadir",
@@ -282,7 +290,8 @@
     "confirmDeleteItem": "Confirmar eliminación: {{item}}",
     "save": "Guardar",
     "saving": "Guardando…",
-    "select": "Seleccionar…"
+    "select": "Seleccionar…",
+    "close": "Cerrar"
   },
   "quotes": {
     "title": "Presupuestos",
@@ -332,7 +341,9 @@
       "previous": "Página anterior",
       "next": "Página siguiente",
       "label": "Paginación de presupuestos"
-    }
+    },
+    "emptyTitle": "Sin presupuestos",
+    "noResultsTitle": "Sin resultados"
   },
   "quoteForm": {
     "title": {
@@ -498,7 +509,8 @@
       "save": "Guardar",
       "testConnection": "Probar conexión",
       "import": "Importar bobinas",
-      "hint": "La importación actualiza los filamentos existentes (por bobina) y añade los nuevos; se ignoran las bobinas archivadas."
+      "hint": "La importación actualiza los filamentos existentes (por bobina) y añade los nuevos; se ignoran las bobinas archivadas.",
+      "connection": "Conexión"
     },
     "categories": {
       "title": "Categorías de costes fijos",

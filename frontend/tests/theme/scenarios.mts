@@ -13,6 +13,8 @@ const app = readFileSync(new URL("../../src/App.tsx", import.meta.url), "utf8");
 const prefs = readFileSync(new URL("../../src/lib/prefs.ts", import.meta.url), "utf8");
 const themeModule = readFileSync(new URL("../../src/lib/theme.ts", import.meta.url), "utf8");
 const button = readFileSync(new URL("../../src/components/ui/button.tsx", import.meta.url), "utf8");
+const input = readFileSync(new URL("../../src/components/ui/input.tsx", import.meta.url), "utf8");
+const nativeSelect = readFileSync(new URL("../../src/components/ui/native-select.tsx", import.meta.url), "utf8");
 const translationLocales = ["pt-BR", "en", "es"];
 const pages = [
   ["quotes", readFileSync(new URL("../../src/pages/Quotes.tsx", import.meta.url), "utf8")],
@@ -125,7 +127,11 @@ assert.equal(config.iconLibrary, "lucide");
 assert.match(styles, /@import "tailwindcss";/);
 assert.match(styles, /@import "@fontsource-variable\/geist";/);
 assert.doesNotMatch(styles, /Inter-Medium\.ttf/);
-assert.match(styles, /@layer base\s*\{[\s\S]*?input,\s*select\s*\{\s*@apply[^}]*bg-background/);
+assert.match(input, /h-11[^"]*rounded-lg/, "the shared input owns the 44px control scale");
+assert.match(nativeSelect, /h-11[^"]*rounded-lg/, "the shared select matches the input control scale");
+assert.match(button, /lg:\s*"h-11/, "the shared large button owns the 44px action height");
+assert.match(button, /"icon-lg":\s*"size-11"/, "the shared large icon button owns the 44px touch target");
+assert.doesNotMatch(styles, /@layer base\s*\{[\s\S]*?input,\s*select\s*\{/, "control styling lives in the shared primitives, not the stylesheet");
 assert.match(app, /className="[^"]*\bbg-background\b[^"]*"/);
 assert.match(app, /className="[^"]*\bgrid\b[^"]*"/);
 

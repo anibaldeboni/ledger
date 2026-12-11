@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Calculator, Factory, Moon, Settings as SettingsIcon, Sun } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import appIcon from "../../assets/app.png";
 import { languageOptions } from "./i18n";
 import { Button } from "./components/ui/button";
@@ -14,6 +15,32 @@ import QuoteForm from "./pages/QuoteForm";
 import Settings from "./pages/Settings";
 
 type View = { page: "quotes" } | { page: "production" } | { page: "settings" } | { page: "form"; quoteId?: number };
+
+function NavItem({
+  current,
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  current: boolean;
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="lg"
+      className="shrink-0 justify-start gap-3 px-3 text-muted-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary md:w-full"
+      aria-current={current ? "page" : undefined}
+      onClick={onClick}
+    >
+      <Icon aria-hidden="true" />
+      <span>{label}</span>
+    </Button>
+  );
+}
 
 export default function App() {
   const [view, setView] = useState<View>({ page: "quotes" });
@@ -52,46 +79,31 @@ export default function App() {
           </span>
         </div>
         <div className="flex min-w-0 gap-2 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-y-auto md:py-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            className="min-h-11 shrink-0 justify-start gap-3 px-3 text-muted-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary md:w-full"
-            aria-current={view.page === "quotes" || view.page === "form" ? "page" : undefined}
+          <NavItem
+            current={view.page === "quotes" || view.page === "form"}
+            icon={Calculator}
+            label={t("nav.quotes")}
             onClick={() => setView({ page: "quotes" })}
-          >
-            <Calculator aria-hidden="true" />
-            <span>{t("nav.quotes")}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            className="min-h-11 shrink-0 justify-start gap-3 px-3 text-muted-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary md:w-full"
-            aria-current={view.page === "production" ? "page" : undefined}
+          />
+          <NavItem
+            current={view.page === "production"}
+            icon={Factory}
+            label={t("nav.production")}
             onClick={() => setView({ page: "production" })}
-          >
-            <Factory aria-hidden="true" />
-            <span>{t("nav.production")}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            className="min-h-11 shrink-0 justify-start gap-3 px-3 text-muted-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary md:w-full"
-            aria-current={view.page === "settings" ? "page" : undefined}
+          />
+          <NavItem
+            current={view.page === "settings"}
+            icon={SettingsIcon}
+            label={t("nav.settings")}
             onClick={() => setView({ page: "settings" })}
-          >
-            <SettingsIcon aria-hidden="true" />
-            <span>{t("nav.settings")}</span>
-          </Button>
+          />
         </div>
         <div className="grid w-full gap-2 px-4 pb-4 md:mt-auto md:px-5 md:pb-5">
           <Button
             type="button"
             variant="ghost"
             size="lg"
-            className="min-h-11 w-full justify-start gap-3 px-3 text-muted-foreground"
+            className="w-full justify-start gap-3 px-3 text-muted-foreground"
             aria-label={t(themeAction)}
             onClick={toggleTheme}
           >

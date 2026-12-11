@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Pencil, Plus, Trash2, Zap } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import type { Tariff } from "../../bindings/ledger/internal/domain/models";
+import { ErrorBanner } from "../components/error-banner";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
 import { Button } from "../components/ui/button";
@@ -107,7 +108,7 @@ export function TariffsSection({ list }: { list: Async<Tariff[]> }) {
         }
         description={t("settings.tariffs.description")}
         actions={
-          <Button type="button" size="lg" className="min-h-11" onClick={openCreate}>
+          <Button type="button" size="lg" onClick={openCreate}>
             <Plus data-icon="inline-start" aria-hidden="true" />
             {t("settings.tariffs.add")}
           </Button>
@@ -115,8 +116,8 @@ export function TariffsSection({ list }: { list: Async<Tariff[]> }) {
       />
 
       <div className="flex flex-col gap-4">
-        {err && !form ? <FieldError>{err}</FieldError> : null}
-        {list.error ? <FieldError>{list.error}</FieldError> : null}
+        {err && !form ? <ErrorBanner>{err}</ErrorBanner> : null}
+        {list.error ? <ErrorBanner>{list.error}</ErrorBanner> : null}
         {list.loading && !list.data ? (
           <StatePanel message={t("settings.loading")} busy />
         ) : rows.length === 0 ? (
@@ -126,10 +127,10 @@ export function TariffsSection({ list }: { list: Async<Tariff[]> }) {
             description={t("settings.tariffs.emptyHint")}
           />
         ) : (
-          <TableSurface>
+          <TableSurface className="overflow-hidden">
             <Table className="min-w-[28rem]">
               <TableHeader>
-                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableRow>
                   <TableHead>{t("settings.tariffs.name")}</TableHead>
                   <TableHead className="text-right">{t("settings.tariffs.kwh")}</TableHead>
                   <TableHead className="w-14" />
@@ -210,10 +211,10 @@ export function TariffsSection({ list }: { list: Async<Tariff[]> }) {
             </FieldGroup>
             {err ? <FieldError>{err}</FieldError> : null}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={closeForm} disabled={busy}>
+              <Button type="button" variant="outline" size="lg" onClick={closeForm} disabled={busy}>
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={busy}>
+              <Button type="submit" size="lg" disabled={busy}>
                 {busy ? t("common.saving") : t("common.save")}
               </Button>
             </DialogFooter>

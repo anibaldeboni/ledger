@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CircleCheck, CloudSync, PhoneOutgoing, Plug, Save } from "lucide-react";
+import { CloudSync, PhoneOutgoing, Plug, Save } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
+import { ErrorBanner } from "../components/error-banner";
 import { PageHeader } from "../components/page-header";
+import { StatusText } from "../components/status-text";
 import { Button } from "../components/ui/button";
-import { Card, CardContent } from "../components/ui/card";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "../components/ui/field";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { useActionError, useSubmission } from "../lib/hooks";
 import type { Async } from "../lib/hooks";
@@ -80,13 +82,13 @@ export function SpoolmanSection({
       />
 
       <Card>
+        <CardHeader>
+          <CardTitle>{t("settings.spoolman.connection")}</CardTitle>
+        </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {err ? <FieldError>{err}</FieldError> : null}
+          {err ? <ErrorBanner>{err}</ErrorBanner> : null}
           {status ? (
-            <p role="status" className="flex items-center gap-1.5 text-sm text-success">
-              <CircleCheck aria-hidden="true" className="size-4" />
-              {t(status.key, { count: status.count })}
-            </p>
+            <StatusText>{t(status.key, { count: status.count })}</StatusText>
           ) : null}
           <FieldGroup>
             <Field>
@@ -94,7 +96,6 @@ export function SpoolmanSection({
               <Input
                 id="settings-spoolman-url"
                 name="spoolman-url"
-                className="h-11"
                 type="url"
                 inputMode="url"
                 autoComplete="off"
@@ -108,9 +109,7 @@ export function SpoolmanSection({
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
-                variant="outline"
                 size="lg"
-                className="min-h-11"
                 disabled={busy}
                 onClick={() => void persist()}
               >
@@ -121,7 +120,6 @@ export function SpoolmanSection({
                 type="button"
                 variant="outline"
                 size="lg"
-                className="min-h-11"
                 disabled={busy || !value.trim()}
                 onClick={() => void test()}
               >
@@ -130,9 +128,8 @@ export function SpoolmanSection({
               </Button>
               <Button
                 type="button"
-                variant="cta"
+                variant="outline"
                 size="lg"
-                className="min-h-11"
                 disabled={busy || !value.trim()}
                 onClick={() => void importSpools()}
               >

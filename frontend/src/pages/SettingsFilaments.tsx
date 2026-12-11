@@ -4,6 +4,7 @@ import { Pencil, Plus, Spool, Trash2 } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import type { Filament } from "../../bindings/ledger/internal/domain/models";
 import { ColorSwatch } from "../components/color-swatch";
+import { ErrorBanner } from "../components/error-banner";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
 import { Badge } from "../components/ui/badge";
@@ -127,7 +128,7 @@ export function FilamentsSection({ list }: { list: Async<Filament[]> }) {
         }
         description={t("settings.filaments.description")}
         actions={
-          <Button type="button" size="lg" className="min-h-11" onClick={openCreate}>
+          <Button type="button" size="lg" onClick={openCreate}>
             <Plus data-icon="inline-start" aria-hidden="true" />
             {t("settings.filaments.add")}
           </Button>
@@ -135,8 +136,8 @@ export function FilamentsSection({ list }: { list: Async<Filament[]> }) {
       />
 
       <div className="flex flex-col gap-4">
-        {err && !form ? <FieldError>{err}</FieldError> : null}
-        {list.error ? <FieldError>{list.error}</FieldError> : null}
+        {err && !form ? <ErrorBanner>{err}</ErrorBanner> : null}
+        {list.error ? <ErrorBanner>{list.error}</ErrorBanner> : null}
         {list.loading && !list.data ? (
           <StatePanel message={t("settings.loading")} busy />
         ) : rows.length === 0 ? (
@@ -146,10 +147,10 @@ export function FilamentsSection({ list }: { list: Async<Filament[]> }) {
             description={t("settings.filaments.emptyHint")}
           />
         ) : (
-          <TableSurface>
+          <TableSurface className="overflow-hidden">
             <Table className="min-w-[48rem]">
               <TableHeader>
-                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableRow>
                   <TableHead className="w-10" />
                   <TableHead>{t("settings.filaments.name")}</TableHead>
                   <TableHead>{t("settings.filaments.material")}</TableHead>
@@ -248,7 +249,7 @@ export function FilamentsSection({ list }: { list: Async<Filament[]> }) {
                   <Input
                     id="settings-filament-color"
                     name="filament-color"
-                    className="h-11 w-full cursor-pointer p-1"
+                    className="w-full cursor-pointer p-1"
                     type="color"
                     value={form?.color ?? defaultColor}
                     onChange={(event) => setForm((current) => (current ? { ...current, color: event.target.value } : current))}
@@ -270,10 +271,10 @@ export function FilamentsSection({ list }: { list: Async<Filament[]> }) {
             </FieldGroup>
             {err ? <FieldError>{err}</FieldError> : null}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={closeForm} disabled={busy}>
+              <Button type="button" variant="outline" size="lg" onClick={closeForm} disabled={busy}>
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={busy}>
+              <Button type="submit" size="lg" disabled={busy}>
                 {busy ? t("common.saving") : t("common.save")}
               </Button>
             </DialogFooter>

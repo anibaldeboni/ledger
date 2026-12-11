@@ -92,7 +92,10 @@
       "archivedAt": "Archived",
       "ticketCount": "Tickets",
       "tickets": "Tickets ({{count}})",
-      "noTickets": "This order has no tickets."
+      "noTickets": "This order has no tickets.",
+      "emptyTitle": "Archive empty",
+      "confirmTitle": "Archive order?",
+      "confirmDescription": "The order leaves the active board and cannot be unarchived."
     },
     "reports": {
       "title": "Production reports",
@@ -207,7 +210,8 @@
           "ticket": "Ticket",
           "stage": "Stage"
         }
-      }
+      },
+      "noCompletedOrdersTitle": "No completed orders"
     },
     "columns": {
       "title": "Board stages",
@@ -267,8 +271,12 @@
       },
       "confirmDeleteTitle": "Delete stage “{{name}}”?",
       "confirmDeleteDescription": "A stage can be deleted only when it is empty. Its recorded history will be preserved.",
-      "occupiedError": "This stage cannot be deleted because it contains tickets."
-    }
+      "occupiedError": "This stage cannot be deleted because it contains tickets.",
+      "tab": "Stages"
+    },
+    "emptyOrdersTitle": "No orders yet",
+    "noStagesTitle": "No stages yet",
+    "noSearchResultsTitle": "No results"
   },
   "common": {
     "add": "Add",
@@ -282,7 +290,8 @@
     "confirmDeleteItem": "Confirm delete: {{item}}",
     "save": "Save",
     "saving": "Saving…",
-    "select": "Select…"
+    "select": "Select…",
+    "close": "Close"
   },
   "quotes": {
     "title": "Quotes",
@@ -332,7 +341,9 @@
       "previous": "Previous page",
       "next": "Next page",
       "label": "Quotes pagination"
-    }
+    },
+    "emptyTitle": "No quotes yet",
+    "noResultsTitle": "No results"
   },
   "quoteForm": {
     "title": {
@@ -498,7 +509,8 @@
       "save": "Save",
       "testConnection": "Test connection",
       "import": "Import spools",
-      "hint": "Import updates existing filaments (by spool) and adds new ones; archived spools are ignored."
+      "hint": "Import updates existing filaments (by spool) and adds new ones; archived spools are ignored.",
+      "connection": "Connection"
     },
     "categories": {
       "title": "Fixed-cost categories",
