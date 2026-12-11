@@ -101,4 +101,22 @@ assert.equal(settingsOf("pt-BR").hub.printersNone, "Nenhuma impressora cadastrad
 assert.equal(settingsOf("en").hub.spoolmanConfigured, "Configured");
 assert.equal(settingsOf("es").hub.spoolmanUnconfigured, "Sin configurar");
 
+await translator.changeLanguage("pt-BR");
+assert.equal(
+  translator.t("settings.hub.printersSummary", { count: 1 }),
+  "1 impressora cadastrada",
+  "Portuguese picks the singular summary",
+);
+assert.equal(
+  translator.t("settings.hub.printersSummary", { count: 2 }),
+  "2 impressoras cadastradas",
+  "Portuguese picks the plural summary",
+);
+await translator.changeLanguage("en");
+assert.equal(
+  translator.t("settings.hub.tariffsSummary", { count: 1 }),
+  "1 energy tariff",
+  "English picks the singular summary",
+);
+
 console.log("i18n resources and currency formatting passed");
