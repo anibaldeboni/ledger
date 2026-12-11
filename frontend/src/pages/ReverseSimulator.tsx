@@ -14,6 +14,7 @@ import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { NativeSelect } from "../components/ui/native-select";
 import { brl, parseNum, pct } from "../lib/format";
+import { hybridActive } from "../lib/fiscal";
 import { useActionError, useAsync } from "../lib/hooks";
 
 const CALC_DEBOUNCE_MS = 300;
@@ -39,7 +40,7 @@ export default function ReverseSimulator() {
   const channels = channelsList.data ?? [];
   const quotes: QuoteSummary[] = quotesList.data ?? [];
   const quote: QuoteEditor | null = selectedQuote.data;
-  const hybrid = quote?.pricing.hybridEnabled ?? false;
+  const hybrid = quote ? hybridActive(quote.pricing) : false;
   const competitorPriceNum = parseNum(competitorPrice);
   const canCalculate =
     quote !== null &&

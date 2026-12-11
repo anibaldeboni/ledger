@@ -18,6 +18,7 @@ import {
   fiscalMissing,
   fiscalReady,
   hasPricingSnapshot,
+  hybridActive,
   legacyPricing,
   pricingMissing,
   pricingWithChannel,
@@ -150,9 +151,59 @@ assert.equal(legacy.taxesEnabled, false);
 assert.equal(legacy.regime, NO_REGIME);
 assert.equal(legacy.channel.id, 0);
 assert.equal(legacy.failureRate, 0);
-assert.equal(hasPricingSnapshot(legacy), false, "snapshot legado é vazio");
+assert.equal(hasPricingSnapshot(legacy), true, "snapshot sintetizado é válido");
+
+// O zero devolvido pelo backend para orçamentos antigos não é um snapshot.
+const backendLegacy: PricingSnapshot = {
+  taxesEnabled: false,
+  regime: NO_REGIME,
+  fiscalRateId: 0,
+  fiscalRateName: "",
+  fiscalRate: 0,
+  dasMonthlyMei: 0,
+  productiveHoursMonth: 0,
+  hybridEnabled: false,
+  cbsRate: 0,
+  ibsRate: 0,
+  reducedDasRate: 0,
+  inputCreditPercent: 0,
+  ncm: "",
+  ncmReduction: "" as NCMReduction,
+  failureRate: 0,
+  channel: {
+    id: 0,
+    name: "",
+    commissionPercent: 0,
+    fixedFee: 0,
+    sellerFreight: 0,
+    tiers: null,
+  },
+};
+assert.equal(hasPricingSnapshot(backendLegacy), false, "zero do backend continua vazio");
+
+// Um orçamento taxes-off + venda direta com falha/frete/NCM precisa manter o snapshot.
+const taxesOffDirectFailure: PricingSnapshot = {
+  ...backendLegacy,
+  ncmReduction: NCM_STANDARD,
+  failureRate: 0.05,
+  channel: {
+    id: 0,
+    name: "Venda direta",
+    commissionPercent: 0,
+    fixedFee: 0,
+    sellerFreight: 0,
+    tiers: [],
+  },
+};
+assert.equal(hasPricingSnapshot(taxesOffDirectFailure), true, "falha/frete/NCM mantêm o snapshot taxes-off");
+
 assert.equal(hasPricingSnapshot(complete), true);
 assert.equal(hasPricingSnapshot(null), false);
+
+// Híbrido só conta quando impostos + Simples + flag estão ativos.
+assert.equal(hybridActive({ ...backendLegacy, taxesEnabled: false, regime: SIMPLES, hybridEnabled: true }), false);
+assert.equal(hybridActive({ ...backendLegacy, taxesEnabled: true, regime: MEI, hybridEnabled: true }), false);
+assert.equal(hybridActive({ ...backendLegacy, taxesEnabled: true, regime: SIMPLES, hybridEnabled: true }), true);
 
 // Garante que o helper não muta o snapshot original.
 const original: PricingSnapshot = { ...complete };

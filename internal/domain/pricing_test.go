@@ -630,3 +630,49 @@ func TestReverse(t *testing.T) {
 		}
 	})
 }
+
+func TestReverseAllowsTaxesOffHybridFlag(t *testing.T) {
+	in := baseHybridInput()
+	in.Pricing.TaxesEnabled = false
+	f := Calculate(in).Selected
+	r, err := Reverse(ReverseInput{
+		QuoteFinalPrice:    f.FinalPrice,
+		QuoteMarginPercent: 25,
+		Pricing:            in.Pricing,
+		Channel:            in.Pricing.Channel,
+		CompetitorPrice:    f.FinalPrice,
+	})
+	if err != nil || r.Das != 0 {
+		t.Fatalf("reverso taxes-off com flag híbrida deve funcionar: err=%v das=%.4f", err, r.Das)
+	}
+}
+
+func TestTierHighestThresholdWins(t *testing.T) {
+	in := CalcInput{
+		Filaments:     []FilamentUsage{{PricePerKg: 1000, WeightG: 100}},
+		MarginPercent: 25,
+		Pricing: PricingSnapshot{Channel: ChannelSnapshot{
+			ID: 3, Name: "C",
+			Tiers: []SalesChannelTier{{Threshold: 20, FixedFee: 2}, {Threshold: 50, FixedFee: 5}},
+		}},
+	}
+	c := Calculate(in)
+	if c.Selected.TierThreshold == nil || *c.Selected.TierThreshold != 50 || c.Selected.FixedFee != 5 {
+		t.Errorf("faixa de maior threshold: tier=%v taxa=%.2f", c.Selected.TierThreshold, c.Selected.FixedFee)
+	}
+}
+
+func TestFixedFeeWarningStrictlyAboveThirtyPercent(t *testing.T) {
+	mk := func(fee, margin float64) CalcInput {
+		return CalcInput{
+			MarginPercent: margin,
+			Pricing: PricingSnapshot{Channel: ChannelSnapshot{ID: 9, Name: "Canal", FixedFee: fee}},
+		}
+	}
+	if Calculate(mk(4, 75)).Selected.FixedFeeWarning {
+		t.Error("25% da taxa fixa não deveria alertar")
+	}
+	if !Calculate(mk(4, 60)).Selected.FixedFeeWarning {
+		t.Error("40% da taxa fixa deveria alertar")
+	}
+}

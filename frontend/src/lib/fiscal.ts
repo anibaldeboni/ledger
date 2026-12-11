@@ -109,6 +109,11 @@ export function pricingWithRate(
   };
 }
 
+/** O híbrido só está ativo quando impostos, Simples e a flag estão ligados. */
+export function hybridActive(pricing: PricingSnapshot): boolean {
+  return pricing.taxesEnabled && pricing.regime === REGIME_SIMPLES && pricing.hybridEnabled;
+}
+
 /** Snapshot inicial de um orçamento novo a partir do perfil global. */
 export function defaultPricing(profile: FiscalProfile, rates: FiscalRate[]): PricingSnapshot {
   const usable = rates.filter((rate) => rate.rate > 0);
@@ -160,7 +165,30 @@ export function legacyPricing(): PricingSnapshot {
   };
 }
 
-/** Indica se o snapshot já veio do perfil (e não de um orçamento antigo). */
+/** Indica se o snapshot veio do perfil/orçamento e não é o zero do backend. */
 export function hasPricingSnapshot(pricing: PricingSnapshot | null | undefined): boolean {
-  return Boolean(pricing && (pricing.regime || pricing.taxesEnabled || pricing.channel?.id));
+  if (!pricing) return false;
+  const backendEmpty =
+    !pricing.taxesEnabled &&
+    !pricing.regime &&
+    pricing.fiscalRateId === 0 &&
+    !pricing.fiscalRateName &&
+    pricing.fiscalRate === 0 &&
+    pricing.dasMonthlyMei === 0 &&
+    pricing.productiveHoursMonth === 0 &&
+    !pricing.hybridEnabled &&
+    pricing.cbsRate === 0 &&
+    pricing.ibsRate === 0 &&
+    pricing.reducedDasRate === 0 &&
+    pricing.inputCreditPercent === 0 &&
+    !pricing.ncm &&
+    !pricing.ncmReduction &&
+    pricing.failureRate === 0 &&
+    pricing.channel.id === 0 &&
+    !pricing.channel.name &&
+    pricing.channel.commissionPercent === 0 &&
+    pricing.channel.fixedFee === 0 &&
+    pricing.channel.sellerFreight === 0 &&
+    (pricing.channel.tiers?.length ?? 0) === 0;
+  return !backendEmpty;
 }

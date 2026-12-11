@@ -436,7 +436,8 @@
       "cbs": "CBS",
       "ibs": "IBS",
       "channel": "Canal: {{name}}",
-      "fixedFeeWarning": "La tarifa fija del marketplace está encareciendo demasiado esta pieza. Considera vender kits (ej.: kit de 3 o 5 unidades) para diluir la tarifa fija."
+      "fixedFeeWarning": "La tarifa fija del marketplace está encareciendo demasiado esta pieza. Considera vender kits (ej.: kit de 3 o 5 unidades) para diluir la tarifa fija.",
+      "denominatorError": "La suma del margen de utilidad, las tasas del marketplace y los impuestos alcanzó o superó el 100%. Reduce el margen deseado o cambia el canal de venta."
     },
     "saveChanges": "Guardar cambios",
     "saveQuote": "Guardar presupuesto",

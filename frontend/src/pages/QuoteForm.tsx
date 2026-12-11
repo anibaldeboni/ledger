@@ -61,6 +61,7 @@ import { Switch } from "../components/ui/switch";
 import {
   defaultPricing,
   hasPricingSnapshot,
+  hybridActive,
   legacyPricing,
   pricingMissing,
   pricingWithChannel,
@@ -81,6 +82,10 @@ const emptyPlate: PlateForm = { filamentId: 0, time: "", weight: "" };
 
 // Cálculo ao vivo: evita resultados antigos enquanto o usuário digita.
 const CALC_DEBOUNCE_MS = 300;
+
+// Mensagem de negócio do backend; o texto em pt-BR é o exigido pela regra S7.
+const DENOMINATOR_PT =
+  "A soma da margem de lucro, taxas do marketplace e impostos atingiu ou ultrapassou 100%. Reduza a margem desejada ou altere o canal de venda.";
 
 function percentString(value: number): string {
   return value > 0 ? String(Math.round(value * 10000) / 100) : "";
@@ -106,7 +111,13 @@ function CostBreakdown({
 
   const selected = result.selected;
   if (selected.error) {
-    return <p className="text-sm text-muted-foreground">{selected.error}</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        {selected.error === DENOMINATOR_PT
+          ? t("quoteForm.result.denominatorError")
+          : selected.error}
+      </p>
+    );
   }
 
   const channelName = selected.id === 0 ? t("fiscal.directChannel") : selected.name;
@@ -691,7 +702,13 @@ export default function QuoteForm({
       {lists.error ? <ErrorBanner>{lists.error}</ErrorBanner> : null}
       {editing.error ? <ErrorBanner>{editing.error}</ErrorBanner> : null}
       {actionError ? <ErrorBanner>{actionError}</ErrorBanner> : null}
-      {calcError ? <ErrorBanner>{calcError}</ErrorBanner> : null}
+      {calcError ? (
+        <ErrorBanner>
+          {calcError === DENOMINATOR_PT
+            ? t("quoteForm.result.denominatorError")
+            : calcError}
+        </ErrorBanner>
+      ) : null}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         <div className="flex min-w-0 flex-col gap-5">
@@ -782,7 +799,7 @@ export default function QuoteForm({
               <p className="text-sm text-muted-foreground">
                 {t("quoteForm.tax.regime")}:{" "}
                 <span className="font-medium text-foreground">{regimeLabel}</span>
-                {pricing?.hybridEnabled ? ` · ${t("quoteForm.tax.hybrid")}` : ""}
+                {pricing && hybridActive(pricing) ? ` · ${t("quoteForm.tax.hybrid")}` : ""}
               </p>
 
               <FieldGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

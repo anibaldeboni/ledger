@@ -436,7 +436,8 @@
       "cbs": "CBS",
       "ibs": "IBS",
       "channel": "Canal: {{name}}",
-      "fixedFeeWarning": "A taxa fixa do marketplace está encarecendo muito esta peça. Considere vender em kits (ex.: kit com 3 ou 5 unidades) para diluir a taxa fixa."
+      "fixedFeeWarning": "A taxa fixa do marketplace está encarecendo muito esta peça. Considere vender em kits (ex.: kit com 3 ou 5 unidades) para diluir a taxa fixa.",
+      "denominatorError": "A soma da margem de lucro, taxas do marketplace e impostos atingiu ou ultrapassou 100%. Reduza a margem desejada ou altere o canal de venda."
     },
     "saveChanges": "Salvar alterações",
     "saveQuote": "Salvar orçamento",

@@ -416,3 +416,41 @@ func TestQuoteComparisonUsesSelectedChannelSnapshot(t *testing.T) {
 		t.Fatalf("canal atual deveria aplicar a faixa: fixa=%.2f frete=%.2f", currentCosts.Selected.FixedFee, currentCosts.Selected.Freight)
 	}
 }
+
+func TestQuoteSnapshotKeepsFailureRateForTaxesOffDirect(t *testing.T) {
+	s := newTestStore(t)
+
+	printer := domainPrinter()
+	if err := s.SavePrinter(&printer); err != nil {
+		t.Fatal(err)
+	}
+	tariff := domainTariff()
+	if err := s.SaveTariff(&tariff); err != nil {
+		t.Fatal(err)
+	}
+	filament := domainFilament()
+	if err := s.SaveFilament(&filament); err != nil {
+		t.Fatal(err)
+	}
+	category := domainCategory()
+	if err := s.SaveCostCategory(&category); err != nil {
+		t.Fatal(err)
+	}
+
+	q := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
+	q.Pricing = domain.PricingSnapshot{
+		TaxesEnabled: false,
+		FailureRate:  0.05,
+		Channel:      domain.ChannelSnapshot{ID: 0, Name: "Venda direta"},
+	}
+	if err := s.SaveQuote(&q); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetQuote(q.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Pricing.FailureRate != 0.05 || got.Pricing.Channel.Name != "Venda direta" {
+		t.Fatalf("snapshot taxes-off/direto não persistiu: %+v", got.Pricing)
+	}
+}

@@ -436,7 +436,8 @@
       "cbs": "CBS",
       "ibs": "IBS",
       "channel": "Channel: {{name}}",
-      "fixedFeeWarning": "The marketplace fixed fee is making this piece too expensive. Consider selling kits (e.g. a 3- or 5-unit kit) to spread the fixed fee."
+      "fixedFeeWarning": "The marketplace fixed fee is making this piece too expensive. Consider selling kits (e.g. a 3- or 5-unit kit) to spread the fixed fee.",
+      "denominatorError": "The sum of profit margin, marketplace fees and taxes reached or exceeded 100%. Lower the desired margin or change the sales channel."
     },
     "saveChanges": "Save changes",
     "saveQuote": "Save quote",

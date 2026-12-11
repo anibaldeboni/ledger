@@ -87,7 +87,7 @@ function profileFromForm(form: ProfileForm): FiscalProfile {
     regime: form.regime,
     dasMonthlyMei: parseNum(form.das) ?? 0,
     productiveHoursMonth: parseNum(form.hours) ?? 0,
-    hybridEnabled: form.hybrid,
+    hybridEnabled: form.regime === TaxRegime.RegimeSimples && form.hybrid,
     cbsRate: percent(form.cbs),
     ibsRate: percent(form.ibs),
     reducedDasRate: percent(form.reducedDas),
@@ -249,12 +249,14 @@ export function FiscalSection({
                 <NativeSelect
                   id="fiscal-regime"
                   value={form.regime}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    const regime = event.target.value as TaxRegime;
                     setForm((current) => ({
                       ...current,
-                      regime: event.target.value as TaxRegime,
-                    }))
-                  }
+                      regime,
+                      hybrid: regime === TaxRegime.RegimeSimples ? current.hybrid : false,
+                    }));
+                  }}
                 >
                   <option value={TaxRegime.$zero}>{t("settings.fiscal.regimeNone")}</option>
                   <option value={TaxRegime.RegimeMEI}>{t("fiscal.regime.mei")}</option>
