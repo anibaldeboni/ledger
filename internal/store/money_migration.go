@@ -10,7 +10,12 @@ import (
 	"ledger/internal/domain"
 )
 
-const moneyMigrationKey = "money_int64_json"
+const (
+	moneyMigrationKey = "money_int64_json"
+	// migrationErrorPricingSnapshotUnmigratable is stored instead of a
+	// user-facing sentence so the value stays stable and localisable.
+	migrationErrorPricingSnapshotUnmigratable = "pricing_snapshot_unmigratable"
+)
 
 // migrateMoneyData rewrites the JSON snapshots that SQLite cannot convert with
 // ALTER/CAST: the per-quote pricing snapshot and the legacy sales-channel tiers.
@@ -124,7 +129,7 @@ func convertPricingSnapshot(raw string) (string, bool, error) {
 		SchemaVersion int `json:"schemaVersion"`
 	}
 	if err := json.Unmarshal([]byte(raw), &probe); err != nil {
-		return fallbackPricingSnapshot(raw, err), true, nil
+		return fallbackPricingSnapshot(raw), true, nil
 	}
 	if probe.SchemaVersion >= domain.PricingSnapshotSchemaVersion {
 		return raw, false, nil
@@ -132,7 +137,7 @@ func convertPricingSnapshot(raw string) (string, bool, error) {
 
 	var old legacyPricingSnapshotV1
 	if err := json.Unmarshal([]byte(raw), &old); err != nil {
-		return fallbackPricingSnapshot(raw, err), true, nil
+		return fallbackPricingSnapshot(raw), true, nil
 	}
 
 	snapshot := domain.PricingSnapshot{
@@ -174,15 +179,16 @@ func convertPricingSnapshot(raw string) (string, bool, error) {
 	return string(converted), true, nil
 }
 
-func fallbackPricingSnapshot(raw string, cause error) string {
+func fallbackPricingSnapshot(raw string) string {
 	snapshot := domain.PricingSnapshot{
-		SchemaVersion:  2,
-		MigrationError: fmt.Sprintf("não foi possível migrar o snapshot de preço: %v", cause),
+		SchemaVersion:  domain.PricingSnapshotSchemaVersion,
+		MigrationError: migrationErrorPricingSnapshotUnmigratable,
 		LegacySnapshot: raw,
 	}
 	converted, err := json.Marshal(snapshot)
 	if err != nil {
-		return `{"schemaVersion":2,"migrationError":"snapshot de preço inválido"}`
+		return fmt.Sprintf(`{"schemaVersion":%d,"migrationError":%q}`,
+			domain.PricingSnapshotSchemaVersion, migrationErrorPricingSnapshotUnmigratable)
 	}
 	return string(converted)
 }

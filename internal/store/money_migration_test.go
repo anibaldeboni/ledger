@@ -243,9 +243,9 @@ func TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable(t *testing.T)
 	if err := json.Unmarshal([]byte(snapshotJSON), &snapshot); err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.SchemaVersion != 2 ||
+	if snapshot.SchemaVersion != domain.PricingSnapshotSchemaVersion ||
 		snapshot.Marketplace != nil ||
-		snapshot.MigrationError == "" ||
+		snapshot.MigrationError != migrationErrorLegacySnapshotUnmigratable ||
 		snapshot.LegacySnapshot != raw {
 		t.Fatalf("malformed snapshot fallback = %+v", snapshot)
 	}
@@ -290,7 +290,9 @@ func TestConvertPricingSnapshotFallbackPreservesRawData(t *testing.T) {
 	if err := json.Unmarshal([]byte(converted), &snapshot); err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.SchemaVersion != 2 || snapshot.MigrationError == "" || snapshot.LegacySnapshot != raw {
+	if snapshot.SchemaVersion != domain.PricingSnapshotSchemaVersion ||
+		snapshot.MigrationError != migrationErrorPricingSnapshotUnmigratable ||
+		snapshot.LegacySnapshot != raw {
 		t.Fatalf("fallback snapshot = %+v", snapshot)
 	}
 }

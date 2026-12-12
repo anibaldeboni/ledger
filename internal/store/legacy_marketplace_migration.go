@@ -11,7 +11,12 @@ import (
 	"ledger/internal/domain"
 )
 
-const legacyMarketplaceMigrationKey = "legacy_marketplace_migration"
+const (
+	legacyMarketplaceMigrationKey = "legacy_marketplace_migration"
+	// migrationErrorLegacySnapshotUnmigratable marks a row whose payload could
+	// not be fully migrated; LegacySnapshot keeps the raw value for audit.
+	migrationErrorLegacySnapshotUnmigratable = "legacy_snapshot_unmigratable"
+)
 
 type legacyTier struct {
 	Threshold     domain.Cents `json:"threshold"`
@@ -193,7 +198,7 @@ func migrateLegacyQuoteSnapshots(db *sql.DB) error {
 			// snapshot for audit and fall back to a safe direct sale.
 			fallback := domain.PricingSnapshot{
 				SchemaVersion:  domain.PricingSnapshotSchemaVersion,
-				MigrationError: fmt.Sprintf("não foi possível migrar o snapshot de preço: %v", err),
+				MigrationError: migrationErrorLegacySnapshotUnmigratable,
 				LegacySnapshot: raw,
 			}
 			converted, marshalErr := json.Marshal(fallback)
