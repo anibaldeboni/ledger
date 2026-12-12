@@ -194,13 +194,16 @@ func migrateLegacyQuoteSnapshots(db *sql.DB) error {
 		}
 		var old legacySnapshotWithChannel
 		if err := json.Unmarshal([]byte(raw), &old); err != nil {
-			// Runtime no longer knows the legacy channel shape, so keep the raw
-			// snapshot for audit and fall back to a safe direct sale.
-			fallback := domain.PricingSnapshot{
-				SchemaVersion:  domain.PricingSnapshotSchemaVersion,
-				MigrationError: migrationErrorLegacySnapshotUnmigratable,
-				LegacySnapshot: raw,
+			// Runtime no longer knows the legacy channel shape, but the v2
+			// fiscal payload may still be readable. Keep it and record the raw
+			// row for audit instead of silently becoming a zeroed direct sale.
+			var fallback domain.PricingSnapshot
+			if fiscalErr := json.Unmarshal([]byte(raw), &fallback); fiscalErr != nil {
+				fallback = domain.PricingSnapshot{}
 			}
+			fallback.SchemaVersion = domain.PricingSnapshotSchemaVersion
+			fallback.MigrationError = migrationErrorLegacySnapshotUnmigratable
+			fallback.LegacySnapshot = raw
 			converted, marshalErr := json.Marshal(fallback)
 			if marshalErr != nil {
 				return marshalErr

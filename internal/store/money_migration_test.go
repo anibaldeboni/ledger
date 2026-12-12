@@ -222,8 +222,9 @@ func TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable(t *testing.T)
 	exec(`INSERT INTO printers (name, purchase_price, resale_price, lifespan_hours, power_watts, maintenance_per_hour) VALUES ('P', 100, 50, 1000, 250, 1)`)
 	exec(`INSERT INTO tariffs (name, kwh_price) VALUES ('T', 1)`)
 	// schemaVersion 2 makes the money migration skip the row, while the channel
-	// shape no longer unmarshals after the marketplace path removed it.
-	raw := `{"schemaVersion":2,"taxesEnabled":false,"channel":{"id":"quebrado"}}`
+	// shape no longer unmarshals after the marketplace path removed it. The
+	// fiscal payload is still readable and must survive the fallback.
+	raw := `{"schemaVersion":2,"taxesEnabled":true,"regime":"SIMPLES","fiscalRateId":1,"fiscalRateName":"Anexo","fiscalRate":450,"dasMonthlyMei":7655,"productiveHoursMonth":160,"hybridEnabled":false,"cbsRate":900,"ibsRate":500,"reducedDasRate":100,"inputCreditPercent":1000,"ncm":"3926.90.90","ncmReduction":"STANDARD","failureRate":500,"channel":{"id":"quebrado"}}`
 	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Malformed', 1, 1, 1000, 1000, ?, ?, ?)`, now, now, raw)
 	if err := v9.Close(); err != nil {
 		t.Fatal(err)
@@ -248,6 +249,12 @@ func TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable(t *testing.T)
 		snapshot.MigrationError != migrationErrorLegacySnapshotUnmigratable ||
 		snapshot.LegacySnapshot != raw {
 		t.Fatalf("malformed snapshot fallback = %+v", snapshot)
+	}
+	if !snapshot.TaxesEnabled || snapshot.Regime != domain.RegimeSimples ||
+		snapshot.FiscalRate != 450 || snapshot.DasMonthlyMEI != 7655 ||
+		snapshot.CBSRate != 900 || snapshot.IBSRate != 500 ||
+		snapshot.FailureRate != 500 {
+		t.Fatalf("malformed snapshot fiscal payload was lost: %+v", snapshot)
 	}
 
 	dropped, err := tableExists(s.db, "sales_channels")
