@@ -181,6 +181,48 @@ assert.deepEqual(
   "legado com perfil completo não pede configuração",
 );
 
+// Um orçamento só com marketplace, com todos os campos fiscais zerados, ainda
+// é um snapshot: sem isso o formulário cairia no emptyPricing e perderia as
+// regras do marketplace.
+const marketplaceOnly: PricingSnapshot = {
+  ...backendLegacy,
+  marketplace: {
+    marketplaceId: 7,
+    versionId: 9,
+    marketplaceName: "Mercado Livre",
+    versionLabel: "Padrão",
+    effectiveFrom: "2026-01-01",
+    inputs: {
+      listingType: "",
+      category: "",
+      exposure: "",
+      shippingMode: "",
+      reputation: "",
+      accountType: "",
+      saleStatus: "",
+      ordersLast90d: 0,
+      campaignActive: false,
+      freightEligible: false,
+      quantity: 1,
+      weightG: 0,
+      heightMm: 0,
+      widthMm: 0,
+      lengthMm: 0,
+      freightTableCents: 0,
+    },
+    fields: [],
+    rules: [],
+    weightTables: [],
+  },
+};
+assert.equal(hasPricingSnapshot(marketplaceOnly), true, "marketplace sozinho mantém o snapshot");
+const marketplaceInherited = pricingWithProfile(marketplaceOnly, meiProfile, rates);
+assert.deepEqual(
+  marketplaceInherited.marketplace,
+  marketplaceOnly.marketplace,
+  "herança de perfil preserva o marketplace",
+);
+
 // Híbrido só conta quando impostos + Simples + flag estão ativos.
 assert.equal(hybridActive({ ...backendLegacy, taxesEnabled: false, regime: SIMPLES, hybridEnabled: true }), false);
 assert.equal(hybridActive({ ...backendLegacy, taxesEnabled: true, regime: MEI, hybridEnabled: true }), false);
