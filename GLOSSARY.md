@@ -37,3 +37,10 @@ Linguagem do domínio do Ledger. Termos em pt-BR, como na interface.
 - **Basis points (`BasisPoints`)** — representação exata de percentuais em `int64`: 1% = 100 bp e 100% = 10000 bp. Margem, comissão, alíquotas e taxa de falha usam bp em todas as camadas.
 - **Máscara monetária** — `CurrencyInput`/`PercentInput` mantêm o inteiro (centavos/bp) no estado; enquanto o campo está focado preservam o texto digitado e, ao sair, formatam o inteiro como BRL/percentual. O parse é feito por string, nunca por `parseFloat` de dinheiro.
 - **Migração monetária** — migration `000010_money_int64` converte colunas `REAL` para `INTEGER` (dinheiro ×100, percentuais decimais ×10000, margem de orçamento ×100) e o snapshot JSON é convertido em Go de forma idempotente.
+
+- **Marketplace** — plataforma de venda configurável (Mercado Livre, Shopee, Elo7 ou customizada) com uma ou mais versões de regras.
+- **Versão de regra** — revisão editável de um marketplace, com rótulo, data de vigência e flag ativa. Apenas uma versão fica ativa por marketplace; orçamentos congelam uma cópia completa.
+- **Regra de tarifa** — linha data-driven com grupo, tipo, cálculo, condições (anúncio, categoria, exposição, envio, reputação, conta, campanha, pedido) e valor. Dentro de um grupo vence a regra habilitada de maior prioridade; grupos diferentes somam.
+- **Item de tarifa** — linha do detalhamento auditável do cálculo: comissão, taxa fixa, adicional, teto, desconto, frete ou subsídio, com base, alíquota e valor.
+- **Degrau / zona morta** — ponto de preço em que a tarifa muda e o repasse líquido pode cair ao vender mais caro. O resolvedor sinaliza o degrau e o preço em que o repasse se recupera.
+- **Snapshot de marketplace** — cópia congelada da versão, das regras, das tabelas de peso e dos inputs usada por um orçamento salvo.
