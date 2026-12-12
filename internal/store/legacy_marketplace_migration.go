@@ -192,7 +192,7 @@ func migrateLegacyQuoteSnapshots(db *sql.DB) error {
 			// Runtime no longer knows the legacy channel shape, so keep the raw
 			// snapshot for audit and fall back to a safe direct sale.
 			fallback := domain.PricingSnapshot{
-				SchemaVersion:  2,
+				SchemaVersion:  domain.PricingSnapshotSchemaVersion,
 				MigrationError: fmt.Sprintf("não foi possível migrar o snapshot de preço: %v", err),
 				LegacySnapshot: raw,
 			}
@@ -205,7 +205,7 @@ func migrateLegacyQuoteSnapshots(db *sql.DB) error {
 		}
 		pricing := old.PricingSnapshot
 		if pricing.Marketplace != nil {
-			pricing.SchemaVersion = 2
+			pricing.SchemaVersion = domain.PricingSnapshotSchemaVersion
 			converted, err := json.Marshal(pricing)
 			if err != nil {
 				return err
@@ -214,7 +214,7 @@ func migrateLegacyQuoteSnapshots(db *sql.DB) error {
 			continue
 		}
 		channel := old.Channel
-		pricing.SchemaVersion = 2
+		pricing.SchemaVersion = domain.PricingSnapshotSchemaVersion
 		if channel.ID == 0 && channel.CommissionPercent == 0 &&
 			channel.FixedFee == 0 && channel.SellerFreight == 0 && len(channel.Tiers) == 0 {
 			pricing.Marketplace = nil

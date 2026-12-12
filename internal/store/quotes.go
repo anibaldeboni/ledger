@@ -159,7 +159,7 @@ func (s *Store) SaveQuote(q *domain.Quote) error {
 	} else {
 		q.FinalPrice = costs.Selected.FinalPrice
 	}
-	q.Pricing.SchemaVersion = 2
+	q.Pricing.SchemaVersion = domain.PricingSnapshotSchemaVersion
 	pricingJSON, err := json.Marshal(q.Pricing)
 	if err != nil {
 		return err

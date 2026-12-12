@@ -126,7 +126,7 @@ func convertPricingSnapshot(raw string) (string, bool, error) {
 	if err := json.Unmarshal([]byte(raw), &probe); err != nil {
 		return fallbackPricingSnapshot(raw, err), true, nil
 	}
-	if probe.SchemaVersion >= 2 {
+	if probe.SchemaVersion >= domain.PricingSnapshotSchemaVersion {
 		return raw, false, nil
 	}
 
@@ -136,7 +136,7 @@ func convertPricingSnapshot(raw string) (string, bool, error) {
 	}
 
 	snapshot := domain.PricingSnapshot{
-		SchemaVersion:        2,
+		SchemaVersion:        domain.PricingSnapshotSchemaVersion,
 		TaxesEnabled:         old.TaxesEnabled,
 		Regime:               domain.TaxRegime(old.Regime),
 		FiscalRateID:         old.FiscalRateID,

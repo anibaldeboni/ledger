@@ -49,6 +49,10 @@ type FiscalProfile struct {
 	DefaultFiscalRateID  int64       `json:"defaultFiscalRateId"`
 }
 
+// PricingSnapshotSchemaVersion é a versão atual do JSON de PricingSnapshot.
+// Versões abaixo dela passam pela migração de dinheiro (reais/bp).
+const PricingSnapshotSchemaVersion = 2
+
 // PricingSnapshot reúne os parâmetros fiscais e comerciais de um orçamento.
 type PricingSnapshot struct {
 	SchemaVersion        int                  `json:"schemaVersion,omitempty"`
