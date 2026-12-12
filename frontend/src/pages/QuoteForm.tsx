@@ -9,6 +9,9 @@ import {
   type Filament,
   type FiscalProfile,
   type FiscalRate,
+  type Marketplace,
+  type MarketplaceInputField,
+  type MarketplaceInputs,
   type PricingSnapshot,
   type Printer,
   type QuoteEditor,
@@ -121,6 +124,8 @@ function CostBreakdown({
 
   const channelName = selected.id === 0 ? t("fiscal.directChannel") : selected.name;
   const estimatedTaxes = selected.taxes + result.meiDas;
+  const feeItems = selected.feeItems ?? [];
+  const marketplaceMode = (selected.marketplaceId ?? 0) > 0;
   const rows: { label: string; value: number; strong?: boolean }[] = [
     { label: t("quoteForm.result.filament"), value: result.filament },
     { label: t("quoteForm.result.energy"), value: result.energy },
@@ -137,10 +142,17 @@ function CostBreakdown({
     rows.push({ label: t("quoteForm.result.credit"), value: -result.credit });
     rows.push({ label: t("quoteForm.result.netProductionCost"), value: result.netProductionCost, strong: true });
   }
-  rows.push({ label: t("quoteForm.result.commission"), value: selected.commission });
-  rows.push({ label: t("quoteForm.result.fixedFee"), value: selected.fixedFee });
-  if (selected.freight > 0) {
-    rows.push({ label: t("quoteForm.result.freight"), value: selected.freight });
+  if (feeItems.length > 0) {
+    rows.push(...feeItems.map((item) => ({
+      label: item.detail ? `${item.label} (${item.detail})` : item.label,
+      value: item.amountCents,
+    })));
+  } else {
+    rows.push({ label: t("quoteForm.result.commission"), value: selected.commission });
+    rows.push({ label: t("quoteForm.result.fixedFee"), value: selected.fixedFee });
+    if (selected.freight > 0) {
+      rows.push({ label: t("quoteForm.result.freight"), value: selected.freight });
+    }
   }
   if (selected.das > 0) {
     rows.push({ label: t("quoteForm.result.das"), value: selected.das });
@@ -187,6 +199,17 @@ function CostBreakdown({
         </div>
       ) : null}
 
+      {selected.warnings && selected.warnings.length > 0 ? (
+        <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-sm">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <div className="flex flex-col gap-1">
+            {selected.warnings.slice(0, 2).map((warning) => (
+              <p key={`${warning.code}-${warning.atCents}`}>{warning.message}</p>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <Collapsible>
         <CollapsibleTrigger asChild>
           <Button
@@ -218,7 +241,7 @@ function CostBreakdown({
         </CollapsibleContent>
       </Collapsible>
 
-      {result.channels && result.channels.length > 0 ? (
+      {!marketplaceMode && result.channels && result.channels.length > 0 ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">{t("quoteForm.summary.comparison")}</p>
           <p className="text-xs text-muted-foreground">{t("quoteForm.summary.comparisonHint")}</p>
@@ -285,6 +308,7 @@ export default function QuoteForm({
         LedgerService.GetFiscalProfile(),
         LedgerService.ListFiscalRates(),
         LedgerService.ListSalesChannels(),
+        LedgerService.ListMarketplaces(),
       ] as const),
     [],
   );
@@ -340,7 +364,7 @@ export default function QuoteForm({
     const savedPricing = hasPricingSnapshot(q.pricing) ? q.pricing : legacyPricing();
     setPricing(savedPricing);
     setFailure(savedPricing.failureRate);
-    setFreight(savedPricing.channel.sellerFreight);
+    setFreight(savedPricing.marketplace?.inputs.freightTableCents ?? savedPricing.channel.sellerFreight);
   }, [editing.data]);
 
   // Orçamento novo: parte do perfil fiscal global.
@@ -361,6 +385,9 @@ export default function QuoteForm({
   const profile: FiscalProfile | undefined = lists.data?.[4];
   const rates: FiscalRate[] = lists.data?.[5] ?? [];
   const channels: SalesChannel[] = lists.data?.[6] ?? [];
+  const marketplaces: Marketplace[] = lists.data?.[7] ?? [];
+  const marketplace = pricing?.marketplace ?? null;
+  const marketplaceId = marketplace?.marketplaceId ?? 0;
 
   // Validação (S8) derivada do estado, sem efeitos.
   const platesValid =
@@ -497,6 +524,37 @@ export default function QuoteForm({
     });
   }
 
+  async function selectMarketplace(id: number) {
+    if (!pricing) return;
+    if (id === 0) {
+      setPricing({ ...pricing, marketplace: null });
+      return;
+    }
+    try {
+      clearError();
+      const snapshot = await LedgerService.GetMarketplaceSnapshot(id);
+      setPricing({ ...pricing, marketplace: snapshot });
+      setFreight(snapshot.inputs.freightTableCents);
+    } catch (e) {
+      setActionError(e);
+    }
+  }
+
+  function updateMarketplaceInput(key: string, value: string | number | boolean) {
+    setPricing((current) => {
+      if (!current?.marketplace) return current;
+      const inputs = { ...current.marketplace.inputs } as Record<string, unknown>;
+      inputs[key] = value;
+      return {
+        ...current,
+        marketplace: {
+          ...current.marketplace,
+          inputs: inputs as unknown as MarketplaceInputs,
+        },
+      };
+    });
+  }
+
   function selectChannel(id: number) {
     if (pricing && id === pricing.channel.id && id !== 0) return;
     const channel = channels.find((item) => item.id === id) ?? null;
@@ -511,14 +569,20 @@ export default function QuoteForm({
 
   function changeFreight(value: Cents) {
     setFreight(value);
-    setPricing((current) =>
-      current
-        ? {
-            ...current,
-            channel: { ...current.channel, sellerFreight: value },
-          }
-        : current,
-    );
+    setPricing((current) => {
+      if (!current) return current;
+      const next = {
+        ...current,
+        channel: { ...current.channel, sellerFreight: value },
+      };
+      if (current.marketplace) {
+        next.marketplace = {
+          ...current.marketplace,
+          inputs: { ...current.marketplace.inputs, freightTableCents: value },
+        };
+      }
+      return next;
+    });
   }
 
   function changeFailure(value: BasisPoints) {
@@ -551,6 +615,7 @@ export default function QuoteForm({
         failureRate: current.failureRate,
         ncm: current.ncm,
         ncmReduction: current.ncmReduction,
+        marketplace: current.marketplace,
       };
     }
     setPricing(initial);
@@ -652,6 +717,77 @@ export default function QuoteForm({
         ? t("quoteForm.requiredFields")
         : null;
   const finalPrice = result && !result.selected.error ? result.selected.finalPrice : null;
+
+  function marketplaceFieldValue(key: string): string | number | boolean {
+    if (!marketplace) return "";
+    const record = marketplace.inputs as unknown as Record<string, string | number | boolean>;
+    return record[key] ?? "";
+  }
+
+  function renderMarketplaceField(field: MarketplaceInputField) {
+    const value = marketplaceFieldValue(field.key);
+    if (field.type === "select") {
+      return (
+        <Field key={field.key}>
+          <FieldLabel htmlFor={`quote-marketplace-${field.key}`}>{field.label}</FieldLabel>
+          <NativeSelect
+            id={`quote-marketplace-${field.key}`}
+            value={String(value)}
+            onChange={(event) => updateMarketplaceInput(field.key, event.target.value)}
+          >
+            {(field.options ?? []).map((option) => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </NativeSelect>
+        </Field>
+      );
+    }
+    if (field.type === "bool") {
+      return (
+        <Field key={field.key}>
+          <FieldLabel htmlFor={`quote-marketplace-${field.key}`}>{field.label}</FieldLabel>
+          <div className="flex h-9 items-center">
+            <Switch
+              id={`quote-marketplace-${field.key}`}
+              checked={Boolean(value)}
+              onCheckedChange={(checked) => updateMarketplaceInput(field.key, checked)}
+            />
+          </div>
+        </Field>
+      );
+    }
+    if (field.type === "decimal") {
+      return (
+        <Field key={field.key}>
+          <FieldLabel htmlFor={`quote-marketplace-${field.key}`}>{field.label}</FieldLabel>
+          <CurrencyInput
+            id={`quote-marketplace-${field.key}`}
+            value={typeof value === "number" ? value : 0}
+            onValueChange={(next) => updateMarketplaceInput(field.key, next)}
+          />
+        </Field>
+      );
+    }
+    return (
+      <Field key={field.key}>
+        <FieldLabel htmlFor={`quote-marketplace-${field.key}`}>{field.label}</FieldLabel>
+        <Input
+          id={`quote-marketplace-${field.key}`}
+          inputMode={field.type === "int" ? "numeric" : "text"}
+          value={String(value)}
+          onChange={(event) => {
+            const raw = event.target.value;
+            if (field.type === "int") {
+              const parsed = parseNum(raw);
+              updateMarketplaceInput(field.key, parsed === null ? 0 : Math.trunc(parsed));
+            } else {
+              updateMarketplaceInput(field.key, raw);
+            }
+          }}
+        />
+      </Field>
+    );
+  }
 
   const breakdown = (
     <CostBreakdown result={result} locale={locale} onSelectChannel={selectChannel} />
@@ -786,6 +922,27 @@ export default function QuoteForm({
 
               <FieldGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <Field>
+                  <FieldLabel htmlFor="quote-marketplace">{t("quoteForm.fields.marketplace")}</FieldLabel>
+                  <NativeSelect
+                    id="quote-marketplace"
+                    value={marketplaceId}
+                    disabled={!pricing}
+                    onChange={(e) => void selectMarketplace(Number(e.target.value))}
+                  >
+                    <option value={0}>{t("quoteForm.marketplaceNone")}</option>
+                    {marketplaces.map((item) => {
+                      const active = item.versions?.find((version) => version.active);
+                      return (
+                        <option key={item.id} value={item.id}>
+                          {item.name}{active ? ` · ${active.label}` : ""}
+                        </option>
+                      );
+                    })}
+                  </NativeSelect>
+                </Field>
+
+                {!marketplace ? (
+                <Field>
                   <FieldLabel htmlFor="quote-channel">{t("quoteForm.fields.channel")}</FieldLabel>
                   <NativeSelect
                     id="quote-channel"
@@ -805,6 +962,9 @@ export default function QuoteForm({
                     ) : null}
                   </NativeSelect>
                 </Field>
+                ) : null}
+
+                {marketplace ? (marketplace.fields ?? []).map(renderMarketplaceField) : null}
 
                 {pricing?.regime === TaxRegime.RegimeSimples && !pricing.hybridEnabled ? (
                   <Field>
@@ -825,6 +985,7 @@ export default function QuoteForm({
                   </Field>
                 ) : null}
 
+                {!marketplace ? (
                 <Field>
                   <FieldLabel htmlFor="quote-freight">{t("quoteForm.fields.freight")}</FieldLabel>
                   <CurrencyInput
@@ -835,6 +996,7 @@ export default function QuoteForm({
                   />
                   <p className="text-sm text-muted-foreground">{t("quoteForm.tax.freightHint")}</p>
                 </Field>
+                ) : null}
 
                 <Field data-invalid={!failureValid || undefined}>
                   <FieldLabel htmlFor="quote-failure">{t("quoteForm.fields.failure")}</FieldLabel>

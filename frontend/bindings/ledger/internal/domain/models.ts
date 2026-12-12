@@ -16,6 +16,7 @@ export type Cents = number;
  */
 export interface ChannelCosts {
     "id": number;
+    "marketplaceId"?: number;
     "name": string;
     "commission": Cents;
     "fixedFee": Cents;
@@ -31,6 +32,8 @@ export interface ChannelCosts {
     "fixedFeePercent": BasisPoints;
     "fixedFeeWarning": boolean;
     "tierThreshold"?: Cents | null;
+    "feeItems"?: ItemTarifa[] | null;
+    "warnings"?: MarketplaceWarning[] | null;
     "error": string;
 }
 
@@ -123,6 +126,200 @@ export interface FiscalRate {
 }
 
 /**
+ * ItemTarifa is one line of the marketplace audit trail.
+ */
+export interface ItemTarifa {
+    "ruleId": number;
+    "group": string;
+    "label": string;
+    "kind": string;
+    "baseCents": Cents;
+    "rateBp": BasisPoints;
+    "amountCents": Cents;
+    "detail": string;
+}
+
+/**
+ * Marketplace is a configured sales platform.
+ */
+export interface Marketplace {
+    "id": number;
+    "slug": string;
+    "name": string;
+    "builtin": boolean;
+    "notes": string;
+    "versions"?: MarketplaceVersionSummary[] | null;
+}
+
+/**
+ * MarketplaceInputField describes one generic input rendered by the UI.
+ */
+export interface MarketplaceInputField {
+    "key": string;
+    "label": string;
+
+    /**
+     * select | bool | int | decimal
+     */
+    "type": string;
+    "options"?: string[] | null;
+    "required": boolean;
+    "default": string;
+}
+
+/**
+ * MarketplaceInputs are the product/order attributes used by rule conditions.
+ */
+export interface MarketplaceInputs {
+    "listingType": string;
+    "category": string;
+    "exposure": string;
+    "shippingMode": string;
+    "reputation": string;
+    "accountType": string;
+    "saleStatus": string;
+    "ordersLast90d": number;
+    "campaignActive": boolean;
+    "freightEligible": boolean;
+    "quantity": number;
+    "weightG": number;
+    "heightMm": number;
+    "widthMm": number;
+    "lengthMm": number;
+    "freightTableCents": Cents;
+}
+
+/**
+ * MarketplaceRule is one data-driven condition/action row.
+ */
+export interface MarketplaceRule {
+    "id": number;
+    "versionId": number;
+    "groupKey": string;
+
+    /**
+     * commission | fee | shipping | fee_cap
+     */
+    "kind": string;
+
+    /**
+     * percent | fixed_per_unit | fixed_per_order | percent_of_price | weight_table | input_amount | fee_percent | fee_cap
+     */
+    "calc": string;
+    "label": string;
+    "priority": number;
+    "enabled": boolean;
+    "rateBp": BasisPoints;
+    "amountCents": Cents;
+    "weightTableId": number;
+    "capBp": BasisPoints;
+
+    /**
+     * unit | order
+     */
+    "capBase": string;
+    "targetGroup": string;
+    "perUnit": boolean;
+    "priceMinCents": Cents;
+    "priceMaxCents": Cents;
+    "orderMinCents": Cents;
+    "orderMaxCents": Cents;
+    "weightMinG": number;
+    "weightMaxG": number;
+    "listingType": string;
+    "category": string;
+    "exposure": string;
+    "shippingMode": string;
+    "reputation": string;
+    "accountType": string;
+    "saleStatus": string;
+    "minOrders90d": number;
+    "campaignOnly": boolean;
+    "freightEligibleOnly": boolean;
+    "notes": string;
+}
+
+/**
+ * MarketplaceSnapshot freezes a version and the product inputs in a quote.
+ */
+export interface MarketplaceSnapshot {
+    "marketplaceId": number;
+    "versionId": number;
+    "marketplaceName": string;
+    "versionLabel": string;
+    "effectiveFrom": string;
+    "inputs": MarketplaceInputs;
+    "fields"?: MarketplaceInputField[] | null;
+    "rules": MarketplaceRule[] | null;
+    "weightTables": MarketplaceWeightTable[] | null;
+}
+
+/**
+ * MarketplaceVersion is one editable revision of a marketplace's rules.
+ */
+export interface MarketplaceVersion {
+    "id": number;
+    "marketplaceId": number;
+    "revision": number;
+    "label": string;
+    "effectiveFrom": string;
+    "active": boolean;
+    "notes": string;
+    "inputs": MarketplaceInputField[] | null;
+    "rules": MarketplaceRule[] | null;
+    "weightTables": MarketplaceWeightTable[] | null;
+}
+
+/**
+ * MarketplaceVersionSummary is the version header used by selectors.
+ */
+export interface MarketplaceVersionSummary {
+    "id": number;
+    "marketplaceId": number;
+    "revision": number;
+    "label": string;
+    "effectiveFrom": string;
+    "active": boolean;
+}
+
+/**
+ * MarketplaceWarning describes a tariff step/dead zone.
+ */
+export interface MarketplaceWarning {
+    "code": string;
+    "atCents": Cents;
+    "beforeCents": Cents;
+    "afterCents": Cents;
+    "recoverAtCents": Cents;
+    "message": string;
+}
+
+/**
+ * MarketplaceWeightRow is one bracket of a weight table.
+ */
+export interface MarketplaceWeightRow {
+    "id": number;
+    "tableId": number;
+    "priority": number;
+    "weightMinG": number;
+    "weightMaxG": number;
+    "priceMinCents": Cents;
+    "priceMaxCents": Cents;
+    "reputation": string;
+    "amountCents": Cents;
+}
+
+/**
+ * MarketplaceWeightTable is a weight × price table.
+ */
+export interface MarketplaceWeightTable {
+    "id": number;
+    "versionId": number;
+    "name": string;
+    "rows": MarketplaceWeightRow[] | null;
+}
+
+/**
  * NCMReduction identifica o benefício fiscal aplicado a CBS/IBS.
  */
 export enum NCMReduction {
@@ -170,6 +367,7 @@ export interface PricingSnapshot {
     "ncmReduction": NCMReduction;
     "failureRate": BasisPoints;
     "channel": ChannelSnapshot;
+    "marketplace"?: MarketplaceSnapshot | null;
 }
 
 /**

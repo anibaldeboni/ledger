@@ -233,3 +233,128 @@ func (s *LedgerService) ReverseQuote(quoteID int64, channelID int64, competitorP
 		CompetitorPrice:    competitorPrice,
 	})
 }
+
+// --- Marketplaces --------------------------------------------------------------
+
+func (s *LedgerService) ListMarketplaces() ([]domain.Marketplace, error) {
+	return s.store.ListMarketplaces()
+}
+
+func (s *LedgerService) GetMarketplaceVersion(id int64) (domain.MarketplaceVersion, error) {
+	return s.store.GetMarketplaceVersion(id)
+}
+
+func (s *LedgerService) SaveMarketplaceVersion(version domain.MarketplaceVersion) (domain.MarketplaceVersion, error) {
+	if err := s.store.SaveMarketplaceVersion(&version); err != nil {
+		return domain.MarketplaceVersion{}, err
+	}
+	return version, nil
+}
+
+func (s *LedgerService) DuplicateMarketplaceVersion(id int64, label string) (domain.MarketplaceVersion, error) {
+	return s.store.DuplicateMarketplaceVersion(id, label)
+}
+
+func (s *LedgerService) ActivateMarketplaceVersion(id int64) error {
+	return s.store.ActivateMarketplaceVersion(id)
+}
+
+func (s *LedgerService) DeleteMarketplaceVersion(id int64) error {
+	return s.store.DeleteMarketplaceVersion(id)
+}
+
+func (s *LedgerService) CreateMarketplace(name string) (domain.Marketplace, error) {
+	return s.store.CreateMarketplace(name)
+}
+
+func (s *LedgerService) DeleteMarketplace(id int64) error {
+	return s.store.DeleteMarketplace(id)
+}
+
+func (s *LedgerService) RestoreMarketplaceDefaults() error {
+	return s.store.RestoreMarketplaceDefaults()
+}
+
+func (s *LedgerService) ExportMarketplaceVersion(id int64) (string, error) {
+	return s.store.ExportMarketplaceVersion(id)
+}
+
+func (s *LedgerService) ImportMarketplaceVersion(marketplaceID int64, raw string) (domain.MarketplaceVersion, error) {
+	return s.store.ImportMarketplaceVersion(marketplaceID, raw)
+}
+
+// GetMarketplaceSnapshot returns the active version with default inputs.
+func (s *LedgerService) GetMarketplaceSnapshot(marketplaceID int64) (domain.MarketplaceSnapshot, error) {
+	marketplaces, err := s.store.ListMarketplaces()
+	if err != nil {
+		return domain.MarketplaceSnapshot{}, err
+	}
+	for _, marketplace := range marketplaces {
+		if marketplace.ID != marketplaceID {
+			continue
+		}
+		for _, summary := range marketplace.Versions {
+			if !summary.Active {
+				continue
+			}
+			version, err := s.store.GetMarketplaceVersion(summary.ID)
+			if err != nil {
+				return domain.MarketplaceSnapshot{}, err
+			}
+			return domain.MarketplaceSnapshot{
+				MarketplaceID:   marketplace.ID,
+				VersionID:       version.ID,
+				MarketplaceName: marketplace.Name,
+				VersionLabel:    version.Label,
+				EffectiveFrom:   version.EffectiveFrom,
+				Inputs:          marketplaceDefaultInputs(version.Inputs),
+				Fields:          version.Inputs,
+				Rules:           version.Rules,
+				WeightTables:    version.WeightTables,
+			}, nil
+		}
+	}
+	return domain.MarketplaceSnapshot{}, fmt.Errorf("marketplace %d não encontrado ou sem versão ativa", marketplaceID)
+}
+
+func marketplaceDefaultInputs(fields []domain.MarketplaceInputField) domain.MarketplaceInputs {
+	inputs := domain.MarketplaceInputs{Quantity: 1}
+	for _, field := range fields {
+		switch field.Key {
+		case "listingType":
+			inputs.ListingType = field.Default
+		case "category":
+			inputs.Category = field.Default
+		case "exposure":
+			inputs.Exposure = field.Default
+		case "shippingMode":
+			inputs.ShippingMode = field.Default
+		case "reputation":
+			inputs.Reputation = field.Default
+		case "accountType":
+			inputs.AccountType = field.Default
+		case "saleStatus":
+			inputs.SaleStatus = field.Default
+		case "quantity":
+			fmt.Sscanf(field.Default, "%d", &inputs.Quantity)
+		case "ordersLast90d":
+			fmt.Sscanf(field.Default, "%d", &inputs.OrdersLast90d)
+		case "campaignActive":
+			inputs.CampaignActive = field.Default == "true"
+		case "freightEligible":
+			inputs.FreightEligible = field.Default == "true"
+		case "weightG":
+			fmt.Sscanf(field.Default, "%d", &inputs.WeightG)
+		case "heightMm":
+			fmt.Sscanf(field.Default, "%d", &inputs.HeightMM)
+		case "widthMm":
+			fmt.Sscanf(field.Default, "%d", &inputs.WidthMM)
+		case "lengthMm":
+			fmt.Sscanf(field.Default, "%d", &inputs.LengthMM)
+		}
+	}
+	if inputs.Quantity <= 0 {
+		inputs.Quantity = 1
+	}
+	return inputs
+}

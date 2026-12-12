@@ -59,23 +59,26 @@ type Costs struct {
 
 // ChannelCosts é o resultado de um canal de venda.
 type ChannelCosts struct {
-	ID                int64       `json:"id"`
-	Name              string      `json:"name"`
-	Commission        Cents       `json:"commission"`
-	FixedFee          Cents       `json:"fixedFee"`
-	Freight           Cents       `json:"freight"`
-	Das               Cents       `json:"das"`
-	CBS               Cents       `json:"cbs"`
-	IBS               Cents       `json:"ibs"`
-	Taxes             Cents       `json:"taxes"`
-	Profit            Cents       `json:"profit"`
-	FinalPrice        Cents       `json:"finalPrice"`
-	MarginPercent     BasisPoints `json:"marginPercent"`
-	RealMarginPercent BasisPoints `json:"realMarginPercent"`
-	FixedFeePercent   BasisPoints `json:"fixedFeePercent"`
-	FixedFeeWarning   bool        `json:"fixedFeeWarning"`
-	TierThreshold     *Cents      `json:"tierThreshold,omitempty"`
-	Error             string      `json:"error"`
+	ID                int64                `json:"id"`
+	MarketplaceID     int64                `json:"marketplaceId,omitempty"`
+	Name              string               `json:"name"`
+	Commission        Cents                `json:"commission"`
+	FixedFee          Cents                `json:"fixedFee"`
+	Freight           Cents                `json:"freight"`
+	Das               Cents                `json:"das"`
+	CBS               Cents                `json:"cbs"`
+	IBS               Cents                `json:"ibs"`
+	Taxes             Cents                `json:"taxes"`
+	Profit            Cents                `json:"profit"`
+	FinalPrice        Cents                `json:"finalPrice"`
+	MarginPercent     BasisPoints          `json:"marginPercent"`
+	RealMarginPercent BasisPoints          `json:"realMarginPercent"`
+	FixedFeePercent   BasisPoints          `json:"fixedFeePercent"`
+	FixedFeeWarning   bool                 `json:"fixedFeeWarning"`
+	TierThreshold     *Cents               `json:"tierThreshold,omitempty"`
+	FeeItems          []ItemTarifa         `json:"feeItems,omitempty"`
+	Warnings          []MarketplaceWarning `json:"warnings,omitempty"`
+	Error             string               `json:"error"`
 }
 
 type productionResult struct {
@@ -111,6 +114,15 @@ func Calculate(in CalcInput) Costs {
 	}
 
 	configErr := validatePricing(in.Pricing)
+	if in.Pricing.Marketplace != nil {
+		selected := calculateMarketplace(prod, in, *in.Pricing.Marketplace)
+		if configErr != "" {
+			selected.Error = configErr
+		}
+		costs.Selected = selected
+		costs.Channels = []ChannelCosts{selected}
+		return costs
+	}
 	selected := calculateChannel(prod, in, in.Pricing.Channel)
 	if configErr != "" {
 		selected.Error = configErr

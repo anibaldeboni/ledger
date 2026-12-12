@@ -42,6 +42,9 @@ func Reverse(in ReverseInput) (ReverseResult, error) {
 	}
 
 	p := in.Pricing
+	if p.Marketplace != nil {
+		return reverseMarketplace(in, *p.Marketplace)
+	}
 	if p.TaxesEnabled && p.Regime == RegimeSimples && p.HybridEnabled {
 		return ReverseResult{}, errors.New(ReverseHybridError)
 	}
@@ -92,6 +95,52 @@ func Reverse(in ReverseInput) (ReverseResult, error) {
 		Das:               das,
 		Taxes:             taxes,
 		Profit:            profit,
+		RealMarginPercent: realMargin,
+		FinalPrice:        in.CompetitorPrice,
+		FixedFeePercent:   fixedFeePercent,
+		FixedFeeWarning:   fixedFeePercent > 3000,
+		Loss:              profit <= 0,
+	}, nil
+}
+
+func reverseMarketplace(in ReverseInput, snapshot MarketplaceSnapshot) (ReverseResult, error) {
+	inputs := snapshot.Inputs
+	quantity := inputs.Quantity
+	if quantity <= 0 {
+		quantity = 1
+	}
+	quoteResult := EvaluateMarketplace(snapshot, inputs, in.QuoteFinalPrice)
+	quoteTaxes := marketplaceTaxes(quoteResult.GrossCents, in.Pricing)
+	quoteProfit := ApplyBP(marketplaceBase(quoteResult.GrossCents, in.Pricing), in.QuoteMarginPercent)
+	cost := quoteResult.GrossCents - quoteResult.FeesCents - quoteTaxes - quoteProfit
+	if cost < 0 {
+		return ReverseResult{}, errors.New(ReverseNegativeCostError)
+	}
+
+	result := EvaluateMarketplace(snapshot, inputs, in.CompetitorPrice)
+	taxes := marketplaceTaxes(result.GrossCents, in.Pricing)
+	profit := result.GrossCents - cost - result.FeesCents - taxes
+	commission, fixedFee, freight := marketplaceFeeParts(result.Items)
+	base := marketplaceBase(result.GrossCents, in.Pricing)
+	realMargin := BasisPoints(0)
+	if base > 0 {
+		realMargin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(base)))
+	}
+	fixedFeePercent := BasisPoints(0)
+	if result.GrossCents > 0 {
+		fixedFeePercent = BasisPoints(RoundDiv(int64(fixedFee)*BasisPointsScale, int64(result.GrossCents)))
+	}
+	return ReverseResult{
+		QuoteName:         in.QuoteName,
+		Regime:            in.Pricing.Regime,
+		TaxesEnabled:      in.Pricing.TaxesEnabled,
+		ProductionCost:    cost / Cents(quantity),
+		Commission:        commission / Cents(quantity),
+		FixedFee:          fixedFee / Cents(quantity),
+		Freight:           freight / Cents(quantity),
+		Das:               taxes / Cents(quantity),
+		Taxes:             taxes / Cents(quantity),
+		Profit:            profit / Cents(quantity),
 		RealMarginPercent: realMargin,
 		FinalPrice:        in.CompetitorPrice,
 		FixedFeePercent:   fixedFeePercent,

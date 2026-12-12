@@ -99,25 +99,26 @@ func DirectChannel() ChannelSnapshot {
 
 // PricingSnapshot reúne os parâmetros fiscais e comerciais de um orçamento.
 type PricingSnapshot struct {
-	SchemaVersion        int             `json:"schemaVersion,omitempty"`
-	MigrationError       string          `json:"migrationError,omitempty"`
-	LegacySnapshot       string          `json:"legacySnapshot,omitempty"`
-	TaxesEnabled         bool            `json:"taxesEnabled"`
-	Regime               TaxRegime       `json:"regime"`
-	FiscalRateID         int64           `json:"fiscalRateId"`
-	FiscalRateName       string          `json:"fiscalRateName"`
-	FiscalRate           BasisPoints     `json:"fiscalRate"`
-	DasMonthlyMEI        Cents           `json:"dasMonthlyMei"`
-	ProductiveHoursMonth float64         `json:"productiveHoursMonth"`
-	HybridEnabled        bool            `json:"hybridEnabled"`
-	CBSRate              BasisPoints     `json:"cbsRate"`
-	IBSRate              BasisPoints     `json:"ibsRate"`
-	ReducedDasRate       BasisPoints     `json:"reducedDasRate"`
-	InputCreditPercent   BasisPoints     `json:"inputCreditPercent"`
-	NCM                  string          `json:"ncm"`
-	NCMReduction         NCMReduction    `json:"ncmReduction"`
-	FailureRate          BasisPoints     `json:"failureRate"`
-	Channel              ChannelSnapshot `json:"channel"`
+	SchemaVersion        int                  `json:"schemaVersion,omitempty"`
+	MigrationError       string               `json:"migrationError,omitempty"`
+	LegacySnapshot       string               `json:"legacySnapshot,omitempty"`
+	TaxesEnabled         bool                 `json:"taxesEnabled"`
+	Regime               TaxRegime            `json:"regime"`
+	FiscalRateID         int64                `json:"fiscalRateId"`
+	FiscalRateName       string               `json:"fiscalRateName"`
+	FiscalRate           BasisPoints          `json:"fiscalRate"`
+	DasMonthlyMEI        Cents                `json:"dasMonthlyMei"`
+	ProductiveHoursMonth float64              `json:"productiveHoursMonth"`
+	HybridEnabled        bool                 `json:"hybridEnabled"`
+	CBSRate              BasisPoints          `json:"cbsRate"`
+	IBSRate              BasisPoints          `json:"ibsRate"`
+	ReducedDasRate       BasisPoints          `json:"reducedDasRate"`
+	InputCreditPercent   BasisPoints          `json:"inputCreditPercent"`
+	NCM                  string               `json:"ncm"`
+	NCMReduction         NCMReduction         `json:"ncmReduction"`
+	FailureRate          BasisPoints          `json:"failureRate"`
+	Channel              ChannelSnapshot      `json:"channel"`
+	Marketplace          *MarketplaceSnapshot `json:"marketplace,omitempty"`
 }
 
 // EffectiveCBIRates aplica a redução de NCM às alíquotas de CBS/IBS.

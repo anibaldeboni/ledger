@@ -157,6 +157,7 @@ export function pricingWithProfile(
     ncm: pricing.ncm,
     ncmReduction: pricing.ncmReduction,
     channel: pricing.channel,
+    marketplace: pricing.marketplace,
   };
 }
 
@@ -185,6 +186,7 @@ export function legacyPricing(): PricingSnapshot {
 /** Indica se o snapshot veio do perfil/orçamento e não é o zero do backend. */
 export function hasPricingSnapshot(pricing: PricingSnapshot | null | undefined): boolean {
   if (!pricing) return false;
+  if (pricing.marketplace) return true;
   const backendEmpty =
     !pricing.taxesEnabled &&
     !pricing.regime &&

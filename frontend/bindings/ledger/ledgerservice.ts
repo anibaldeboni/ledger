@@ -15,6 +15,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as domain$0 from "./internal/domain/models.js";
 
+export function ActivateMarketplaceVersion(id: number): $CancellablePromise<void> {
+    return $Call.ByID(1660410680, id);
+}
+
 export function AddProductionTicket(orderID: number, quoteID: number): $CancellablePromise<domain$0.ProductionTicket> {
     return $Call.ByID(1050355496, orderID, quoteID);
 }
@@ -34,6 +38,10 @@ export function CompleteProductionOrder(id: number): $CancellablePromise<void> {
     return $Call.ByID(4263290744, id);
 }
 
+export function CreateMarketplace(name: string): $CancellablePromise<domain$0.Marketplace> {
+    return $Call.ByID(554121335, name);
+}
+
 export function CreateProductionOrder(title: string): $CancellablePromise<domain$0.ProductionOrder> {
     return $Call.ByID(1366387657, title);
 }
@@ -48,6 +56,14 @@ export function DeleteFilament(id: number): $CancellablePromise<void> {
 
 export function DeleteFiscalRate(id: number): $CancellablePromise<void> {
     return $Call.ByID(3136484351, id);
+}
+
+export function DeleteMarketplace(id: number): $CancellablePromise<void> {
+    return $Call.ByID(2481159302, id);
+}
+
+export function DeleteMarketplaceVersion(id: number): $CancellablePromise<void> {
+    return $Call.ByID(2244438826, id);
 }
 
 export function DeletePrinter(id: number): $CancellablePromise<void> {
@@ -74,6 +90,14 @@ export function DeleteTariff(id: number): $CancellablePromise<void> {
     return $Call.ByID(2535301505, id);
 }
 
+export function DuplicateMarketplaceVersion(id: number, label: string): $CancellablePromise<domain$0.MarketplaceVersion> {
+    return $Call.ByID(3740174296, id, label);
+}
+
+export function ExportMarketplaceVersion(id: number): $CancellablePromise<string> {
+    return $Call.ByID(806351739, id);
+}
+
 export function GenerateProductionReport(startAt: string, endAt: string): $CancellablePromise<domain$0.ProductionReport> {
     return $Call.ByID(3840284466, startAt, endAt);
 }
@@ -82,12 +106,27 @@ export function GetFiscalProfile(): $CancellablePromise<domain$0.FiscalProfile> 
     return $Call.ByID(1266746923);
 }
 
+/**
+ * GetMarketplaceSnapshot returns the active version with default inputs.
+ */
+export function GetMarketplaceSnapshot(marketplaceID: number): $CancellablePromise<domain$0.MarketplaceSnapshot> {
+    return $Call.ByID(104314887, marketplaceID);
+}
+
+export function GetMarketplaceVersion(id: number): $CancellablePromise<domain$0.MarketplaceVersion> {
+    return $Call.ByID(4060674625, id);
+}
+
 export function GetQuote(id: number): $CancellablePromise<domain$0.QuoteEditor> {
     return $Call.ByID(1944333232, id);
 }
 
 export function GetSpoolmanURL(): $CancellablePromise<string> {
     return $Call.ByID(70844134);
+}
+
+export function ImportMarketplaceVersion(marketplaceID: number, raw: string): $CancellablePromise<domain$0.MarketplaceVersion> {
+    return $Call.ByID(3357053372, marketplaceID, raw);
 }
 
 /**
@@ -112,6 +151,10 @@ export function ListFilaments(): $CancellablePromise<domain$0.Filament[] | null>
 
 export function ListFiscalRates(): $CancellablePromise<domain$0.FiscalRate[] | null> {
     return $Call.ByID(3600974873);
+}
+
+export function ListMarketplaces(): $CancellablePromise<domain$0.Marketplace[] | null> {
+    return $Call.ByID(3858570632);
 }
 
 export function ListPrinters(): $CancellablePromise<domain$0.Printer[] | null> {
@@ -162,6 +205,10 @@ export function ReorderProductionColumns(ids: number[] | null): $CancellableProm
     return $Call.ByID(2076032911, ids);
 }
 
+export function RestoreMarketplaceDefaults(): $CancellablePromise<void> {
+    return $Call.ByID(3242357343);
+}
+
 /**
  * ReverseQuote calcula quanto sobra ao praticar o preço do concorrente.
  */
@@ -183,6 +230,10 @@ export function SaveFiscalProfile(profile: domain$0.FiscalProfile): $Cancellable
 
 export function SaveFiscalRate(rate: domain$0.FiscalRate): $CancellablePromise<domain$0.FiscalRate> {
     return $Call.ByID(2948958665, rate);
+}
+
+export function SaveMarketplaceVersion(version: domain$0.MarketplaceVersion): $CancellablePromise<domain$0.MarketplaceVersion> {
+    return $Call.ByID(744264812, version);
 }
 
 export function SavePrinter(p: domain$0.Printer): $CancellablePromise<domain$0.Printer> {

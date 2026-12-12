@@ -41,7 +41,7 @@ export default function ReverseSimulator() {
   const channels = channelsList.data ?? [];
   const quotes: QuoteSummary[] = quotesList.data ?? [];
   const quote: QuoteEditor | null = selectedQuote.data;
-  const hybrid = quote ? hybridActive(quote.pricing) : false;
+  const hybrid = quote ? hybridActive(quote.pricing) && !quote.pricing.marketplace : false;
   const canCalculate = quote !== null && !hybrid && competitorPrice > 0;
 
   useEffect(() => {

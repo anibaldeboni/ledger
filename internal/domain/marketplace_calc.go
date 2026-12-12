@@ -1,0 +1,103 @@
+package domain
+
+import "strings"
+
+func calculateMarketplace(prod productionResult, in CalcInput, snapshot MarketplaceSnapshot) ChannelCosts {
+	inputs := snapshot.Inputs
+	quantity := inputs.Quantity
+	if quantity <= 0 {
+		quantity = 1
+	}
+	var price Cents
+	var result MarketplaceResult
+	if in.FinalPrice > 0 {
+		price = in.FinalPrice
+		result = EvaluateMarketplace(snapshot, inputs, price)
+		result.Warnings = MarketplaceDeadZones(snapshot, inputs)
+	} else {
+		var err error
+		price, result, err = SolveMarketplacePrice(snapshot, inputs, prod.netMicro, in.MarginPercent, in.Pricing)
+		if err != nil {
+			return ChannelCosts{ID: marketplaceChannelID(snapshot), Name: marketplaceChannelName(snapshot), Error: err.Error()}
+		}
+	}
+
+	commission, fixedFee, freight := marketplaceFeeParts(result.Items)
+	taxes := marketplaceTaxes(result.GrossCents, in.Pricing)
+	totalCost := prod.netProductionCost * Cents(quantity)
+	profit := result.GrossCents - totalCost - result.FeesCents - taxes
+
+	margin := in.MarginPercent
+	base := marketplaceBase(result.GrossCents, in.Pricing)
+	if in.FinalPrice > 0 && base > 0 {
+		margin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(base)))
+	}
+	realMargin := BasisPoints(0)
+	if base > 0 {
+		realMargin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(base)))
+	}
+	fixedFeePercent := BasisPoints(0)
+	if result.GrossCents > 0 {
+		fixedFeePercent = BasisPoints(RoundDiv(int64(fixedFee)*BasisPointsScale, int64(result.GrossCents)))
+	}
+
+	return ChannelCosts{
+		ID:                marketplaceChannelID(snapshot),
+		MarketplaceID:     snapshot.MarketplaceID,
+		Name:              marketplaceChannelName(snapshot),
+		Commission:        commission,
+		FixedFee:          fixedFee,
+		Freight:           freight,
+		Das:               0,
+		CBS:               0,
+		IBS:               0,
+		Taxes:             taxes,
+		Profit:            profit,
+		FinalPrice:        price,
+		MarginPercent:     margin,
+		RealMarginPercent: realMargin,
+		FixedFeePercent:   fixedFeePercent,
+		FixedFeeWarning:   fixedFeePercent > 3000,
+		FeeItems:          result.Items,
+		Warnings:          result.Warnings,
+	}
+}
+
+func marketplaceChannelID(snapshot MarketplaceSnapshot) int64 {
+	if snapshot.MarketplaceID != 0 {
+		return snapshot.MarketplaceID
+	}
+	return -1
+}
+
+func marketplaceChannelName(snapshot MarketplaceSnapshot) string {
+	if strings.TrimSpace(snapshot.MarketplaceName) != "" {
+		return snapshot.MarketplaceName
+	}
+	return "Marketplace"
+}
+
+func marketplaceFeeParts(items []ItemTarifa) (commission, fixedFee, freight Cents) {
+	for _, item := range items {
+		switch {
+		case strings.Contains(item.Group, "commission"):
+			commission += item.AmountCents
+		case strings.Contains(item.Group, "shipping") || item.Kind == "shipping":
+			freight += item.AmountCents
+		default:
+			fixedFee += item.AmountCents
+		}
+	}
+	return commission, fixedFee, freight
+}
+
+func marketplaceBase(gross Cents, pricing PricingSnapshot) Cents {
+	if gross <= 0 {
+		return 0
+	}
+	if pricing.TaxesEnabled && pricing.Regime == RegimeSimples && pricing.HybridEnabled {
+		cRate, iRate := pricing.EffectiveCBIRates()
+		return Cents(RoundDiv(int64(gross)*BasisPointsScale, BasisPointsScale+int64(cRate)+int64(iRate)))
+	}
+	return gross
+}

@@ -28,6 +28,10 @@ func Open(path string) (*Store, error) {
 		s.Close()
 		return nil, fmt.Errorf("migrar snapshots para centavos: %w", err)
 	}
+	if err := seedMarketplaceDefaults(s.db); err != nil {
+		s.Close()
+		return nil, fmt.Errorf("semear marketplaces: %w", err)
+	}
 	return s, nil
 }
 
