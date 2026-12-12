@@ -580,7 +580,9 @@ export interface QuoteSummary {
 }
 
 /**
- * ReverseResult é o resultado do simulador reverso.
+ * ReverseResult é o resultado do simulador reverso. Taxes é sempre a soma de
+ * Das + CBS + IBS; os componentes ficam expostos para que o detalhamento
+ * reconcilie com o total.
  */
 export interface ReverseResult {
     "quoteName": string;
