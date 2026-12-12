@@ -769,6 +769,8 @@
     "commission": "Comisión",
     "fixedFee": "Tarifa fija",
     "freight": "Flete",
+    "cbs": "CBS",
+    "ibs": "IBS",
     "taxes": "Impuestos",
     "loss": "Pérdida neta por unidad vendida.",
     "formulaHint": "Lucro = precio del competidor − costo de producción − tasas del canal − impuestos.",

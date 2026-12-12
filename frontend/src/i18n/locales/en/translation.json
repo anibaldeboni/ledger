@@ -769,6 +769,8 @@
     "commission": "Commission",
     "fixedFee": "Fixed fee",
     "freight": "Freight",
+    "cbs": "CBS",
+    "ibs": "IBS",
     "taxes": "Taxes",
     "loss": "Net loss per unit sold.",
     "formulaHint": "Profit = competitor price − production cost − channel fees − taxes.",

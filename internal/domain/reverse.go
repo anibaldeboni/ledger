@@ -21,6 +21,8 @@ type ReverseResult struct {
 	FixedFee          Cents       `json:"fixedFee"`
 	Freight           Cents       `json:"freight"`
 	Das               Cents       `json:"das"`
+	CBS               Cents       `json:"cbs"`
+	IBS               Cents       `json:"ibs"`
 	Taxes             Cents       `json:"taxes"`
 	Profit            Cents       `json:"profit"`
 	RealMarginPercent BasisPoints `json:"realMarginPercent"`
@@ -86,6 +88,8 @@ func reverseMarketplace(in ReverseInput, snapshot MarketplaceSnapshot) (ReverseR
 		FixedFee:          fixedFee / Cents(quantity),
 		Freight:           freight / Cents(quantity),
 		Das:               das / Cents(quantity),
+		CBS:               cbs / Cents(quantity),
+		IBS:               ibs / Cents(quantity),
 		Taxes:             taxes / Cents(quantity),
 		Profit:            profit / Cents(quantity),
 		RealMarginPercent: realMargin,

@@ -234,6 +234,18 @@ export default function ReverseSimulator() {
                           <dd className="m-0 tabular-nums">{brl(result.freight, locale)}</dd>
                         </div>
                       ) : null}
+                      {result.cbs > 0 ? (
+                        <div className="flex items-center justify-between gap-4 text-sm">
+                          <dt className="text-muted-foreground">{t("reverse.cbs")}</dt>
+                          <dd className="m-0 tabular-nums">{brl(result.cbs, locale)}</dd>
+                        </div>
+                      ) : null}
+                      {result.ibs > 0 ? (
+                        <div className="flex items-center justify-between gap-4 text-sm">
+                          <dt className="text-muted-foreground">{t("reverse.ibs")}</dt>
+                          <dd className="m-0 tabular-nums">{brl(result.ibs, locale)}</dd>
+                        </div>
+                      ) : null}
                       {result.taxes > 0 ? (
                         <div className="flex items-center justify-between gap-4 text-sm">
                           <dt className="text-muted-foreground">{t("reverse.taxes")}</dt>

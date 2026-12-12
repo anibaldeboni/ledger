@@ -509,6 +509,34 @@ func TestReverseAllowsTaxesOffHybridFlag(t *testing.T) {
 	}
 }
 
+func TestReverseHybridDecomposesCBSAndIBS(t *testing.T) {
+	in := baseHybridInput()
+	selected := Calculate(in).Selected
+	if selected.Error != "" {
+		t.Fatal(selected.Error)
+	}
+	r, err := Reverse(ReverseInput{
+		QuoteFinalPrice:    selected.FinalPrice,
+		QuoteMarginPercent: percent(25),
+		Pricing:            in.Pricing,
+		CompetitorPrice:    selected.FinalPrice,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Das <= 0 || r.CBS <= 0 || r.IBS <= 0 {
+		t.Fatalf("hybrid reverse components = das %v cbs %v ibs %v", r.Das, r.CBS, r.IBS)
+	}
+	if r.Das+r.CBS+r.IBS != r.Taxes {
+		t.Fatalf("das(%v)+cbs(%v)+ibs(%v) != taxes(%v)", r.Das, r.CBS, r.IBS, r.Taxes)
+	}
+	if r.Das != selected.Das || r.CBS != selected.CBS || r.IBS != selected.IBS || r.Taxes != selected.Taxes {
+		t.Fatalf("reverse taxes = %v/%v/%v/%v, want %v/%v/%v/%v",
+			r.Das, r.CBS, r.IBS, r.Taxes,
+			selected.Das, selected.CBS, selected.IBS, selected.Taxes)
+	}
+}
+
 func TestFixedFeeWarningStrictlyAboveThirtyPercent(t *testing.T) {
 	mk := func(fee, margin float64) CalcInput {
 		return CalcInput{

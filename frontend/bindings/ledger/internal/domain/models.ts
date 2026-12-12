@@ -591,6 +591,8 @@ export interface ReverseResult {
     "fixedFee": Cents;
     "freight": Cents;
     "das": Cents;
+    "cbs": Cents;
+    "ibs": Cents;
     "taxes": Cents;
     "profit": Cents;
     "realMarginPercent": BasisPoints;
