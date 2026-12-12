@@ -244,7 +244,8 @@ func TestQuotePricingSnapshotRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Pricing.TaxesEnabled != true ||
+	if got.Pricing.SchemaVersion != 2 ||
+		got.Pricing.TaxesEnabled != true ||
 		got.Pricing.Regime != domain.RegimeMEI ||
 		got.Pricing.DasMonthlyMEI != cents(76) ||
 		got.Pricing.FailureRate != bp(5) ||
