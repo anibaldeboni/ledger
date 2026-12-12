@@ -74,6 +74,8 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 		}
 	}`
 	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Q', 1, 1, 25.5, 123.45, ?, ?, ?)`, now, now, legacySnapshot)
+	directSnapshot := `{"taxesEnabled":false,"failureRate":0.05,"channel":{"id":0,"name":"Venda direta","commissionPercent":0,"fixedFee":0,"sellerFreight":0,"tiers":[]}}`
+	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Direct', 1, 1, 20, 10, ?, ?, ?)`, now, now, directSnapshot)
 	if err := v9.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -148,6 +150,18 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 		snapshot.Marketplace.VersionLabel != "Migrado" ||
 		len(snapshot.Marketplace.Rules) == 0 {
 		t.Fatalf("pricing snapshot after migration = %+v", *snapshot.Marketplace)
+	}
+
+	var directJSON string
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Direct'`).Scan(&directJSON); err != nil {
+		t.Fatal(err)
+	}
+	var direct domain.PricingSnapshot
+	if err := json.Unmarshal([]byte(directJSON), &direct); err != nil {
+		t.Fatal(err)
+	}
+	if direct.Marketplace != nil || direct.FailureRate != 500 {
+		t.Fatalf("direct snapshot after migration = %+v", direct)
 	}
 
 	// Idempotent: a second migration run keeps the integers.

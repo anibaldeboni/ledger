@@ -204,7 +204,7 @@ func migrateLegacyQuoteSnapshots(db *sql.DB) error {
 		}
 		channel := old.Channel
 		pricing.SchemaVersion = 2
-		if channel.ID == 0 && channel.Name == "" && channel.CommissionPercent == 0 &&
+		if channel.ID == 0 && channel.CommissionPercent == 0 &&
 			channel.FixedFee == 0 && channel.SellerFreight == 0 && len(channel.Tiers) == 0 {
 			pricing.Marketplace = nil
 		} else {
