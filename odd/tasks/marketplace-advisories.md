@@ -21,12 +21,12 @@ Do not touch untracked `docs/regras-*.md`.
 
 ## Tasks
 
-- T1 — R3-002 malformed snapshot fallback. Status: pending.
-- T2 — R3-003 migrated tier boundary test. Status: pending.
-- T3 — R3-004 hybrid reverse CBS/IBS decomposition. Status: pending.
-- T4 — R3-005 reverse test tolerance. Status: pending.
-- T5 — R3-006 marketplace-only snapshot predicate test. Status: pending.
-- T6 — Closure: `make test`, `make build`, evidence. Status: pending.
+- T1 — R3-002 malformed snapshot fallback. Status: done. Commit `ba04597`.
+- T2 — R3-003 migrated tier boundary test. Status: done. Commit `5905306`.
+- T3 — R3-004 hybrid reverse CBS/IBS decomposition. Status: done. Commit `2672f4d`.
+- T4 — R3-005 reverse test tolerance. Status: done. Commit `daa2bb9`.
+- T5 — R3-006 marketplace-only snapshot predicate test. Status: done. Commit `bcd4573`.
+- T6 — Closure: `make test`, `make build`, evidence. Status: done. Evidence: below.
 
 ## Advisory details
 
@@ -65,3 +65,12 @@ Fix direction: add a scenario snapshot with `marketplace` set and all fiscal fie
 - L1 (verbatim): "ataque os advisories em uma nova sessão o contexto está muito cheio, vc pode cometer erros"
 - Context: T6 native review `review-6a6abde9aed2326b` approved and acknowledged. Advisory findings R3-002..R3-006 are non-blocking and must not reopen the reviewed T6 target.
 - Current branch state: `feat/marketplace-engine` at `b5c89c4`; working tree clean except untracked `docs/regras-*.md`.
+
+- L2 evidence (2026-12-12): advisories resolved as five separate commits on `feat/marketplace-engine`, without reopening the approved T6 target (`review-6a6abde9aed2326b`) and without touching the untracked `docs/regras-*.md` files.
+  - R3-002 (`ba04597`): `migrateLegacyQuoteSnapshots` now rewrites an unparsable snapshot as a v2 safe direct sale with `MigrationError` and `LegacySnapshot=raw` instead of `continue`; `TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable` asserts the fallback, `Marketplace=nil`, `sales_channels` dropped, marker `done` and idempotence.
+  - R3-003 (`5905306`): the migration test evaluates the frozen snapshot at `7899` and `7900`; below the band fee/freight are `4.00/1.25`, at the threshold they are `0/20.00`, matching the old tier resolver.
+  - R3-004 (`2672f4d`): `ReverseResult` exposes `CBS` and `IBS` alongside the reduced `Das`; `TestReverseHybridDecomposesCBSAndIBS` asserts `Das+CBS+IBS == Taxes` and equality with `Calculate`'s parts; `ReverseSimulator` shows CBS/IBS rows when non-zero (en/pt-BR/es) and bindings were regenerated.
+  - R3-005 (`daa2bb9`): the service reverse test asserts the exact cent-rounded contract — `Profit == ApplyBP(FinalPrice, MarginPercent)`, the margin recomputed from that profit, and `price - fees - taxes - profit == productionCost`; the 10bp tolerance is gone.
+  - R3-006 (`bcd4573`): `frontend/tests/fiscal/scenarios.mts` covers a marketplace-only snapshot with zero fiscal fields; `hasPricingSnapshot` is true and `pricingWithProfile` preserves the marketplace. No production change needed.
+- L3 closure evidence (2026-12-12): `make test` exit 0 — frontend suites `test:i18n`, `test:prefs`, `test:money`, `test:quotes`, `test:production-board`, `test:production-report`, `test:hooks`, `test:print-time`, `test:fiscal`, `test:theme`, plus the production frontend build (`tsc && vite build`), and Go packages `ledger`, `ledger/internal/domain`, `ledger/internal/spoolman`, `ledger/internal/store` all `ok`. `make build` exit 0 — Linux native binary built at `bin/ledger`, regenerated bindings produced no diff against the committed `frontend/bindings`.
+- Next step: none for these advisories; push/PR and any new native review remain the user's decision.
