@@ -11,7 +11,9 @@ type ReverseInput struct {
 	CompetitorPrice    Cents
 }
 
-// ReverseResult é o resultado do simulador reverso.
+// ReverseResult é o resultado do simulador reverso. Taxes é sempre a soma de
+// Das + CBS + IBS; os componentes ficam expostos para que o detalhamento
+// reconcilie com o total.
 type ReverseResult struct {
 	QuoteName         string      `json:"quoteName"`
 	Regime            TaxRegime   `json:"regime"`
