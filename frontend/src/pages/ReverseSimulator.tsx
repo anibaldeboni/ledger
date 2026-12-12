@@ -16,9 +16,27 @@ import { NativeSelect } from "../components/ui/native-select";
 import { brl, pct } from "../lib/format";
 import type { Cents } from "../lib/money";
 import { hybridActive } from "../lib/fiscal";
+import { reverseBreakdownRows } from "../lib/reverse";
 import { useActionError, useAsync } from "../lib/hooks";
 
 const CALC_DEBOUNCE_MS = 300;
+
+function BreakdownRow({
+  label,
+  value,
+  locale,
+}: {
+  label: string;
+  value: Cents;
+  locale: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 text-sm">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="m-0 tabular-nums">{brl(value, locale)}</dd>
+    </div>
+  );
+}
 
 export default function ReverseSimulator() {
   const { t, i18n } = useTranslation();
@@ -214,44 +232,29 @@ export default function ReverseSimulator() {
                       </div>
                     ) : null}
                     <dl className="space-y-2">
-                      <div className="flex items-center justify-between gap-4 text-sm">
-                        <dt className="text-muted-foreground">{t("reverse.productionCost")}</dt>
-                        <dd className="m-0 tabular-nums">
-                          {brl(result.productionCost, locale)}
-                        </dd>
-                      </div>
-                      <div className="flex items-center justify-between gap-4 text-sm">
-                        <dt className="text-muted-foreground">{t("reverse.commission")}</dt>
-                        <dd className="m-0 tabular-nums">{brl(result.commission, locale)}</dd>
-                      </div>
-                      <div className="flex items-center justify-between gap-4 text-sm">
-                        <dt className="text-muted-foreground">{t("reverse.fixedFee")}</dt>
-                        <dd className="m-0 tabular-nums">{brl(result.fixedFee, locale)}</dd>
-                      </div>
-                      {result.freight > 0 ? (
-                        <div className="flex items-center justify-between gap-4 text-sm">
-                          <dt className="text-muted-foreground">{t("reverse.freight")}</dt>
-                          <dd className="m-0 tabular-nums">{brl(result.freight, locale)}</dd>
-                        </div>
-                      ) : null}
-                      {result.cbs > 0 ? (
-                        <div className="flex items-center justify-between gap-4 text-sm">
-                          <dt className="text-muted-foreground">{t("reverse.cbs")}</dt>
-                          <dd className="m-0 tabular-nums">{brl(result.cbs, locale)}</dd>
-                        </div>
-                      ) : null}
-                      {result.ibs > 0 ? (
-                        <div className="flex items-center justify-between gap-4 text-sm">
-                          <dt className="text-muted-foreground">{t("reverse.ibs")}</dt>
-                          <dd className="m-0 tabular-nums">{brl(result.ibs, locale)}</dd>
-                        </div>
-                      ) : null}
-                      {result.taxes > 0 ? (
-                        <div className="flex items-center justify-between gap-4 text-sm">
-                          <dt className="text-muted-foreground">{t("reverse.taxes")}</dt>
-                          <dd className="m-0 tabular-nums">{brl(result.taxes, locale)}</dd>
-                        </div>
-                      ) : null}
+                      <BreakdownRow
+                        label={t("reverse.productionCost")}
+                        value={result.productionCost}
+                        locale={locale}
+                      />
+                      <BreakdownRow
+                        label={t("reverse.commission")}
+                        value={result.commission}
+                        locale={locale}
+                      />
+                      <BreakdownRow
+                        label={t("reverse.fixedFee")}
+                        value={result.fixedFee}
+                        locale={locale}
+                      />
+                      {reverseBreakdownRows(result).map((row) => (
+                        <BreakdownRow
+                          key={row.key}
+                          label={t(row.labelKey)}
+                          value={row.value}
+                          locale={locale}
+                        />
+                      ))}
                     </dl>
                     <p className="text-sm text-muted-foreground">{t("reverse.formulaHint")}</p>
                   </>
