@@ -9,8 +9,8 @@ import (
 	"ledger/internal/domain"
 )
 
-func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "v9.db")
+func legacyV9Migrations(t *testing.T) fstest.MapFS {
+	t.Helper()
 	legacy := fstest.MapFS{}
 	for _, name := range []string{
 		"000001_initial_schema.up.sql",
@@ -29,6 +29,12 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 		}
 		legacy["migrations/"+name] = &fstest.MapFile{Data: data}
 	}
+	return legacy
+}
+
+func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v9.db")
+	legacy := legacyV9Migrations(t)
 
 	v9, err := open(path, legacy)
 	if err != nil {
@@ -169,6 +175,79 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertInt(`SELECT final_price FROM quotes WHERE id = 1`, 12345)
+}
+
+func TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v9-malformed.db")
+	legacy := legacyV9Migrations(t)
+
+	v9, err := open(path, legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := v9.db.Exec(query, args...); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+	now := "2026-01-01T00:00:00Z"
+	exec(`INSERT INTO printers (name, purchase_price, resale_price, lifespan_hours, power_watts, maintenance_per_hour) VALUES ('P', 100, 50, 1000, 250, 1)`)
+	exec(`INSERT INTO tariffs (name, kwh_price) VALUES ('T', 1)`)
+	// schemaVersion 2 makes the money migration skip the row, while the channel
+	// shape no longer unmarshals after the marketplace path removed it.
+	raw := `{"schemaVersion":2,"taxesEnabled":false,"channel":{"id":"quebrado"}}`
+	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Malformed', 1, 1, 1000, 1000, ?, ?, ?)`, now, now, raw)
+	if err := v9.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+
+	var snapshotJSON string
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Malformed'`).Scan(&snapshotJSON); err != nil {
+		t.Fatal(err)
+	}
+	var snapshot domain.PricingSnapshot
+	if err := json.Unmarshal([]byte(snapshotJSON), &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.SchemaVersion != 2 ||
+		snapshot.Marketplace != nil ||
+		snapshot.MigrationError == "" ||
+		snapshot.LegacySnapshot != raw {
+		t.Fatalf("malformed snapshot fallback = %+v", snapshot)
+	}
+
+	dropped, err := tableExists(s.db, "sales_channels")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dropped {
+		t.Fatal("sales_channels was not dropped")
+	}
+	var marker string
+	if err := s.db.QueryRow(`SELECT value FROM schema_meta WHERE key = ?`, legacyMarketplaceMigrationKey).Scan(&marker); err != nil {
+		t.Fatal(err)
+	}
+	if marker != "done" {
+		t.Fatalf("legacy marketplace marker = %q", marker)
+	}
+
+	if err := migrateLegacyChannelsAndQuotes(s.db); err != nil {
+		t.Fatal(err)
+	}
+	var afterJSON string
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Malformed'`).Scan(&afterJSON); err != nil {
+		t.Fatal(err)
+	}
+	if afterJSON != snapshotJSON {
+		t.Fatalf("migration is not idempotent:\n%s\n%s", snapshotJSON, afterJSON)
+	}
 }
 
 func TestConvertPricingSnapshotFallbackPreservesRawData(t *testing.T) {

@@ -189,7 +189,18 @@ func migrateLegacyQuoteSnapshots(db *sql.DB) error {
 		}
 		var old legacySnapshotWithChannel
 		if err := json.Unmarshal([]byte(raw), &old); err != nil {
-			// Keep the existing fallback data created by the money migration.
+			// Runtime no longer knows the legacy channel shape, so keep the raw
+			// snapshot for audit and fall back to a safe direct sale.
+			fallback := domain.PricingSnapshot{
+				SchemaVersion:  2,
+				MigrationError: fmt.Sprintf("não foi possível migrar o snapshot de preço: %v", err),
+				LegacySnapshot: raw,
+			}
+			converted, marshalErr := json.Marshal(fallback)
+			if marshalErr != nil {
+				return marshalErr
+			}
+			updates = append(updates, update{id: id, raw: string(converted)})
 			continue
 		}
 		pricing := old.PricingSnapshot
