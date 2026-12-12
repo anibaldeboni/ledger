@@ -149,8 +149,21 @@ func TestReverseQuoteService(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diff := result.RealMarginPercent - saved.MarginPercent; diff < -10 || diff > 10 {
-		t.Fatalf("reverse margin = %v, want %v", result.RealMarginPercent, saved.MarginPercent)
+	// Reversing at the saved price must reconstruct the same cent-rounded
+	// margin and profit the quote was saved with.
+	wantProfit := domain.ApplyBP(saved.FinalPrice, saved.MarginPercent)
+	if result.Profit != wantProfit {
+		t.Fatalf("reverse profit = %v, want %v (margin %v on price %v)",
+			result.Profit, wantProfit, saved.MarginPercent, saved.FinalPrice)
+	}
+	wantMargin := domain.BasisPoints(domain.RoundDiv(
+		int64(result.Profit)*domain.BasisPointsScale, int64(result.FinalPrice)))
+	if result.RealMarginPercent != wantMargin {
+		t.Fatalf("reverse margin = %v, want %v from profit %v",
+			result.RealMarginPercent, wantMargin, result.Profit)
+	}
+	if got := result.FinalPrice - result.Commission - result.FixedFee - result.Freight - result.Taxes - result.Profit; got != result.ProductionCost {
+		t.Fatalf("reverse components reconcile to cost %v, want %v", got, result.ProductionCost)
 	}
 	if result.Loss {
 		t.Fatal("reverse at the saved price should not report a loss")
