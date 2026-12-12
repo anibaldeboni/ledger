@@ -2,6 +2,17 @@ package domain
 
 import "strings"
 
+func calculateDirect(prod productionResult, in CalcInput) ChannelCosts {
+	result := calculateMarketplace(prod, in, MarketplaceSnapshot{
+		MarketplaceName: "Venda direta",
+		Inputs:          MarketplaceInputs{Quantity: 1},
+	})
+	result.ID = 0
+	result.MarketplaceID = 0
+	result.Name = "Venda direta"
+	return result
+}
+
 func calculateMarketplace(prod productionResult, in CalcInput, snapshot MarketplaceSnapshot) ChannelCosts {
 	inputs := snapshot.Inputs
 	quantity := inputs.Quantity
@@ -23,7 +34,8 @@ func calculateMarketplace(prod productionResult, in CalcInput, snapshot Marketpl
 	}
 
 	commission, fixedFee, freight := marketplaceFeeParts(result.Items)
-	taxes := marketplaceTaxes(result.GrossCents, in.Pricing)
+	das, cbs, ibs := marketplaceTaxParts(result.GrossCents, in.Pricing)
+	taxes := das + cbs + ibs
 	totalCost := prod.netProductionCost * Cents(quantity)
 	profit := result.GrossCents - totalCost - result.FeesCents - taxes
 
@@ -33,8 +45,8 @@ func calculateMarketplace(prod productionResult, in CalcInput, snapshot Marketpl
 		margin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(base)))
 	}
 	realMargin := BasisPoints(0)
-	if base > 0 {
-		realMargin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(base)))
+	if result.GrossCents > 0 {
+		realMargin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(result.GrossCents)))
 	}
 	fixedFeePercent := BasisPoints(0)
 	if result.GrossCents > 0 {
@@ -48,9 +60,9 @@ func calculateMarketplace(prod productionResult, in CalcInput, snapshot Marketpl
 		Commission:        commission,
 		FixedFee:          fixedFee,
 		Freight:           freight,
-		Das:               0,
-		CBS:               0,
-		IBS:               0,
+		Das:               das,
+		CBS:               cbs,
+		IBS:               ibs,
 		Taxes:             taxes,
 		Profit:            profit,
 		FinalPrice:        price,
@@ -89,6 +101,28 @@ func marketplaceFeeParts(items []ItemTarifa) (commission, fixedFee, freight Cent
 		}
 	}
 	return commission, fixedFee, freight
+}
+
+func marketplaceTaxParts(gross Cents, pricing PricingSnapshot) (das, cbs, ibs Cents) {
+	if !pricing.TaxesEnabled {
+		return 0, 0, 0
+	}
+	switch pricing.Regime {
+	case RegimeSimples:
+		if pricing.HybridEnabled {
+			cRate, iRate := pricing.EffectiveCBIRates()
+			base := Cents(RoundDiv(int64(gross)*BasisPointsScale, BasisPointsScale+int64(cRate)+int64(iRate)))
+			return ApplyBP(base, pricing.ReducedDasRate), ApplyBP(base, cRate), ApplyBP(base, iRate)
+		}
+		return ApplyBP(gross, pricing.FiscalRate), 0, 0
+	default:
+		return 0, 0, 0
+	}
+}
+
+func marketplaceTaxes(gross Cents, pricing PricingSnapshot) Cents {
+	das, cbs, ibs := marketplaceTaxParts(gross, pricing)
+	return das + cbs + ibs
 }
 
 func marketplaceBase(gross Cents, pricing PricingSnapshot) Cents {

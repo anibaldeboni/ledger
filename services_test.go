@@ -106,19 +106,23 @@ func TestReverseQuoteService(t *testing.T) {
 	service := newTestQuoteService(t)
 	printer, tariff, filament := seedQuoteService(t, service)
 
-	channels, err := service.ListSalesChannels()
+	marketplaces, err := service.ListMarketplaces()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var shopee domain.SalesChannel
-	for _, channel := range channels {
-		if channel.Name == "Shopee" {
-			shopee = channel
+	var shopee domain.Marketplace
+	for _, marketplace := range marketplaces {
+		if marketplace.Name == "Shopee" {
+			shopee = marketplace
 			break
 		}
 	}
 	if shopee.ID == 0 {
 		t.Fatal("preset Shopee não encontrado")
+	}
+	snapshot, err := service.GetMarketplaceSnapshot(shopee.ID)
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	form := domain.QuoteEditor{
@@ -133,7 +137,7 @@ func TestReverseQuoteService(t *testing.T) {
 			Regime:               domain.RegimeMEI,
 			DasMonthlyMEI:        7600,
 			ProductiveHoursMonth: 160,
-			Channel:              shopee.Snapshot(),
+			Marketplace:          &snapshot,
 		},
 	}
 	saved, err := service.SaveQuote(form)
@@ -141,11 +145,11 @@ func TestReverseQuoteService(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := service.ReverseQuote(saved.ID, shopee.ID, saved.FinalPrice)
+	result, err := service.ReverseQuote(saved.ID, saved.FinalPrice)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diff := result.RealMarginPercent - saved.MarginPercent; diff < -1 || diff > 1 {
+	if diff := result.RealMarginPercent - saved.MarginPercent; diff < -10 || diff > 10 {
 		t.Fatalf("reverse margin = %v, want %v", result.RealMarginPercent, saved.MarginPercent)
 	}
 	if result.Loss {

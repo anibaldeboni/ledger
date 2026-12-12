@@ -25,9 +25,9 @@ Linguagem do domínio do Ledger. Termos em pt-BR, como na interface.
 
 - **Perfil fiscal** — os dados da empresa usados no cálculo: regime (MEI ou Simples Nacional), DAS-MEI e horas produtivas, alíquotas efetivas nomeadas do Simples, e o bloco da reforma 2027 (Simples Híbrido, CBS/IBS, DAS reduzido, crédito de insumos). Fica nas Configurações; o orçamento escolhe uma alíquota e guarda uma cópia dos valores usados.
 - **Alíquota efetiva do Simples** — uma alíquota nomeada pelo usuário (por exemplo, "Anexo II — Indústria", 4,5%), guardada no perfil fiscal e escolhida em cada orçamento. Não há cálculo automático por RBT12 nem Fator R nesta versão.
-- **Canal de venda** — um marketplace ou venda direta com comissão percentual, taxa fixa por unidade, frete do vendedor e faixas de preço. O canal direto é embutido e não tem taxas.
-- **Faixa de preço** — um patamar do canal de venda: a partir de um preço de anúncio, a faixa substitui a taxa fixa e o frete do canal. O motor recalcula até estabilizar e, se houver oscilação, usa a opção mais cara.
-- **Snapshot de preço do orçamento** — a cópia dos parâmetros fiscais, do canal, da taxa de falha e do NCM usada ao salvar um orçamento. Reabrir o orçamento reproduz o preço mesmo que o perfil fiscal ou o canal mudem depois.
+- **Canal de venda** — um marketplace configurável ou a venda direta. Marketplaces têm regras versionadas; a venda direta não tem taxas.
+- **Faixa de preço** — um intervalo de preço unitário ou de pedido usado por uma regra de tarifa. Faixas do mesmo grupo e condições não podem se sobrepor.
+- **Snapshot de preço do orçamento** — a cópia dos parâmetros fiscais, do snapshot do marketplace, da taxa de falha e do NCM usada ao salvar um orçamento. Reabrir o orçamento reproduz o preço mesmo que o perfil fiscal ou as regras do marketplace mudem depois.
 - **Simples Híbrido** — opção da reforma 2027 para o Simples Nacional ME/EPP: CBS e IBS são recolhidos "por fora", com DAS reduzido. O MEI não usa esse modelo nesta versão.
 - **Crédito de insumos** — percentual de CBS/IBS recuperado sobre o material e a energia elétrica da peça, aplicado ao C3D antes da formação do preço no Simples Híbrido.
 - **Custo de produção (C3D)** — material + energia + depreciação + manutenção + taxa de falha + acabamento/embalagem + DAS-MEI rateado. Não inclui comissão, taxa fixa, frete nem impostos sobre a venda.

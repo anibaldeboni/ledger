@@ -1,10 +1,8 @@
 import type {
-  ChannelSnapshot,
   FiscalProfile,
   FiscalRate,
   NCMReduction,
   PricingSnapshot,
-  SalesChannel,
   TaxRegime,
 } from "../../bindings/ledger/internal/domain/models";
 
@@ -67,36 +65,6 @@ export function pricingMissing(pricing: PricingSnapshot): FiscalMissing[] {
   return [];
 }
 
-export function directChannel(): ChannelSnapshot {
-  return {
-    id: 0,
-    name: "Venda direta",
-    commissionPercent: 0,
-    fixedFee: 0,
-    sellerFreight: 0,
-    tiers: [],
-  };
-}
-
-export function channelSnapshot(channel: SalesChannel | null): ChannelSnapshot {
-  if (!channel) return directChannel();
-  return {
-    id: channel.id,
-    name: channel.name,
-    commissionPercent: channel.commissionPercent,
-    fixedFee: channel.fixedFee,
-    sellerFreight: channel.sellerFreight,
-    tiers: (channel.tiers ?? []).map((tier) => ({ ...tier })),
-  };
-}
-
-export function pricingWithChannel(
-  pricing: PricingSnapshot,
-  channel: SalesChannel | null,
-): PricingSnapshot {
-  return { ...pricing, channel: channelSnapshot(channel) };
-}
-
 export function pricingWithRate(
   pricing: PricingSnapshot,
   rate: FiscalRate | null,
@@ -139,7 +107,6 @@ export function defaultPricing(profile: FiscalProfile, rates: FiscalRate[]): Pri
     ncm: "",
     ncmReduction: NCM_STANDARD,
     failureRate: 0,
-    channel: directChannel(),
   };
 }
 
@@ -156,13 +123,12 @@ export function pricingWithProfile(
     failureRate: pricing.failureRate,
     ncm: pricing.ncm,
     ncmReduction: pricing.ncmReduction,
-    channel: pricing.channel,
     marketplace: pricing.marketplace,
   };
 }
 
 /** Snapshot de orçamentos antigos, sem impostos e sem canal. */
-export function legacyPricing(): PricingSnapshot {
+export function emptyPricing(): PricingSnapshot {
   return {
     taxesEnabled: false,
     regime: REGIME_NONE,
@@ -177,9 +143,8 @@ export function legacyPricing(): PricingSnapshot {
     reducedDasRate: 0,
     inputCreditPercent: 0,
     ncm: "",
-    ncmReduction: NCM_STANDARD,
+    ncmReduction: "" as NCMReduction,
     failureRate: 0,
-    channel: directChannel(),
   };
 }
 
@@ -202,12 +167,6 @@ export function hasPricingSnapshot(pricing: PricingSnapshot | null | undefined):
     pricing.inputCreditPercent === 0 &&
     !pricing.ncm &&
     !pricing.ncmReduction &&
-    pricing.failureRate === 0 &&
-    pricing.channel.id === 0 &&
-    !pricing.channel.name &&
-    pricing.channel.commissionPercent === 0 &&
-    pricing.channel.fixedFee === 0 &&
-    pricing.channel.sellerFreight === 0 &&
-    (pricing.channel.tiers?.length ?? 0) === 0;
+    pricing.failureRate === 0;
   return !backendEmpty;
 }

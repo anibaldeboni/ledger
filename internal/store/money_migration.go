@@ -45,35 +45,35 @@ func migrateMoneyData(db *sql.DB) error {
 	return tx.Commit()
 }
 
-type legacyPricingSnapshot struct {
-	TaxesEnabled         bool          `json:"taxesEnabled"`
-	Regime               string        `json:"regime"`
-	FiscalRateID         int64         `json:"fiscalRateId"`
-	FiscalRateName       string        `json:"fiscalRateName"`
-	FiscalRate           float64       `json:"fiscalRate"`
-	DasMonthlyMEI        float64       `json:"dasMonthlyMei"`
-	ProductiveHoursMonth float64       `json:"productiveHoursMonth"`
-	HybridEnabled        bool          `json:"hybridEnabled"`
-	CBSRate              float64       `json:"cbsRate"`
-	IBSRate              float64       `json:"ibsRate"`
-	ReducedDasRate       float64       `json:"reducedDasRate"`
-	InputCreditPercent   float64       `json:"inputCreditPercent"`
-	NCM                  string        `json:"ncm"`
-	NCMReduction         string        `json:"ncmReduction"`
-	FailureRate          float64       `json:"failureRate"`
-	Channel              legacyChannel `json:"channel"`
+type legacyPricingSnapshotV1 struct {
+	TaxesEnabled         bool            `json:"taxesEnabled"`
+	Regime               string          `json:"regime"`
+	FiscalRateID         int64           `json:"fiscalRateId"`
+	FiscalRateName       string          `json:"fiscalRateName"`
+	FiscalRate           float64         `json:"fiscalRate"`
+	DasMonthlyMEI        float64         `json:"dasMonthlyMei"`
+	ProductiveHoursMonth float64         `json:"productiveHoursMonth"`
+	HybridEnabled        bool            `json:"hybridEnabled"`
+	CBSRate              float64         `json:"cbsRate"`
+	IBSRate              float64         `json:"ibsRate"`
+	ReducedDasRate       float64         `json:"reducedDasRate"`
+	InputCreditPercent   float64         `json:"inputCreditPercent"`
+	NCM                  string          `json:"ncm"`
+	NCMReduction         string          `json:"ncmReduction"`
+	FailureRate          float64         `json:"failureRate"`
+	Channel              legacyChannelV1 `json:"channel"`
 }
 
-type legacyChannel struct {
-	ID                int64        `json:"id"`
-	Name              string       `json:"name"`
-	CommissionPercent float64      `json:"commissionPercent"`
-	FixedFee          float64      `json:"fixedFee"`
-	SellerFreight     float64      `json:"sellerFreight"`
-	Tiers             []legacyTier `json:"tiers"`
+type legacyChannelV1 struct {
+	ID                int64          `json:"id"`
+	Name              string         `json:"name"`
+	CommissionPercent float64        `json:"commissionPercent"`
+	FixedFee          float64        `json:"fixedFee"`
+	SellerFreight     float64        `json:"sellerFreight"`
+	Tiers             []legacyTierV1 `json:"tiers"`
 }
 
-type legacyTier struct {
+type legacyTierV1 struct {
 	Threshold     float64 `json:"threshold"`
 	FixedFee      float64 `json:"fixedFee"`
 	SellerFreight float64 `json:"sellerFreight"`
@@ -130,7 +130,7 @@ func convertPricingSnapshot(raw string) (string, bool, error) {
 		return raw, false, nil
 	}
 
-	var old legacyPricingSnapshot
+	var old legacyPricingSnapshotV1
 	if err := json.Unmarshal([]byte(raw), &old); err != nil {
 		return fallbackPricingSnapshot(raw, err), true, nil
 	}
@@ -152,22 +152,22 @@ func convertPricingSnapshot(raw string) (string, bool, error) {
 		NCM:                  old.NCM,
 		NCMReduction:         domain.NCMReduction(old.NCMReduction),
 		FailureRate:          bpFromReal(old.FailureRate),
-		Channel: domain.ChannelSnapshot{
-			ID:                old.Channel.ID,
-			Name:              old.Channel.Name,
-			CommissionPercent: bpFromReal(old.Channel.CommissionPercent),
-			FixedFee:          centsFromReal(old.Channel.FixedFee),
-			SellerFreight:     centsFromReal(old.Channel.SellerFreight),
-		},
+	}
+	channel := legacyChannelSnapshot{
+		ID:                old.Channel.ID,
+		Name:              old.Channel.Name,
+		CommissionPercent: bpFromReal(old.Channel.CommissionPercent),
+		FixedFee:          centsFromReal(old.Channel.FixedFee),
+		SellerFreight:     centsFromReal(old.Channel.SellerFreight),
 	}
 	for _, tier := range old.Channel.Tiers {
-		snapshot.Channel.Tiers = append(snapshot.Channel.Tiers, domain.SalesChannelTier{
+		channel.Tiers = append(channel.Tiers, legacyTier{
 			Threshold:     centsFromReal(tier.Threshold),
 			FixedFee:      centsFromReal(tier.FixedFee),
 			SellerFreight: centsFromReal(tier.SellerFreight),
 		})
 	}
-	converted, err := json.Marshal(snapshot)
+	converted, err := json.Marshal(legacySnapshotWithChannel{PricingSnapshot: snapshot, Channel: channel})
 	if err != nil {
 		return "", false, err
 	}
@@ -188,6 +188,13 @@ func fallbackPricingSnapshot(raw string, cause error) string {
 }
 
 func migrateChannelTiers(tx *sql.Tx) error {
+	var tableCount int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sales_channels'`).Scan(&tableCount); err != nil {
+		return err
+	}
+	if tableCount == 0 {
+		return nil
+	}
 	rows, err := tx.Query(`SELECT id, tiers_json FROM sales_channels WHERE tiers_json <> '' AND tiers_json <> '[]'`)
 	if err != nil {
 		return err
@@ -204,14 +211,14 @@ func migrateChannelTiers(tx *sql.Tx) error {
 			rows.Close()
 			return err
 		}
-		var old []legacyTier
+		var old []legacyTierV1
 		if err := json.Unmarshal([]byte(raw), &old); err != nil {
 			updates = append(updates, update{id: id, raw: "[]"})
 			continue
 		}
-		tiers := make([]domain.SalesChannelTier, 0, len(old))
+		tiers := make([]legacyTier, 0, len(old))
 		for _, tier := range old {
-			tiers = append(tiers, domain.SalesChannelTier{
+			tiers = append(tiers, legacyTier{
 				Threshold:     centsFromReal(tier.Threshold),
 				FixedFee:      centsFromReal(tier.FixedFee),
 				SellerFreight: centsFromReal(tier.SellerFreight),

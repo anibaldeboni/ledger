@@ -43,8 +43,10 @@ Elo7 79.90, Mercado Livre 79.00).
 
 ## Consequences
 
-- New quotes can use the marketplace engine immediately; legacy `sales_channels`
-  quotes keep their existing path until the planned phase-2 migration removes it.
+- The legacy `sales_channels` path was migrated in phase 2: each channel became a
+  custom marketplace with flat rules, every old quote received a frozen
+  marketplace snapshot, and the `sales_channels` table was dropped. Quotes
+  without a marketplace are direct sales with zero fees.
 - The seed is intentionally conservative where the documents omit numeric
   tables; the UI exposes the values for correction.
 - Rule overlap validation is coarse (same group and condition signature), which

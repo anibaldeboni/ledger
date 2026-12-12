@@ -23,7 +23,7 @@ Branch: `feat/marketplace-engine`. Delivery: local work-unit commits; push/PR pe
 - T3 — Integration: `PricingSnapshot.Marketplace`, `Calculate`/`Reverse`, snapshot freezing; tests. Route: inline. Status: done. Evidence: `TestCalculateUsesMarketplaceSnapshot`, `TestReverseUsesMarketplaceSnapshot`, `TestQuoteFreezesMarketplaceSnapshot`.
 - T4 — Services/bindings and frontend core. Route: inline. Status: done. Evidence: `services.go`, regenerated bindings, `CurrencyInput`/`PercentInput` from phase 0, quote marketplace inputs/audit.
 - T5 — SettingsMarketplaces UI, QuoteForm and ReverseSimulator integration; i18n/tests. Route: inline. Status: done. Evidence: `SettingsMarketplaces.tsx` version/rule/weight editors, restore/export/import, hub card, quote marketplace selector/audit/warnings, reverse hybrid gate. `make test` and `make build` pass.
-- T6 — Migrate legacy sales channels/quotes and remove the old path. Route: inline. Status: pending (next phase).
+- T6 — Migrate legacy sales channels/quotes and remove the old path. Route: inline. Status: done. Evidence: Go backfill converts `sales_channels` to custom marketplaces and every old quote snapshot to a frozen marketplace snapshot, then drops the table; domain/store/services and frontend legacy code were removed; `TestOpenMigratesMoneyRatesAndSnapshotsToIntegers` covers the migration.
 
 ## Log
 
@@ -32,3 +32,5 @@ Branch: `feat/marketplace-engine`. Delivery: local work-unit commits; push/PR pe
 
 - L2 evidence (2026-12-12): marketplace engine and UI implemented on branch `feat/marketplace-engine`. Seed includes ML/Shopee/Elo7 with documented exact values and conservative assumptions. `make test` passes with 150 Go tests; `make build` succeeds. The old `sales_channels` path remains for T6; marketplace quotes use the new frozen snapshot. Wails MCP UI click-through remains unavailable in this runtime.
 - L3 review evidence (2026-12-12): RDD mode on. `gentle-ai review assess --base-ref feat/money-int64 --committed-only` returned high risk after explicit contract escalation; fresh START was refused with `lens_context_budget_exceeded` (29 paths / 4,104 lines), no authority created. No PASS receipt is claimed; the candidate must be split into smaller chained commits for native review.
+
+- L4 evidence (2026-12-12): phase 2 legacy removal completed on `feat/marketplace-engine`. `sales_channels`, `ChannelSnapshot`/`SalesChannel` types, channel UI, `ListSalesChannels`, `pricingWithChannel` and the legacy tier evaluator were removed. `make test` passes with 144 Go tests + frontend scenarios + build; `make build` succeeds.

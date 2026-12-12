@@ -421,17 +421,20 @@ func SolveMarketplacePrice(snapshot MarketplaceSnapshot, inputs MarketplaceInput
 		if price < lo {
 			price = lo
 		}
-		if price >= hi {
-			continue
-		}
 		if price <= 0 {
 			continue
 		}
-		result := EvaluateMarketplace(snapshot, inputs, price)
-		if marketplaceMargin(result, price, totalCostMicro, pricing) >= int64(margin)-1 {
-			if best == 0 || price < best {
-				best = price
-				bestResult = result
+		for _, candidate := range []Cents{price, price + 1} {
+			if candidate < lo || candidate >= hi {
+				continue
+			}
+			result := EvaluateMarketplace(snapshot, inputs, candidate)
+			if marketplaceMargin(result, candidate, totalCostMicro, pricing) >= int64(margin)-1 {
+				if best == 0 || candidate < best {
+					best = candidate
+					bestResult = result
+				}
+				break
 			}
 		}
 	}
@@ -484,23 +487,6 @@ func marketplaceMargin(result MarketplaceResult, unitPrice Cents, totalCostMicro
 		return 0
 	}
 	return RoundDiv(profitMicro*BasisPointsScale, base*moneyScale)
-}
-
-func marketplaceTaxes(gross Cents, pricing PricingSnapshot) Cents {
-	if !pricing.TaxesEnabled {
-		return 0
-	}
-	switch pricing.Regime {
-	case RegimeSimples:
-		if pricing.HybridEnabled {
-			cRate, iRate := pricing.EffectiveCBIRates()
-			base := Cents(RoundDiv(int64(gross)*BasisPointsScale, BasisPointsScale+int64(cRate)+int64(iRate)))
-			return ApplyBP(base, pricing.ReducedDasRate) + ApplyBP(base, cRate) + ApplyBP(base, iRate)
-		}
-		return ApplyBP(gross, pricing.FiscalRate)
-	default:
-		return 0
-	}
 }
 
 // MarketplaceDeadZones compares the net repasse immediately before and after

@@ -104,80 +104,6 @@ func TestFiscalRatesCRUDAndDefaultClear(t *testing.T) {
 	}
 }
 
-func TestSalesChannelsRoundTripAndTiers(t *testing.T) {
-	s := newTestStore(t)
-
-	seeded, err := s.ListSalesChannels()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(seeded) != 3 {
-		t.Fatalf("presets: esperado 3 canais, obtido %d: %+v", len(seeded), seeded)
-	}
-	names := []string{seeded[0].Name, seeded[1].Name, seeded[2].Name}
-	if names[0] != "Elo7" || names[1] != "Mercado Livre" || names[2] != "Shopee" {
-		t.Fatalf("presets fora de ordem: %v", names)
-	}
-
-	channel := domain.SalesChannel{
-		Name:              "Canal de teste",
-		CommissionPercent: bp(10),
-		FixedFee:          cents(2),
-		SellerFreight:     cents(1),
-		Tiers: []domain.SalesChannelTier{
-			{Threshold: cents(50), FixedFee: cents(1), SellerFreight: cents(5)},
-			{Threshold: cents(20), FixedFee: 0, SellerFreight: cents(3)},
-		},
-	}
-	if err := s.SaveSalesChannel(&channel); err != nil {
-		t.Fatal(err)
-	}
-	if channel.ID == 0 {
-		t.Fatal("SaveSalesChannel deveria atribuir ID")
-	}
-	if len(channel.Tiers) != 2 || channel.Tiers[0].Threshold != cents(20) || channel.Tiers[1].Threshold != cents(50) {
-		t.Fatalf("faixas deveriam ser ordenadas: %+v", channel.Tiers)
-	}
-
-	list, err := s.ListSalesChannels()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var found *domain.SalesChannel
-	for i := range list {
-		if list[i].ID == channel.ID {
-			found = &list[i]
-			break
-		}
-	}
-	if found == nil {
-		t.Fatal("canal salvo não apareceu na listagem")
-	}
-	if len(found.Tiers) != 2 || found.Tiers[0].Threshold != cents(20) || found.Tiers[1].SellerFreight != cents(5) {
-		t.Fatalf("faixas divergentes após round-trip: %+v", found.Tiers)
-	}
-
-	channel.Name = "Canal editado"
-	if err := s.SaveSalesChannel(&channel); err != nil {
-		t.Fatal(err)
-	}
-	list, _ = s.ListSalesChannels()
-	if list[0].Name != "Canal editado" {
-		t.Fatalf("edição do canal divergente: %+v", list[0])
-	}
-
-	if err := s.DeleteSalesChannel(channel.ID); err != nil {
-		t.Fatal(err)
-	}
-	list, _ = s.ListSalesChannels()
-	if len(list) != 3 {
-		t.Fatalf("canal deveria ter sido removido: %+v", list)
-	}
-	if err := s.DeleteSalesChannel(channel.ID); !errors.Is(err, sql.ErrNoRows) {
-		t.Fatalf("remover canal inexistente: esperado sql.ErrNoRows, obtido %v", err)
-	}
-}
-
 func TestPrinterMaintenanceRoundTrip(t *testing.T) {
 	s := newTestStore(t)
 	printer := domainPrinter()
@@ -214,9 +140,13 @@ func TestQuotePricingSnapshotRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	channel := domain.SalesChannel{
-		ID: 10, Name: "Shopee", CommissionPercent: bp(14), FixedFee: cents(4),
-		Tiers: []domain.SalesChannelTier{{Threshold: cents(79), FixedFee: 0, SellerFreight: cents(20)}},
+	marketplace := &domain.MarketplaceSnapshot{
+		MarketplaceName: "Shopee", VersionLabel: "Teste",
+		Inputs: domain.MarketplaceInputs{Quantity: 1},
+		Rules: []domain.MarketplaceRule{
+			{GroupKey: "commission_base", Kind: "commission", Calc: "percent", Label: "Comissão Base", RateBP: bp(14), Enabled: true},
+			{GroupKey: "fee_base", Kind: "fee", Calc: "fixed_per_unit", Label: "Taxa Fixa Unitária", AmountCents: cents(4), PerUnit: true, Enabled: true},
+		},
 	}
 	quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
 	quote.MarginPercent = bp(25)
@@ -231,7 +161,7 @@ func TestQuotePricingSnapshotRoundTrip(t *testing.T) {
 		FailureRate:          bp(5),
 		NCM:                  "3926.90.90",
 		NCMReduction:         domain.NCMStandard,
-		Channel:              channel.Snapshot(),
+		Marketplace:          marketplace,
 	}
 	if err := s.SaveQuote(&quote); err != nil {
 		t.Fatal(err)
@@ -250,9 +180,9 @@ func TestQuotePricingSnapshotRoundTrip(t *testing.T) {
 		got.Pricing.DasMonthlyMEI != cents(76) ||
 		got.Pricing.FailureRate != bp(5) ||
 		got.Pricing.NCM != "3926.90.90" ||
-		got.Pricing.Channel.Name != "Shopee" ||
-		len(got.Pricing.Channel.Tiers) != 1 ||
-		got.Pricing.Channel.Tiers[0].Threshold != cents(79) {
+		got.Pricing.Marketplace == nil ||
+		got.Pricing.Marketplace.MarketplaceName != "Shopee" ||
+		len(got.Pricing.Marketplace.Rules) != 2 {
 		t.Fatalf("snapshot do orçamento divergente: %+v", got.Pricing)
 	}
 	if got.FinalPrice != quote.FinalPrice || got.MarginPercent != quote.MarginPercent {
@@ -319,106 +249,20 @@ func TestSaveQuoteBlocksDenominator(t *testing.T) {
 
 	quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
 	quote.MarginPercent = bp(90)
-	quote.Pricing.Channel = domain.SalesChannel{Name: "Canal", CommissionPercent: bp(14)}.Snapshot()
+	quote.Pricing.Marketplace = &domain.MarketplaceSnapshot{
+		MarketplaceName: "Canal",
+		Inputs:          domain.MarketplaceInputs{Quantity: 1},
+		Rules: []domain.MarketplaceRule{
+			{GroupKey: "commission_base", Kind: "commission", Calc: "percent", Label: "Comissão Base", RateBP: bp(14), Enabled: true},
+		},
+	}
 	err := s.SaveQuote(&quote)
-	if err == nil || !strings.Contains(err.Error(), domain.DenominatorError) {
-		t.Fatalf("erro: esperado %q, obtido %v", domain.DenominatorError, err)
+	if err == nil || !strings.Contains(err.Error(), domain.MarketplaceNoPriceError) {
+		t.Fatalf("erro: esperado %q, obtido %v", domain.MarketplaceNoPriceError, err)
 	}
 	quotes, _ := s.ListQuotes()
 	if len(quotes) != 0 {
 		t.Fatalf("orçamento com denominador inválido não deveria persistir: %+v", quotes)
-	}
-}
-
-func TestQuoteComparisonUsesSelectedChannelSnapshot(t *testing.T) {
-	s := newTestStore(t)
-
-	printer := domainPrinter()
-	if err := s.SavePrinter(&printer); err != nil {
-		t.Fatal(err)
-	}
-	tariff := domainTariff()
-	if err := s.SaveTariff(&tariff); err != nil {
-		t.Fatal(err)
-	}
-	filament := domainFilament()
-	if err := s.SaveFilament(&filament); err != nil {
-		t.Fatal(err)
-	}
-	category := domainCategory()
-	if err := s.SaveCostCategory(&category); err != nil {
-		t.Fatal(err)
-	}
-
-	channels, err := s.ListSalesChannels()
-	if err != nil {
-		t.Fatal(err)
-	}
-	shopeeIndex := -1
-	for i := range channels {
-		if channels[i].Name == "Shopee" {
-			shopeeIndex = i
-			break
-		}
-	}
-	if shopeeIndex < 0 {
-		t.Fatal("preset Shopee não encontrado")
-	}
-	shopee := channels[shopeeIndex]
-
-	quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-	quote.MarginPercent = bp(25)
-	quote.Pricing.Channel = shopee.Snapshot()
-	if err := s.SaveQuote(&quote); err != nil {
-		t.Fatal(err)
-	}
-	savedPrice := quote.FinalPrice
-
-	// O canal atual ganha uma faixa que mudaria o preço; o orçamento salvo
-	// precisa continuar usando o snapshot do canal selecionado.
-	channels[shopeeIndex].Tiers = []domain.SalesChannelTier{{Threshold: cents(1), FixedFee: 0, SellerFreight: cents(20)}}
-	if err := s.SaveSalesChannel(&channels[shopeeIndex]); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := s.GetQuote(quote.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	costs, err := s.CalculateQuote(&got)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if costs.Selected.FinalPrice != savedPrice {
-		t.Fatalf("preço do snapshot mudou: %v != %v", costs.Selected.FinalPrice, savedPrice)
-	}
-	var comparison *domain.ChannelCosts
-	for i := range costs.Channels {
-		if costs.Channels[i].ID == shopee.ID {
-			comparison = &costs.Channels[i]
-			break
-		}
-	}
-	if comparison == nil {
-		t.Fatal("canal selecionado não apareceu na comparação")
-	}
-	if comparison.FixedFee != cents(4) || comparison.Freight != 0 {
-		t.Fatalf("comparação deveria usar o snapshot do canal: fixa=%v frete=%v", comparison.FixedFee, comparison.Freight)
-	}
-	if comparison.Profit != costs.Selected.Profit {
-		t.Fatalf("lucro da comparação difere do selecionado: %v != %v", comparison.Profit, costs.Selected.Profit)
-	}
-
-	// Um orçamento novo com o canal atual usa a faixa normalmente.
-	current := got
-	current.Pricing.Channel = channels[shopeeIndex].Snapshot()
-	current.FinalPrice = 0
-	currentCosts, err := s.CalculateQuote(&current)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if currentCosts.Selected.FixedFee != 0 || currentCosts.Selected.Freight != cents(20) {
-		t.Fatalf("canal atual deveria aplicar a faixa: fixa=%v frete=%v", currentCosts.Selected.FixedFee, currentCosts.Selected.Freight)
 	}
 }
 
@@ -446,7 +290,6 @@ func TestQuoteSnapshotKeepsFailureRateForTaxesOffDirect(t *testing.T) {
 	q.Pricing = domain.PricingSnapshot{
 		TaxesEnabled: false,
 		FailureRate:  bp(5),
-		Channel:      domain.ChannelSnapshot{ID: 0, Name: "Venda direta"},
 	}
 	if err := s.SaveQuote(&q); err != nil {
 		t.Fatal(err)
@@ -455,7 +298,7 @@ func TestQuoteSnapshotKeepsFailureRateForTaxesOffDirect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Pricing.FailureRate != bp(5) || got.Pricing.Channel.Name != "Venda direta" {
+	if got.Pricing.FailureRate != bp(5) {
 		t.Fatalf("snapshot taxes-off/direto não persistiu: %+v", got.Pricing)
 	}
 }

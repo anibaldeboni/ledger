@@ -80,8 +80,8 @@ func TestCalculateMargem100Blocks(t *testing.T) {
 		Filaments:     []FilamentUsage{{PricePerKg: brl(99), WeightG: 10, TimeHours: 1}},
 		MarginPercent: percent(100),
 	})
-	if c.Selected.Error != DenominatorError {
-		t.Errorf("erro: esperado %q, obtido %q", DenominatorError, c.Selected.Error)
+	if c.Selected.Error != MarketplaceNoPriceError {
+		t.Errorf("erro: esperado %q, obtido %q", MarketplaceNoPriceError, c.Selected.Error)
 	}
 	if c.Selected.FinalPrice != 0 {
 		t.Errorf("Margem 100: preço final deveria ser 0, obtido %s", c.Selected.FinalPrice)

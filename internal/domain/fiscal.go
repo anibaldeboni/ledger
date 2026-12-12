@@ -18,16 +18,12 @@ const (
 )
 
 const (
-	// DenominatorError é a mensagem exigida pela regra de denominador inválido.
-	DenominatorError = "A soma da margem de lucro, taxas do marketplace e impostos atingiu ou ultrapassou 100%. Reduza a margem desejada ou altere o canal de venda."
-
 	MissingMEIDasError          = "Informe o valor do DAS-MEI nas configurações fiscais."
 	MissingProductiveHoursError = "Informe as horas produtivas por mês nas configurações fiscais."
 	MissingSimplesRateError     = "Selecione uma alíquota efetiva do Simples Nacional."
 	MissingHybridRatesError     = "Informe as alíquotas de CBS e IBS nas configurações fiscais."
 	MissingRegimeError          = "Selecione o regime tributário nas configurações fiscais."
 
-	ReverseHybridError       = "O simulador reverso não está disponível para o Simples Híbrido nesta versão."
 	ReverseInvalidPriceError = "O preço do concorrente deve ser maior que zero."
 	ReverseNoQuotePriceError = "O orçamento não tem preço final para o simulador reverso."
 	ReverseNegativeCostError = "Não foi possível reconstruir o custo de produção deste orçamento."
@@ -53,50 +49,6 @@ type FiscalProfile struct {
 	DefaultFiscalRateID  int64       `json:"defaultFiscalRateId"`
 }
 
-// SalesChannelTier é uma faixa de preço que substitui taxa fixa e frete.
-type SalesChannelTier struct {
-	Threshold     Cents `json:"threshold"` // preço mínimo do anúncio
-	FixedFee      Cents `json:"fixedFee"`
-	SellerFreight Cents `json:"sellerFreight"`
-}
-
-// SalesChannel é um canal de venda configurado pelo usuário.
-type SalesChannel struct {
-	ID                int64              `json:"id"`
-	Name              string             `json:"name"`
-	CommissionPercent BasisPoints        `json:"commissionPercent"`
-	FixedFee          Cents              `json:"fixedFee"`
-	SellerFreight     Cents              `json:"sellerFreight"`
-	Tiers             []SalesChannelTier `json:"tiers"`
-}
-
-// Snapshot congela a configuração do canal para um orçamento.
-func (c SalesChannel) Snapshot() ChannelSnapshot {
-	return ChannelSnapshot{
-		ID:                c.ID,
-		Name:              c.Name,
-		CommissionPercent: c.CommissionPercent,
-		FixedFee:          c.FixedFee,
-		SellerFreight:     c.SellerFreight,
-		Tiers:             append([]SalesChannelTier(nil), c.Tiers...),
-	}
-}
-
-// ChannelSnapshot é a configuração efetiva de um canal dentro de um orçamento.
-type ChannelSnapshot struct {
-	ID                int64              `json:"id"`
-	Name              string             `json:"name"`
-	CommissionPercent BasisPoints        `json:"commissionPercent"`
-	FixedFee          Cents              `json:"fixedFee"`
-	SellerFreight     Cents              `json:"sellerFreight"`
-	Tiers             []SalesChannelTier `json:"tiers"`
-}
-
-// DirectChannel é o canal embutido de venda direta, sem taxas.
-func DirectChannel() ChannelSnapshot {
-	return ChannelSnapshot{ID: 0, Name: "Venda direta"}
-}
-
 // PricingSnapshot reúne os parâmetros fiscais e comerciais de um orçamento.
 type PricingSnapshot struct {
 	SchemaVersion        int                  `json:"schemaVersion,omitempty"`
@@ -117,7 +69,6 @@ type PricingSnapshot struct {
 	NCM                  string               `json:"ncm"`
 	NCMReduction         NCMReduction         `json:"ncmReduction"`
 	FailureRate          BasisPoints          `json:"failureRate"`
-	Channel              ChannelSnapshot      `json:"channel"`
 	Marketplace          *MarketplaceSnapshot `json:"marketplace,omitempty"`
 }
 

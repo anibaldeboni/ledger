@@ -82,10 +82,6 @@ export function DeleteQuote(id: number): $CancellablePromise<void> {
     return $Call.ByID(406295829, id);
 }
 
-export function DeleteSalesChannel(id: number): $CancellablePromise<void> {
-    return $Call.ByID(1498600472, id);
-}
-
 export function DeleteTariff(id: number): $CancellablePromise<void> {
     return $Call.ByID(2535301505, id);
 }
@@ -185,10 +181,6 @@ export function ListQuotes(): $CancellablePromise<domain$0.QuoteSummary[] | null
     return $Call.ByID(570138357);
 }
 
-export function ListSalesChannels(): $CancellablePromise<domain$0.SalesChannel[] | null> {
-    return $Call.ByID(1456598288);
-}
-
 export function ListTariffs(): $CancellablePromise<domain$0.Tariff[] | null> {
     return $Call.ByID(1260516471);
 }
@@ -212,8 +204,8 @@ export function RestoreMarketplaceDefaults(): $CancellablePromise<void> {
 /**
  * ReverseQuote calcula quanto sobra ao praticar o preço do concorrente.
  */
-export function ReverseQuote(quoteID: number, channelID: number, competitorPrice: domain$0.Cents): $CancellablePromise<domain$0.ReverseResult> {
-    return $Call.ByID(837735730, quoteID, channelID, competitorPrice);
+export function ReverseQuote(quoteID: number, competitorPrice: domain$0.Cents): $CancellablePromise<domain$0.ReverseResult> {
+    return $Call.ByID(837735730, quoteID, competitorPrice);
 }
 
 export function SaveCostCategory(c: domain$0.CostCategory): $CancellablePromise<domain$0.CostCategory> {
@@ -246,10 +238,6 @@ export function SaveProductionColumn(column: domain$0.ProductionColumn): $Cancel
 
 export function SaveQuote(form: domain$0.QuoteEditor): $CancellablePromise<domain$0.QuoteEditor> {
     return $Call.ByID(338868535, form);
-}
-
-export function SaveSalesChannel(channel: domain$0.SalesChannel): $CancellablePromise<domain$0.SalesChannel> {
-    return $Call.ByID(2007257286, channel);
 }
 
 export function SaveTariff(t: domain$0.Tariff): $CancellablePromise<domain$0.Tariff> {

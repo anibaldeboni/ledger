@@ -2,26 +2,43 @@ package domain
 
 import (
 	"math"
-	"strings"
 	"testing"
 )
 
-func shopeeChannel() ChannelSnapshot {
-	return ChannelSnapshot{
-		ID:                1,
-		Name:              "Shopee",
-		CommissionPercent: percent(14),
-		FixedFee:          brl(4),
+func shopeeMarketplace() *MarketplaceSnapshot {
+	return &MarketplaceSnapshot{
+		MarketplaceName: "Shopee",
+		Inputs:          MarketplaceInputs{Quantity: 1},
+		Rules: []MarketplaceRule{
+			{GroupKey: "commission_base", Kind: "commission", Calc: "percent", Label: "Comissão Base", RateBP: percent(14), Enabled: true},
+			{GroupKey: "fee_base", Kind: "fee", Calc: "fixed_per_unit", Label: "Taxa Fixa Unitária", AmountCents: brl(4), PerUnit: true, Enabled: true},
+		},
 	}
 }
 
-func mercadoLivreChannel() ChannelSnapshot {
-	return ChannelSnapshot{
-		ID:                2,
-		Name:              "Mercado Livre",
-		CommissionPercent: percent(16),
-		FixedFee:          brl(6),
+func mercadoLivreMarketplace() *MarketplaceSnapshot {
+	return &MarketplaceSnapshot{
+		MarketplaceName: "Mercado Livre",
+		Inputs:          MarketplaceInputs{Quantity: 1},
+		Rules: []MarketplaceRule{
+			{GroupKey: "commission_base", Kind: "commission", Calc: "percent", Label: "Comissão Base", RateBP: percent(16), Enabled: true},
+			{GroupKey: "fee_base", Kind: "fee", Calc: "fixed_per_unit", Label: "Taxa Fixa Unitária", AmountCents: brl(6), PerUnit: true, Enabled: true},
+		},
 	}
+}
+
+func flatMarketplace(name string, commission BasisPoints, fixed, freight Cents) *MarketplaceSnapshot {
+	rules := []MarketplaceRule{}
+	if commission != 0 {
+		rules = append(rules, MarketplaceRule{GroupKey: "commission_base", Kind: "commission", Calc: "percent", Label: "Comissão Base", RateBP: commission, Enabled: true})
+	}
+	if fixed != 0 {
+		rules = append(rules, MarketplaceRule{GroupKey: "fee_base", Kind: "fee", Calc: "fixed_per_unit", Label: "Taxa Fixa Unitária", AmountCents: fixed, PerUnit: true, Enabled: true})
+	}
+	if freight != 0 {
+		rules = append(rules, MarketplaceRule{GroupKey: "shipping_base", Kind: "shipping", Calc: "fixed_per_order", Label: "Frete do Vendedor", AmountCents: freight, Enabled: true})
+	}
+	return &MarketplaceSnapshot{MarketplaceName: name, Inputs: MarketplaceInputs{Quantity: 1}, Rules: rules}
 }
 
 func baseMEIInput() CalcInput {
@@ -39,7 +56,7 @@ func baseMEIInput() CalcInput {
 			DasMonthlyMEI:        brl(76),
 			ProductiveHoursMonth: 160,
 			NCMReduction:         NCMStandard,
-			Channel:              shopeeChannel(),
+			Marketplace:          shopeeMarketplace(),
 		},
 	}
 }
@@ -52,7 +69,7 @@ func baseSimplesInput() CalcInput {
 		FiscalRate:     percent(4.5),
 		FiscalRateName: "Anexo II — Indústria",
 		NCMReduction:   NCMStandard,
-		Channel:        shopeeChannel(),
+		Marketplace:    shopeeMarketplace(),
 	}
 	return in
 }
@@ -104,8 +121,8 @@ func TestProductionCostComponents(t *testing.T) {
 func TestMEIForwardPrice(t *testing.T) {
 	c := Calculate(baseMEIInput())
 
-	if round(c.Selected.FinalPrice) != 10.76 {
-		t.Errorf("PV MEI: esperado 10.76, obtido %v", c.Selected.FinalPrice)
+	if round(c.Selected.FinalPrice) != 10.77 {
+		t.Errorf("PV MEI: esperado 10.77, obtido %v", c.Selected.FinalPrice)
 	}
 	if round(c.Selected.Commission) != 1.51 {
 		t.Errorf("comissão: esperado 1.51, obtido %v", c.Selected.Commission)
@@ -113,13 +130,13 @@ func TestMEIForwardPrice(t *testing.T) {
 	if round(c.Selected.FixedFee) != 4 {
 		t.Errorf("taxa fixa: esperado 4.00, obtido %v", c.Selected.FixedFee)
 	}
-	if round(c.Selected.Profit) != 2.68 {
+	if c.Selected.Profit != brl(2.69) {
 		t.Errorf("lucro: esperado 2.69, obtido %v", c.Selected.Profit)
 	}
 	if c.Selected.Das != 0 || c.Selected.Taxes != 0 {
 		t.Errorf("MEI não deve ter imposto percentual: DAS=%v impostos=%v", c.Selected.Das, c.Selected.Taxes)
 	}
-	if c.Selected.MarginPercent != percent(25) || round(c.Selected.RealMarginPercent) != 24.91 {
+	if c.Selected.MarginPercent != percent(25) || round(c.Selected.RealMarginPercent) != 24.98 {
 		t.Errorf("margem MEI: entrada=%v real=%v", c.Selected.MarginPercent, c.Selected.RealMarginPercent)
 	}
 }
@@ -127,8 +144,8 @@ func TestMEIForwardPrice(t *testing.T) {
 func TestSimplesForwardPrice(t *testing.T) {
 	c := Calculate(baseSimplesInput())
 
-	if round(c.Selected.FinalPrice) != 10.78 {
-		t.Errorf("PV Simples: esperado 10.78, obtido %v", c.Selected.FinalPrice)
+	if round(c.Selected.FinalPrice) != 10.79 {
+		t.Errorf("PV Simples: esperado 10.79, obtido %v", c.Selected.FinalPrice)
 	}
 	if round(c.Selected.Das) != 0.49 {
 		t.Errorf("DAS: esperado 0.49, obtido %v", c.Selected.Das)
@@ -136,8 +153,8 @@ func TestSimplesForwardPrice(t *testing.T) {
 	if round(c.Selected.Commission) != 1.51 {
 		t.Errorf("comissão: esperado 1.51, obtido %v", c.Selected.Commission)
 	}
-	if c.Selected.Profit != brl(2.69) {
-		t.Errorf("lucro: esperado 2.69, obtido %v", c.Selected.Profit)
+	if c.Selected.Profit != brl(2.70) {
+		t.Errorf("lucro: esperado 2.70, obtido %v", c.Selected.Profit)
 	}
 	if c.Selected.Taxes != c.Selected.Das {
 		t.Errorf("impostos devem ser o DAS: impostos=%v DAS=%v", c.Selected.Taxes, c.Selected.Das)
@@ -172,7 +189,7 @@ func TestHybridForwardPriceAndDecomposition(t *testing.T) {
 		t.Errorf("margem de entrada híbrida: esperado 25, obtido %v", c.Selected.MarginPercent)
 	}
 	if round(c.Selected.RealMarginPercent) != 21.99 {
-		t.Errorf("margem real híbrida: esperado 21.93, obtido %v", c.Selected.RealMarginPercent)
+		t.Errorf("margem real híbrida: esperado 21.99, obtido %v", c.Selected.RealMarginPercent)
 	}
 
 	pvBase := float64(c.Selected.FinalPrice) / 100 / 1.14
@@ -245,8 +262,8 @@ func TestDenominatorGuard(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			c := Calculate(tc.in)
-			if c.Selected.Error != DenominatorError {
-				t.Errorf("erro: esperado %q, obtido %q", DenominatorError, c.Selected.Error)
+			if c.Selected.Error != MarketplaceNoPriceError {
+				t.Errorf("erro: esperado %q, obtido %q", MarketplaceNoPriceError, c.Selected.Error)
 			}
 			if c.Selected.FinalPrice != 0 {
 				t.Errorf("preço deve ser 0 quando o denominador é inválido, obtido %v", c.Selected.FinalPrice)
@@ -258,92 +275,16 @@ func TestDenominatorGuard(t *testing.T) {
 func TestFixedFeeWarning(t *testing.T) {
 	in := baseMEIInput()
 	in.MarginPercent = percent(20)
-	in.Pricing.Channel = ChannelSnapshot{ID: 3, Name: "Canal", CommissionPercent: 0, FixedFee: brl(4)}
+	in.Pricing.Marketplace = flatMarketplace("Canal", 0, brl(4), 0)
 	high := Calculate(in)
 	if !high.Selected.FixedFeeWarning {
 		t.Errorf("taxa fixa de 4 em PV %v deveria alertar", high.Selected.FinalPrice)
 	}
 
-	in.Pricing.Channel = ChannelSnapshot{ID: 3, Name: "Canal", CommissionPercent: 0, FixedFee: brl(1)}
+	in.Pricing.Marketplace = flatMarketplace("Canal", 0, brl(1), 0)
 	low := Calculate(in)
 	if low.Selected.FixedFeeWarning {
 		t.Errorf("taxa fixa de 1 em PV %v não deveria alertar", low.Selected.FinalPrice)
-	}
-}
-
-func TestTierCrossing(t *testing.T) {
-	in := CalcInput{
-		Filaments:     []FilamentUsage{{PricePerKg: brl(1000), WeightG: 10, TimeHours: 1}},
-		MarginPercent: percent(25),
-		Pricing: PricingSnapshot{
-			Channel: ChannelSnapshot{
-				ID:       4,
-				Name:     "Com faixa",
-				FixedFee: brl(4),
-				Tiers: []SalesChannelTier{
-					{Threshold: brl(10), FixedFee: 0, SellerFreight: brl(20)},
-				},
-			},
-		},
-	}
-	c := Calculate(in)
-	if round(c.Selected.FinalPrice) != 40 {
-		t.Errorf("PV com faixa: esperado 40.00, obtido %v", c.Selected.FinalPrice)
-	}
-	if c.Selected.FixedFee != 0 || c.Selected.Freight != brl(20) {
-		t.Errorf("faixa deve substituir taxa/frete: fixa=%v frete=%v", c.Selected.FixedFee, c.Selected.Freight)
-	}
-	if c.Selected.TierThreshold == nil || *c.Selected.TierThreshold != brl(10) {
-		t.Errorf("faixa aplicada deve ser registrada: %v", c.Selected.TierThreshold)
-	}
-}
-
-func TestTierBelowThresholdKeepsBase(t *testing.T) {
-	in := CalcInput{
-		Filaments:     []FilamentUsage{{PricePerKg: brl(1000), WeightG: 10, TimeHours: 1}},
-		MarginPercent: percent(25),
-		Pricing: PricingSnapshot{
-			Channel: ChannelSnapshot{
-				ID:       4,
-				Name:     "Com faixa",
-				FixedFee: brl(4),
-				Tiers: []SalesChannelTier{
-					{Threshold: brl(50), FixedFee: 0, SellerFreight: brl(20)},
-				},
-			},
-		},
-	}
-	c := Calculate(in)
-	if round(c.Selected.FinalPrice) != 18.67 {
-		t.Errorf("PV abaixo da faixa: esperado 18.67, obtido %v", c.Selected.FinalPrice)
-	}
-	if c.Selected.TierThreshold != nil {
-		t.Errorf("nenhuma faixa deveria ser aplicada: %v", c.Selected.TierThreshold)
-	}
-}
-
-func TestTierOscillationUsesMostExpensiveOption(t *testing.T) {
-	in := CalcInput{
-		Filaments:     []FilamentUsage{{PricePerKg: brl(99), WeightG: 10, TimeHours: 1}},
-		PrinterPowerW: 250, PrinterPurchase: brl(4500), LifespanHours: 5000, KwhPrice: brl(0.8),
-		MarginPercent: percent(25),
-		Pricing: PricingSnapshot{
-			Channel: ChannelSnapshot{
-				ID:       4,
-				Name:     "Oscilante",
-				FixedFee: brl(4),
-				Tiers: []SalesChannelTier{
-					{Threshold: brl(8), FixedFee: 0, SellerFreight: 0},
-				},
-			},
-		},
-	}
-	c := Calculate(in)
-	if round(c.Selected.FinalPrice) != 8.12 {
-		t.Errorf("oscilação deve usar a opção mais cara: esperado 8.12, obtido %v", c.Selected.FinalPrice)
-	}
-	if c.Selected.FixedFee != brl(4) || c.Selected.Freight != 0 {
-		t.Errorf("opção mais cara: fixa=%v frete=%v", c.Selected.FixedFee, c.Selected.Freight)
 	}
 }
 
@@ -394,28 +335,6 @@ func TestInverseMargin(t *testing.T) {
 			t.Errorf("margem derivada deve reproduzir o preço: esperado 100.00, obtido %v", recalculated.Selected.FinalPrice)
 		}
 	})
-}
-
-func TestChannelComparison(t *testing.T) {
-	in := baseMEIInput()
-	in.AvailableChannels = []ChannelSnapshot{shopeeChannel(), mercadoLivreChannel(), DirectChannel()}
-	c := Calculate(in)
-
-	if len(c.Channels) != 3 {
-		t.Fatalf("comparação: esperado 3 canais, obtido %d", len(c.Channels))
-	}
-	if c.Channels[0].Name != "Shopee" || c.Channels[1].Name != "Mercado Livre" || c.Channels[2].Name != "Venda direta" {
-		t.Fatalf("ordem dos canais: %+v", c.Channels)
-	}
-	if round(c.Channels[0].FinalPrice) != 10.76 {
-		t.Errorf("PV Shopee: esperado 10.76, obtido %v", c.Channels[0].FinalPrice)
-	}
-	if round(c.Channels[1].FinalPrice) != 14.52 {
-		t.Errorf("PV Mercado Livre: esperado 14.52, obtido %v", c.Channels[1].FinalPrice)
-	}
-	if round(c.Channels[2].FinalPrice) != 3.42 {
-		t.Errorf("PV direto: esperado 3.42, obtido %v", c.Channels[2].FinalPrice)
-	}
 }
 
 func TestMissingPricingConfig(t *testing.T) {
@@ -499,16 +418,15 @@ func TestReverse(t *testing.T) {
 			QuoteFinalPrice:    price,
 			QuoteMarginPercent: percent(25),
 			Pricing:            in.Pricing,
-			Channel:            shopeeChannel(),
 			CompetitorPrice:    price,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if round(r.ProductionCost) != 2.56 {
+		if r.ProductionCost != brl(2.57) {
 			t.Errorf("C3D reconstruído: esperado 2.57, obtido %v", r.ProductionCost)
 		}
-		if round(r.Profit) != 2.69 || round(r.RealMarginPercent) != 25 {
+		if r.Profit != brl(2.69) || r.RealMarginPercent != percent(24.98) {
 			t.Errorf("reverso MEI: lucro=%v margem=%v", r.Profit, r.RealMarginPercent)
 		}
 		if r.Loss {
@@ -523,20 +441,19 @@ func TestReverse(t *testing.T) {
 			QuoteFinalPrice:    price,
 			QuoteMarginPercent: percent(25),
 			Pricing:            in.Pricing,
-			Channel:            shopeeChannel(),
 			CompetitorPrice:    price,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if round(r.ProductionCost) != 2.08 {
+		if r.ProductionCost != brl(2.09) {
 			t.Errorf("C3D reconstruído: esperado 2.09, obtido %v", r.ProductionCost)
 		}
-		if round(r.Das) != 0.49 || round(r.Taxes) != 0.49 {
+		if r.Das != brl(0.49) || r.Taxes != brl(0.49) {
 			t.Errorf("DAS reverso: %v impostos: %v", r.Das, r.Taxes)
 		}
-		if round(r.RealMarginPercent) != 25.05 {
-			t.Errorf("margem real: esperado 25, obtido %v", r.RealMarginPercent)
+		if r.RealMarginPercent != percent(25.02) {
+			t.Errorf("margem real: esperado 25.02, obtido %v", r.RealMarginPercent)
 		}
 	})
 
@@ -547,7 +464,6 @@ func TestReverse(t *testing.T) {
 			QuoteFinalPrice:    price,
 			QuoteMarginPercent: percent(25),
 			Pricing:            in.Pricing,
-			Channel:            shopeeChannel(),
 			CompetitorPrice:    brl(5),
 		})
 		if err != nil {
@@ -558,27 +474,11 @@ func TestReverse(t *testing.T) {
 		}
 	})
 
-	t.Run("Híbrido fora da v1", func(t *testing.T) {
-		in := baseHybridInput()
-		price := Calculate(in).Selected.FinalPrice
-		_, err := Reverse(ReverseInput{
-			QuoteFinalPrice:    price,
-			QuoteMarginPercent: percent(25),
-			Pricing:            in.Pricing,
-			Channel:            shopeeChannel(),
-			CompetitorPrice:    price,
-		})
-		if err == nil || !strings.Contains(err.Error(), "Simples Híbrido") {
-			t.Errorf("híbrido deveria recusar o reverso, erro=%v", err)
-		}
-	})
-
 	t.Run("Legado sem impostos", func(t *testing.T) {
 		r, err := Reverse(ReverseInput{
 			QuoteFinalPrice:    brl(10),
 			QuoteMarginPercent: percent(25),
-			Pricing:            PricingSnapshot{Channel: DirectChannel()},
-			Channel:            DirectChannel(),
+			Pricing:            PricingSnapshot{},
 			CompetitorPrice:    brl(10),
 		})
 		if err != nil {
@@ -592,41 +492,6 @@ func TestReverse(t *testing.T) {
 		}
 	})
 
-	t.Run("Faixa no reverso", func(t *testing.T) {
-		ch := ChannelSnapshot{
-			ID: 4, Name: "Com faixa", CommissionPercent: percent(14), FixedFee: brl(4),
-			Tiers: []SalesChannelTier{{Threshold: brl(10), FixedFee: 0, SellerFreight: brl(20)}},
-		}
-		pricing := PricingSnapshot{Channel: ch}
-		forward := Calculate(CalcInput{
-			Filaments:     []FilamentUsage{{PricePerKg: brl(1000), WeightG: 10, TimeHours: 1}},
-			MarginPercent: percent(25),
-			Pricing:       pricing,
-		})
-		quotePrice := forward.Selected.FinalPrice
-		if round(quotePrice) != 49.18 {
-			t.Fatalf("preço de referência com faixa: esperado 49.18, obtido %v", quotePrice)
-		}
-		r, err := Reverse(ReverseInput{
-			QuoteFinalPrice:    quotePrice,
-			QuoteMarginPercent: percent(25),
-			Pricing:            pricing,
-			Channel:            ch,
-			CompetitorPrice:    quotePrice,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if round(r.ProductionCost) != 9.99 {
-			t.Errorf("C3D com faixa: esperado 10.00, obtido %v", r.ProductionCost)
-		}
-		if r.FixedFee != 0 || r.Freight != brl(20) {
-			t.Errorf("faixa no reverso: fixa=%v frete=%v", r.FixedFee, r.Freight)
-		}
-		if round(r.Profit) != 12.30 {
-			t.Errorf("lucro com faixa: esperado 12.30, obtido %v", r.Profit)
-		}
-	})
 }
 
 func TestReverseAllowsTaxesOffHybridFlag(t *testing.T) {
@@ -637,7 +502,6 @@ func TestReverseAllowsTaxesOffHybridFlag(t *testing.T) {
 		QuoteFinalPrice:    f.FinalPrice,
 		QuoteMarginPercent: percent(25),
 		Pricing:            in.Pricing,
-		Channel:            in.Pricing.Channel,
 		CompetitorPrice:    f.FinalPrice,
 	})
 	if err != nil || r.Das != 0 {
@@ -645,26 +509,11 @@ func TestReverseAllowsTaxesOffHybridFlag(t *testing.T) {
 	}
 }
 
-func TestTierHighestThresholdWins(t *testing.T) {
-	in := CalcInput{
-		Filaments:     []FilamentUsage{{PricePerKg: brl(1000), WeightG: 100}},
-		MarginPercent: percent(25),
-		Pricing: PricingSnapshot{Channel: ChannelSnapshot{
-			ID: 3, Name: "C",
-			Tiers: []SalesChannelTier{{Threshold: brl(20), FixedFee: brl(2)}, {Threshold: brl(50), FixedFee: brl(5)}},
-		}},
-	}
-	c := Calculate(in)
-	if c.Selected.TierThreshold == nil || *c.Selected.TierThreshold != brl(50) || c.Selected.FixedFee != brl(5) {
-		t.Errorf("faixa de maior threshold: tier=%v taxa=%v", c.Selected.TierThreshold, c.Selected.FixedFee)
-	}
-}
-
 func TestFixedFeeWarningStrictlyAboveThirtyPercent(t *testing.T) {
 	mk := func(fee, margin float64) CalcInput {
 		return CalcInput{
 			MarginPercent: percent(margin),
-			Pricing:       PricingSnapshot{Channel: ChannelSnapshot{ID: 9, Name: "Canal", FixedFee: brl(fee)}},
+			Pricing:       PricingSnapshot{Marketplace: flatMarketplace("Canal", 0, brl(fee), 0)},
 		}
 	}
 	if Calculate(mk(4, 75)).Selected.FixedFeeWarning {

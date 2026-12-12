@@ -1,0 +1,339 @@
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"time"
+
+	"ledger/internal/domain"
+)
+
+const legacyMarketplaceMigrationKey = "legacy_marketplace_migration"
+
+type legacyTier struct {
+	Threshold     domain.Cents `json:"threshold"`
+	FixedFee      domain.Cents `json:"fixedFee"`
+	SellerFreight domain.Cents `json:"sellerFreight"`
+}
+
+type legacyChannelSnapshot struct {
+	ID                int64              `json:"id"`
+	Name              string             `json:"name"`
+	CommissionPercent domain.BasisPoints `json:"commissionPercent"`
+	FixedFee          domain.Cents       `json:"fixedFee"`
+	SellerFreight     domain.Cents       `json:"sellerFreight"`
+	Tiers             []legacyTier       `json:"tiers"`
+}
+
+// migrateLegacyChannelsAndQuotes converts the flat sales_channels model and
+// every old quote snapshot into marketplaces/rules, then drops the legacy table.
+// It runs once after the marketplace schema exists.
+func migrateLegacyChannelsAndQuotes(db *sql.DB) error {
+	var value string
+	err := db.QueryRow(`SELECT value FROM schema_meta WHERE key = ?`, legacyMarketplaceMigrationKey).Scan(&value)
+	if err == nil && value == "done" {
+		return nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
+	hasLegacy, err := tableExists(db, "sales_channels")
+	if err != nil {
+		return err
+	}
+	if hasLegacy {
+		if err := migrateLegacyChannels(db); err != nil {
+			return err
+		}
+	}
+	if err := migrateLegacyQuoteSnapshots(db); err != nil {
+		return err
+	}
+	if hasLegacy {
+		if _, err := db.Exec(`DROP TABLE IF EXISTS sales_channels`); err != nil {
+			return err
+		}
+	}
+	_, err = db.Exec(`
+		INSERT INTO schema_meta (key, value) VALUES (?, 'done')
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, legacyMarketplaceMigrationKey)
+	return err
+}
+
+func tableExists(db *sql.DB, name string) (bool, error) {
+	var count int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, name).Scan(&count); err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+func migrateLegacyChannels(db *sql.DB) error {
+	rows, err := db.Query(`
+		SELECT id, name, commission_percent, fixed_fee, seller_freight, tiers_json
+		FROM sales_channels ORDER BY id`)
+	if err != nil {
+		return err
+	}
+	type legacyChannelRow struct {
+		id         int64
+		name       string
+		commission domain.BasisPoints
+		fixedFee   domain.Cents
+		freight    domain.Cents
+		tiersJSON  string
+	}
+	var channels []legacyChannelRow
+	for rows.Next() {
+		var row legacyChannelRow
+		if err := rows.Scan(&row.id, &row.name, &row.commission, &row.fixedFee, &row.freight, &row.tiersJSON); err != nil {
+			rows.Close()
+			return err
+		}
+		channels = append(channels, row)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+
+	for _, row := range channels {
+		var exists int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM marketplaces WHERE legacy_channel_id = ?`, row.id).Scan(&exists); err != nil {
+			return err
+		}
+		if exists > 0 {
+			continue
+		}
+		tiers := []legacyTier{}
+		if row.tiersJSON != "" {
+			if err := json.Unmarshal([]byte(row.tiersJSON), &tiers); err != nil {
+				return fmt.Errorf("faixas do canal legado %d: %w", row.id, err)
+			}
+		}
+		channel := legacyChannelSnapshot{
+			ID:                row.id,
+			Name:              row.name,
+			CommissionPercent: row.commission,
+			FixedFee:          row.fixedFee,
+			SellerFreight:     row.freight,
+			Tiers:             tiers,
+		}
+		if isDefaultLegacyChannel(channel) {
+			continue
+		}
+		slug := fmt.Sprintf("legacy-%d", row.id)
+		res, err := db.Exec(`
+			INSERT INTO marketplaces (slug, name, builtin, legacy_channel_id, notes, created_at)
+			VALUES (?, ?, 0, ?, ?, ?)`,
+			slug, row.name+" (legado)", row.id,
+			"Migrado automaticamente do antigo cadastro de canais de venda.",
+			time.Now().UTC().Format(time.RFC3339))
+		if err != nil {
+			return err
+		}
+		marketplaceID, _ := res.LastInsertId()
+		version := domain.MarketplaceVersion{
+			MarketplaceID: marketplaceID,
+			Label:         "Legado",
+			EffectiveFrom: time.Now().UTC().Format("2006-01-02"),
+			Active:        true,
+			Notes:         "Regras planas do canal antigo.",
+			Inputs:        []domain.MarketplaceInputField{{Key: "quantity", Label: "Quantidade", Type: "int", Default: "1"}},
+			Rules:         legacyRulesFromChannel(channel),
+		}
+		store := &Store{db: db}
+		if err := store.SaveMarketplaceVersion(&version); err != nil {
+			return fmt.Errorf("migrar canal legado %d: %w", row.id, err)
+		}
+	}
+	return nil
+}
+
+func isDefaultLegacyChannel(channel legacyChannelSnapshot) bool {
+	if len(channel.Tiers) != 0 {
+		return false
+	}
+	switch channel.Name {
+	case "Shopee":
+		return channel.CommissionPercent == 1400 && channel.FixedFee == 400 && channel.SellerFreight == 0
+	case "Mercado Livre":
+		return channel.CommissionPercent == 1600 && channel.FixedFee == 0 && channel.SellerFreight == 0
+	case "Elo7":
+		return channel.CommissionPercent == 1200 && channel.FixedFee == 0 && channel.SellerFreight == 0
+	}
+	return false
+}
+
+func migrateLegacyQuoteSnapshots(db *sql.DB) error {
+	rows, err := db.Query(`SELECT id, pricing_snapshot_json, created_at FROM quotes WHERE pricing_snapshot_json <> ''`)
+	if err != nil {
+		return err
+	}
+	type update struct {
+		id  int64
+		raw string
+	}
+	var updates []update
+	for rows.Next() {
+		var id int64
+		var raw, createdAt string
+		if err := rows.Scan(&id, &raw, &createdAt); err != nil {
+			rows.Close()
+			return err
+		}
+		var old legacySnapshotWithChannel
+		if err := json.Unmarshal([]byte(raw), &old); err != nil {
+			// Keep the existing fallback data created by the money migration.
+			continue
+		}
+		pricing := old.PricingSnapshot
+		if pricing.Marketplace != nil {
+			pricing.SchemaVersion = 2
+			converted, err := json.Marshal(pricing)
+			if err != nil {
+				return err
+			}
+			updates = append(updates, update{id: id, raw: string(converted)})
+			continue
+		}
+		channel := old.Channel
+		pricing.SchemaVersion = 2
+		if channel.ID == 0 && channel.Name == "" && channel.CommissionPercent == 0 &&
+			channel.FixedFee == 0 && channel.SellerFreight == 0 && len(channel.Tiers) == 0 {
+			pricing.Marketplace = nil
+		} else {
+			marketplaceID, versionID, name := legacyMarketplaceForChannel(db, channel.ID)
+			if name == "" {
+				name = channel.Name
+			}
+			if name == "" {
+				name = "Venda direta"
+			}
+			effective := createdAt
+			if len(effective) > 10 {
+				effective = effective[:10]
+			}
+			pricing.Marketplace = &domain.MarketplaceSnapshot{
+				MarketplaceID:   marketplaceID,
+				VersionID:       versionID,
+				MarketplaceName: name,
+				VersionLabel:    "Migrado",
+				EffectiveFrom:   effective,
+				Inputs:          domain.MarketplaceInputs{Quantity: 1},
+				Fields:          []domain.MarketplaceInputField{{Key: "quantity", Label: "Quantidade", Type: "int", Default: "1"}},
+				Rules:           legacyRulesFromChannel(channel),
+			}
+		}
+		converted, err := json.Marshal(pricing)
+		if err != nil {
+			return err
+		}
+		updates = append(updates, update{id: id, raw: string(converted)})
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+
+	for _, item := range updates {
+		if _, err := db.Exec(`UPDATE quotes SET pricing_snapshot_json = ? WHERE id = ?`, item.raw, item.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type legacySnapshotWithChannel struct {
+	domain.PricingSnapshot
+	Channel legacyChannelSnapshot `json:"channel"`
+}
+
+func legacyMarketplaceForChannel(db *sql.DB, channelID int64) (marketplaceID, versionID int64, name string) {
+	if channelID == 0 {
+		return 0, 0, ""
+	}
+	err := db.QueryRow(`
+		SELECT m.id, COALESCE(v.id, 0), m.name
+		FROM marketplaces m
+		LEFT JOIN marketplace_versions v ON v.marketplace_id = m.id AND v.active = 1
+		WHERE m.legacy_channel_id = ?`, channelID).
+		Scan(&marketplaceID, &versionID, &name)
+	if err != nil {
+		return 0, 0, ""
+	}
+	return marketplaceID, versionID, name
+}
+
+// legacyRulesFromChannel converts the flat channel (including its tiers) into
+// marketplace rules. Tiers replace both fixed fee and seller freight from their
+// threshold onward, exactly like the old resolver.
+func legacyRulesFromChannel(channel legacyChannelSnapshot) []domain.MarketplaceRule {
+	rules := make([]domain.MarketplaceRule, 0, 4+len(channel.Tiers)*2)
+	if channel.CommissionPercent != 0 {
+		rules = append(rules, domain.MarketplaceRule{
+			GroupKey: "commission_base", Kind: "commission", Calc: "percent",
+			Label: "Comissão Base", Priority: 10, Enabled: true,
+			RateBP: channel.CommissionPercent,
+		})
+	}
+
+	tiers := append([]legacyTier(nil), channel.Tiers...)
+	sort.SliceStable(tiers, func(i, j int) bool { return tiers[i].Threshold < tiers[j].Threshold })
+	unique := tiers[:0]
+	for _, tier := range tiers {
+		if len(unique) > 0 && unique[len(unique)-1].Threshold == tier.Threshold {
+			unique[len(unique)-1] = tier
+			continue
+		}
+		unique = append(unique, tier)
+	}
+	tiers = unique
+
+	if len(tiers) == 0 {
+		if channel.FixedFee != 0 {
+			rules = append(rules, legacyBand("fee_base", "fee", "fixed_per_unit", "Taxa Fixa Unitária", channel.FixedFee, 0, 0, true))
+		}
+		if channel.SellerFreight != 0 {
+			rules = append(rules, legacyBand("shipping_base", "shipping", "fixed_per_order", "Frete do Vendedor", channel.SellerFreight, 0, 0, false))
+		}
+		return rules
+	}
+
+	first := tiers[0].Threshold
+	if first > 0 {
+		if channel.FixedFee != 0 {
+			rules = append(rules, legacyBand("fee_base", "fee", "fixed_per_unit", "Taxa Fixa Unitária", channel.FixedFee, 0, first-1, true))
+		}
+		if channel.SellerFreight != 0 {
+			rules = append(rules, legacyBand("shipping_base", "shipping", "fixed_per_order", "Frete do Vendedor", channel.SellerFreight, 0, first-1, false))
+		}
+	}
+	for i, tier := range tiers {
+		max := domain.Cents(0)
+		if i+1 < len(tiers) {
+			max = tiers[i+1].Threshold - 1
+		}
+		if tier.FixedFee != 0 {
+			rules = append(rules, legacyBand("fee_base", "fee", "fixed_per_unit", "Taxa Fixa Unitária", tier.FixedFee, tier.Threshold, max, true))
+		}
+		if tier.SellerFreight != 0 {
+			rules = append(rules, legacyBand("shipping_base", "shipping", "fixed_per_order", "Frete do Vendedor", tier.SellerFreight, tier.Threshold, max, false))
+		}
+	}
+	return rules
+}
+
+func legacyBand(group, kind, calc, label string, amount, min, max domain.Cents, perUnit bool) domain.MarketplaceRule {
+	return domain.MarketplaceRule{
+		GroupKey: group, Kind: kind, Calc: calc, Label: label,
+		Priority: 10, Enabled: true, AmountCents: amount,
+		PriceMinCents: min, PriceMaxCents: max, PerUnit: perUnit,
+	}
+}

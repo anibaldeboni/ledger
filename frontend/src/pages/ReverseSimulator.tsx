@@ -24,9 +24,7 @@ export default function ReverseSimulator() {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const quotesList = useAsync(async () => (await LedgerService.ListQuotes()) ?? [], []);
-  const channelsList = useAsync(async () => (await LedgerService.ListSalesChannels()) ?? [], []);
   const [quoteId, setQuoteId] = useState(0);
-  const [channelId, setChannelId] = useState(0);
   const [competitorPrice, setCompetitorPrice] = useState<Cents>(0);
   const [calculating, setCalculating] = useState(false);
   const [calcError, setCalcError, clearCalcError] = useActionError();
@@ -38,20 +36,10 @@ export default function ReverseSimulator() {
     () => (quoteId ? LedgerService.GetQuote(quoteId) : Promise.resolve(null)),
     [quoteId],
   );
-  const channels = channelsList.data ?? [];
   const quotes: QuoteSummary[] = quotesList.data ?? [];
   const quote: QuoteEditor | null = selectedQuote.data;
   const hybrid = quote ? hybridActive(quote.pricing) && !quote.pricing.marketplace : false;
   const canCalculate = quote !== null && !hybrid && competitorPrice > 0;
-
-  useEffect(() => {
-    if (!quote) return;
-    const exists = channels.some((channel) => channel.id === quote.pricing.channel.id);
-    setChannelId(exists ? quote.pricing.channel.id : 0);
-    setResult(null);
-    clearCalcError();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quote, channels]);
 
   useEffect(() => {
     if (!canCalculate) {
@@ -66,11 +54,7 @@ export default function ReverseSimulator() {
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          const reversed = await LedgerService.ReverseQuote(
-            quoteId,
-            channelId,
-            competitorPrice,
-          );
+          const reversed = await LedgerService.ReverseQuote(quoteId, competitorPrice);
           if (cancelled) return;
           setResult(reversed);
           clearCalcError();
@@ -89,7 +73,7 @@ export default function ReverseSimulator() {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canCalculate, quoteId, channelId, competitorPrice]);
+  }, [canCalculate, quoteId, competitorPrice]);
 
   const header = (
     <PageHeader
@@ -108,7 +92,6 @@ export default function ReverseSimulator() {
       <PageSection>{header}</PageSection>
 
       {quotesList.error ? <ErrorBanner>{quotesList.error}</ErrorBanner> : null}
-      {channelsList.error ? <ErrorBanner>{channelsList.error}</ErrorBanner> : null}
       {selectedQuote.error ? <ErrorBanner>{selectedQuote.error}</ErrorBanner> : null}
       {calcError ? <ErrorBanner>{calcError}</ErrorBanner> : null}
 
@@ -139,22 +122,6 @@ export default function ReverseSimulator() {
                     {quotes.map((summary) => (
                       <option key={summary.id} value={summary.id}>
                         {summary.name} · {brl(summary.finalPrice, locale)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="reverse-channel">{t("reverse.channel")}</FieldLabel>
-                  <NativeSelect
-                    id="reverse-channel"
-                    value={channelId}
-                    onChange={(event) => setChannelId(Number(event.target.value))}
-                  >
-                    <option value={0}>{t("fiscal.directChannel")}</option>
-                    {channels.map((channel) => (
-                      <option key={channel.id} value={channel.id}>
-                        {channel.name} · {pct(channel.commissionPercent, locale)} +{" "}
-                        {brl(channel.fixedFee, locale)}
                       </option>
                     ))}
                   </NativeSelect>

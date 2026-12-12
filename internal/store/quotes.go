@@ -351,25 +351,5 @@ func (s *Store) CalculateQuote(q *domain.Quote) (domain.Costs, error) {
 		in.FixedCosts = append(in.FixedCosts, domain.FixedCost{CategoryName: name, Value: fc.Value})
 	}
 
-	channels, err := s.ListSalesChannels()
-	if err != nil {
-		return domain.Costs{}, err
-	}
-	in.AvailableChannels = make([]domain.ChannelSnapshot, 0, len(channels)+1)
-	for _, channel := range channels {
-		snapshot := channel.Snapshot()
-		if q.Pricing.Channel.ID != 0 && snapshot.ID == q.Pricing.Channel.ID {
-			// O canal selecionado usa o snapshot do orçamento; os demais usam a
-			// configuração atual para a comparação.
-			snapshot = q.Pricing.Channel
-		}
-		in.AvailableChannels = append(in.AvailableChannels, snapshot)
-	}
-	direct := domain.DirectChannel()
-	if q.Pricing.Channel.ID == 0 {
-		direct = q.Pricing.Channel
-	}
-	in.AvailableChannels = append(in.AvailableChannels, direct)
-
 	return domain.Calculate(in), nil
 }

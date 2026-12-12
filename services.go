@@ -179,57 +179,19 @@ func (s *LedgerService) DeleteFiscalRate(id int64) error {
 	return s.store.DeleteFiscalRate(id)
 }
 
-// --- Canais de venda -----------------------------------------------------------
-
-func (s *LedgerService) ListSalesChannels() ([]domain.SalesChannel, error) {
-	return s.store.ListSalesChannels()
-}
-
-func (s *LedgerService) SaveSalesChannel(channel domain.SalesChannel) (domain.SalesChannel, error) {
-	if err := s.store.SaveSalesChannel(&channel); err != nil {
-		return domain.SalesChannel{}, err
-	}
-	return channel, nil
-}
-
-func (s *LedgerService) DeleteSalesChannel(id int64) error {
-	return s.store.DeleteSalesChannel(id)
-}
-
 // --- Simulador reverso ---------------------------------------------------------
 
 // ReverseQuote calcula quanto sobra ao praticar o preço do concorrente.
-func (s *LedgerService) ReverseQuote(quoteID int64, channelID int64, competitorPrice domain.Cents) (domain.ReverseResult, error) {
+func (s *LedgerService) ReverseQuote(quoteID int64, competitorPrice domain.Cents) (domain.ReverseResult, error) {
 	quote, err := s.store.GetQuote(quoteID)
 	if err != nil {
 		return domain.ReverseResult{}, err
 	}
-
-	channel := domain.DirectChannel()
-	if channelID != 0 {
-		channels, err := s.store.ListSalesChannels()
-		if err != nil {
-			return domain.ReverseResult{}, err
-		}
-		found := false
-		for _, c := range channels {
-			if c.ID == channelID {
-				channel = c.Snapshot()
-				found = true
-				break
-			}
-		}
-		if !found {
-			return domain.ReverseResult{}, fmt.Errorf("canal %d não encontrado", channelID)
-		}
-	}
-
 	return domain.Reverse(domain.ReverseInput{
 		QuoteName:          quote.Name,
 		QuoteFinalPrice:    quote.FinalPrice,
 		QuoteMarginPercent: quote.MarginPercent,
 		Pricing:            quote.Pricing,
-		Channel:            channel,
 		CompetitorPrice:    competitorPrice,
 	})
 }

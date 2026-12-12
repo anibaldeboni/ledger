@@ -10,7 +10,6 @@ export type {
     BasisPoints,
     Cents,
     ChannelCosts,
-    ChannelSnapshot,
     CostCategory,
     Costs,
     Filament,
@@ -46,7 +45,5 @@ export type {
     QuoteOption,
     QuoteSummary,
     ReverseResult,
-    SalesChannel,
-    SalesChannelTier,
     Tariff
 } from "./models.js";

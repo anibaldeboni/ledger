@@ -10,7 +10,6 @@ import {
   Plug,
   Printer,
   Spool,
-  Store,
   Tags,
   Zap,
 } from "lucide-react";
@@ -25,14 +24,12 @@ import { CostCategoriesSection } from "./SettingsCostCategories";
 import { FilamentsSection } from "./SettingsFilaments";
 import { FiscalSection } from "./SettingsFiscal";
 import { PrintersSection } from "./SettingsPrinters";
-import { SalesChannelsSection } from "./SettingsChannels";
 import { MarketplacesSection } from "./SettingsMarketplaces";
 import { SpoolmanSection } from "./SettingsSpoolman";
 import { TariffsSection } from "./SettingsTariffs";
 
 type SectionId =
   | "fiscal"
-  | "channels"
   | "marketplaces"
   | "printers"
   | "tariffs"
@@ -88,7 +85,6 @@ export default function Settings() {
   const categories = useAsync(async () => (await LedgerService.ListCostCategories()) ?? [], []);
   const fiscalProfile = useAsync(async () => LedgerService.GetFiscalProfile(), []);
   const fiscalRates = useAsync(async () => (await LedgerService.ListFiscalRates()) ?? [], []);
-  const salesChannels = useAsync(async () => (await LedgerService.ListSalesChannels()) ?? [], []);
   const marketplaces = useAsync(async () => (await LedgerService.ListMarketplaces()) ?? [], []);
 
   if (section !== null) {
@@ -105,7 +101,6 @@ export default function Settings() {
           {t("settings.back")}
         </Button>
         {section === "fiscal" ? <FiscalSection profile={fiscalProfile} rates={fiscalRates} /> : null}
-        {section === "channels" ? <SalesChannelsSection list={salesChannels} /> : null}
         {section === "marketplaces" ? <MarketplacesSection list={marketplaces} /> : null}
         {section === "printers" ? <PrintersSection list={printers} /> : null}
         {section === "tariffs" ? <TariffsSection list={tariffs} /> : null}
@@ -143,14 +138,6 @@ export default function Settings() {
       : marketplaceCount === 0
         ? t("settings.hub.marketplacesNone")
         : t("settings.hub.marketplacesSummary", { count: marketplaceCount });
-
-  const channelCount = salesChannels.data?.length;
-  const channelSummary =
-    channelCount === undefined
-      ? pending(salesChannels)
-      : channelCount === 0
-        ? t("settings.hub.channelsNone")
-        : t("settings.hub.channelsSummary", { count: channelCount });
 
   const printerCount = printers.data?.length;
   const printerSummary =
@@ -222,12 +209,6 @@ export default function Settings() {
           title={t("settings.marketplaces.title")}
           summary={marketplaceSummary}
           onOpen={() => setSection("marketplaces")}
-        />
-        <HubCard
-          icon={Store}
-          title={t("settings.channels.title")}
-          summary={channelSummary}
-          onOpen={() => setSection("channels")}
         />
         <HubCard
           icon={Printer}

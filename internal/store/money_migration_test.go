@@ -103,22 +103,32 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 	assertInt(`SELECT das_monthly_mei FROM fiscal_profile WHERE id = 1`, 7655)
 	assertInt(`SELECT cbs_rate FROM fiscal_profile WHERE id = 1`, 900)
 	assertInt(`SELECT rate FROM fiscal_rates WHERE name = 'Anexo'`, 450)
-	assertInt(`SELECT commission_percent FROM sales_channels WHERE name = 'Canal'`, 1400)
-	assertInt(`SELECT fixed_fee FROM sales_channels WHERE name = 'Canal'`, 400)
-	assertInt(`SELECT seller_freight FROM sales_channels WHERE name = 'Canal'`, 125)
 	assertInt(`SELECT margin_percent FROM quotes WHERE id = 1`, 2550)
 	assertInt(`SELECT final_price FROM quotes WHERE id = 1`, 12345)
 
-	var tiersJSON string
-	if err := s.db.QueryRow(`SELECT tiers_json FROM sales_channels WHERE name = 'Canal'`).Scan(&tiersJSON); err != nil {
+	var marketplaceID int64
+	if err := s.db.QueryRow(`SELECT id FROM marketplaces WHERE slug = 'legacy-4'`).Scan(&marketplaceID); err != nil {
 		t.Fatal(err)
 	}
-	var tiers []domain.SalesChannelTier
-	if err := json.Unmarshal([]byte(tiersJSON), &tiers); err != nil {
+	var versionID int64
+	if err := s.db.QueryRow(`SELECT id FROM marketplace_versions WHERE marketplace_id = ? AND active = 1`, marketplaceID).Scan(&versionID); err != nil {
 		t.Fatal(err)
 	}
-	if len(tiers) != 1 || tiers[0].Threshold != 7900 || tiers[0].SellerFreight != 2000 {
-		t.Fatalf("tiers after migration = %+v", tiers)
+	var commission, fixed, freight, tierFreight int64
+	if err := s.db.QueryRow(`SELECT rate_bp FROM marketplace_rules WHERE version_id = ? AND group_key = 'commission_base'`, versionID).Scan(&commission); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.db.QueryRow(`SELECT amount_cents FROM marketplace_rules WHERE version_id = ? AND group_key = 'fee_base' AND price_min_cents = 0`, versionID).Scan(&fixed); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.db.QueryRow(`SELECT amount_cents FROM marketplace_rules WHERE version_id = ? AND group_key = 'shipping_base' AND price_min_cents = 0`, versionID).Scan(&freight); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.db.QueryRow(`SELECT amount_cents FROM marketplace_rules WHERE version_id = ? AND group_key = 'shipping_base' AND price_min_cents = 7900`, versionID).Scan(&tierFreight); err != nil {
+		t.Fatal(err)
+	}
+	if commission != 1400 || fixed != 400 || freight != 125 || tierFreight != 2000 {
+		t.Fatalf("legacy marketplace rules = %d/%d/%d/%d", commission, fixed, freight, tierFreight)
 	}
 
 	var snapshotJSON string
@@ -133,13 +143,11 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 		snapshot.FiscalRate != 450 ||
 		snapshot.DasMonthlyMEI != 7655 ||
 		snapshot.FailureRate != 500 ||
-		snapshot.Channel.CommissionPercent != 1400 ||
-		snapshot.Channel.FixedFee != 400 ||
-		snapshot.Channel.SellerFreight != 125 ||
-		len(snapshot.Channel.Tiers) != 1 ||
-		snapshot.Channel.Tiers[0].Threshold != 7900 ||
-		snapshot.Channel.Tiers[0].SellerFreight != 2000 {
-		t.Fatalf("pricing snapshot after migration = %+v", snapshot)
+		snapshot.Marketplace == nil ||
+		snapshot.Marketplace.MarketplaceName != "Canal" ||
+		snapshot.Marketplace.VersionLabel != "Migrado" ||
+		len(snapshot.Marketplace.Rules) == 0 {
+		t.Fatalf("pricing snapshot after migration = %+v", *snapshot.Marketplace)
 	}
 
 	// Idempotent: a second migration run keeps the integers.

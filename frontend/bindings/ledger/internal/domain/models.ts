@@ -31,22 +31,9 @@ export interface ChannelCosts {
     "realMarginPercent": BasisPoints;
     "fixedFeePercent": BasisPoints;
     "fixedFeeWarning": boolean;
-    "tierThreshold"?: Cents | null;
     "feeItems"?: ItemTarifa[] | null;
     "warnings"?: MarketplaceWarning[] | null;
     "error": string;
-}
-
-/**
- * ChannelSnapshot é a configuração efetiva de um canal dentro de um orçamento.
- */
-export interface ChannelSnapshot {
-    "id": number;
-    "name": string;
-    "commissionPercent": BasisPoints;
-    "fixedFee": Cents;
-    "sellerFreight": Cents;
-    "tiers": SalesChannelTier[] | null;
 }
 
 /**
@@ -366,7 +353,6 @@ export interface PricingSnapshot {
     "ncm": string;
     "ncmReduction": NCMReduction;
     "failureRate": BasisPoints;
-    "channel": ChannelSnapshot;
     "marketplace"?: MarketplaceSnapshot | null;
 }
 
@@ -612,30 +598,6 @@ export interface ReverseResult {
     "fixedFeePercent": BasisPoints;
     "fixedFeeWarning": boolean;
     "loss": boolean;
-}
-
-/**
- * SalesChannel é um canal de venda configurado pelo usuário.
- */
-export interface SalesChannel {
-    "id": number;
-    "name": string;
-    "commissionPercent": BasisPoints;
-    "fixedFee": Cents;
-    "sellerFreight": Cents;
-    "tiers": SalesChannelTier[] | null;
-}
-
-/**
- * SalesChannelTier é uma faixa de preço que substitui taxa fixa e frete.
- */
-export interface SalesChannelTier {
-    /**
-     * preço mínimo do anúncio
-     */
-    "threshold": Cents;
-    "fixedFee": Cents;
-    "sellerFreight": Cents;
 }
 
 /**
