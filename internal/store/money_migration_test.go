@@ -170,6 +170,33 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 		t.Fatalf("direct snapshot after migration = %+v", direct)
 	}
 
+	// The migrated tier must replace the flat fee/freight exactly at its
+	// threshold, keeping the old resolver behavior on both sides of the band.
+	feeByGroup := func(result domain.MarketplaceResult, group string) domain.Cents {
+		t.Helper()
+		var amount domain.Cents
+		for _, item := range result.Items {
+			if item.Group == group {
+				amount += item.AmountCents
+			}
+		}
+		return amount
+	}
+	below := domain.EvaluateMarketplace(*snapshot.Marketplace, snapshot.Marketplace.Inputs, 7899)
+	atThreshold := domain.EvaluateMarketplace(*snapshot.Marketplace, snapshot.Marketplace.Inputs, 7900)
+	if got := feeByGroup(below, "fee_base"); got != 400 {
+		t.Fatalf("fixed fee below the tier = %v, want 4.00", got)
+	}
+	if got := feeByGroup(below, "shipping_base"); got != 125 {
+		t.Fatalf("freight below the tier = %v, want 1.25", got)
+	}
+	if got := feeByGroup(atThreshold, "fee_base"); got != 0 {
+		t.Fatalf("fixed fee at the tier = %v, want 0", got)
+	}
+	if got := feeByGroup(atThreshold, "shipping_base"); got != 2000 {
+		t.Fatalf("freight at the tier = %v, want 20.00", got)
+	}
+
 	// Idempotent: a second migration run keeps the integers.
 	if err := migrateMoneyData(s.db); err != nil {
 		t.Fatal(err)
