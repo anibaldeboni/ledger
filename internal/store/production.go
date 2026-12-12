@@ -295,7 +295,7 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		var completedAt, archivedAt sql.NullString
 		var ticketID, quoteID, columnID sql.NullInt64
 		var ticketCreatedAt, ticketUpdatedAt, quoteName sql.NullString
-		var agreedPrice sql.NullFloat64
+		var agreedPrice sql.NullInt64
 		var cancellationNote sql.NullString
 		var filamentID sql.NullInt64
 		var filamentLabel sql.NullString
@@ -328,7 +328,7 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 				QuoteID:          quoteID.Int64,
 				QuoteName:        quoteName.String,
 				ColumnID:         columnID.Int64,
-				AgreedPrice:      agreedPrice.Float64,
+				AgreedPrice:      domain.Cents(agreedPrice.Int64),
 				CancellationNote: cancellationNote.String,
 				CreatedAt:        ticketCreatedAt.String,
 				UpdatedAt:        ticketUpdatedAt.String,
@@ -517,9 +517,9 @@ func (s *Store) RemoveProductionQuoteFromOrder(orderID, quoteID int64) error {
 	return tx.Commit()
 }
 
-func loadProductionQuote(tx *sql.Tx, quoteID int64) (string, []domain.ProductionFilamentUsage, float64, float64, error) {
+func loadProductionQuote(tx *sql.Tx, quoteID int64) (string, []domain.ProductionFilamentUsage, float64, domain.Cents, error) {
 	var name string
-	var price float64
+	var price domain.Cents
 	if err := tx.QueryRow(`SELECT name, final_price FROM quotes WHERE id = ?`, quoteID).Scan(&name, &price); err != nil {
 		return "", nil, 0, 0, err
 	}

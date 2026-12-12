@@ -159,6 +159,7 @@ func (s *Store) SaveQuote(q *domain.Quote) error {
 	} else {
 		q.FinalPrice = costs.Selected.FinalPrice
 	}
+	q.Pricing.SchemaVersion = 2
 	pricingJSON, err := json.Marshal(q.Pricing)
 	if err != nil {
 		return err
@@ -279,7 +280,7 @@ func (s *Store) CalculateQuote(q *domain.Quote) (domain.Costs, error) {
 		filamentIDs = append(filamentIDs, qf.FilamentID)
 		filamentPlaceholders = append(filamentPlaceholders, "?")
 	}
-	prices := make(map[int64]float64, len(filamentIDs))
+	prices := make(map[int64]domain.Cents, len(filamentIDs))
 	if len(filamentIDs) > 0 {
 		rows, err := s.db.Query(`SELECT id, price_per_kg FROM filaments WHERE id IN (`+strings.Join(filamentPlaceholders, ",")+`)`, filamentIDs...)
 		if err != nil {
@@ -287,7 +288,7 @@ func (s *Store) CalculateQuote(q *domain.Quote) (domain.Costs, error) {
 		}
 		for rows.Next() {
 			var id int64
-			var price float64
+			var price domain.Cents
 			if err := rows.Scan(&id, &price); err != nil {
 				rows.Close()
 				return domain.Costs{}, err

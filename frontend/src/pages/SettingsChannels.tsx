@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Pencil, Plus, Store, Trash2, X } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import type { SalesChannel, SalesChannelTier } from "../../bindings/ledger/internal/domain/models";
+import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
+import { PercentInput } from "../components/percent-input";
 import { IconButton } from "../components/icon-button";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
@@ -25,29 +27,30 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
-import { brl, parseNum, pct } from "../lib/format";
+import { brl, pct } from "../lib/format";
+import type { BasisPoints, Cents } from "../lib/money";
 import { useActionError, useSubmission } from "../lib/hooks";
 import type { Async } from "../lib/hooks";
 import { ConfirmDelete, RowActions, SectionEmpty, TableSurface } from "./settings-shared";
 
-type TierForm = { threshold: string; fixedFee: string; freight: string };
+type TierForm = { threshold: Cents; fixedFee: Cents; freight: Cents };
 type ChannelForm = {
   id: number;
   name: string;
-  commission: string;
-  fixedFee: string;
-  freight: string;
+  commission: BasisPoints;
+  fixedFee: Cents;
+  freight: Cents;
   tiers: TierForm[];
 };
 
-const emptyTier: TierForm = { threshold: "", fixedFee: "", freight: "" };
+const emptyTier: TierForm = { threshold: 0, fixedFee: 0, freight: 0 };
 
 const emptyForm: ChannelForm = {
   id: 0,
   name: "",
-  commission: "",
-  fixedFee: "",
-  freight: "",
+  commission: 0,
+  fixedFee: 0,
+  freight: 0,
   tiers: [],
 };
 
@@ -55,13 +58,13 @@ function formFromChannel(channel: SalesChannel): ChannelForm {
   return {
     id: channel.id,
     name: channel.name,
-    commission: String(Math.round(channel.commissionPercent * 10000) / 100),
-    fixedFee: String(channel.fixedFee),
-    freight: String(channel.sellerFreight),
+    commission: channel.commissionPercent,
+    fixedFee: channel.fixedFee,
+    freight: channel.sellerFreight,
     tiers: (channel.tiers ?? []).map((tier) => ({
-      threshold: String(tier.threshold),
-      fixedFee: String(tier.fixedFee),
-      freight: String(tier.sellerFreight),
+      threshold: tier.threshold,
+      fixedFee: tier.fixedFee,
+      freight: tier.sellerFreight,
     })),
   };
 }
@@ -69,9 +72,9 @@ function formFromChannel(channel: SalesChannel): ChannelForm {
 function channelFromForm(form: ChannelForm): SalesChannel {
   const tiers: SalesChannelTier[] = form.tiers
     .map((tier) => ({
-      threshold: parseNum(tier.threshold) ?? 0,
-      fixedFee: parseNum(tier.fixedFee) ?? 0,
-      sellerFreight: parseNum(tier.freight) ?? 0,
+      threshold: tier.threshold,
+      fixedFee: tier.fixedFee,
+      sellerFreight: tier.freight,
     }))
     .filter((tier) => tier.threshold > 0)
     .sort((a, b) => a.threshold - b.threshold);
@@ -79,9 +82,9 @@ function channelFromForm(form: ChannelForm): SalesChannel {
   return {
     id: form.id,
     name: form.name.trim(),
-    commissionPercent: (parseNum(form.commission) ?? 0) / 100,
-    fixedFee: parseNum(form.fixedFee) ?? 0,
-    sellerFreight: parseNum(form.freight) ?? 0,
+    commissionPercent: form.commission,
+    fixedFee: form.fixedFee,
+    sellerFreight: form.freight,
     tiers,
   };
 }
@@ -281,42 +284,33 @@ export function SalesChannelsSection({ list }: { list: Async<SalesChannel[]> }) 
                   <FieldLabel htmlFor="channel-commission">
                     {t("settings.channels.commission")}
                   </FieldLabel>
-                  <Input
+                  <PercentInput
                     id="channel-commission"
-                    inputMode="decimal"
-                    value={form?.commission ?? ""}
-                    onChange={(event) =>
-                      setForm((current) =>
-                        current ? { ...current, commission: event.target.value } : current,
-                      )
+                    value={form?.commission ?? 0}
+                    onValueChange={(value) =>
+                      setForm((current) => (current ? { ...current, commission: value } : current))
                     }
-                    placeholder="14"
+                    placeholder="14,00"
                   />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="channel-fixed">{t("settings.channels.fixedFee")}</FieldLabel>
-                  <Input
+                  <CurrencyInput
                     id="channel-fixed"
-                    inputMode="decimal"
-                    value={form?.fixedFee ?? ""}
-                    onChange={(event) =>
-                      setForm((current) =>
-                        current ? { ...current, fixedFee: event.target.value } : current,
-                      )
+                    value={form?.fixedFee ?? 0}
+                    onValueChange={(value) =>
+                      setForm((current) => (current ? { ...current, fixedFee: value } : current))
                     }
                     placeholder="4,00"
                   />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="channel-freight">{t("settings.channels.freight")}</FieldLabel>
-                  <Input
+                  <CurrencyInput
                     id="channel-freight"
-                    inputMode="decimal"
-                    value={form?.freight ?? ""}
-                    onChange={(event) =>
-                      setForm((current) =>
-                        current ? { ...current, freight: event.target.value } : current,
-                      )
+                    value={form?.freight ?? 0}
+                    onValueChange={(value) =>
+                      setForm((current) => (current ? { ...current, freight: value } : current))
                     }
                     placeholder="0,00"
                   />
@@ -338,11 +332,10 @@ export function SalesChannelsSection({ list }: { list: Async<SalesChannel[]> }) 
                     <FieldLabel htmlFor={`tier-threshold-${index}`}>
                       {t("settings.channels.tierThreshold")}
                     </FieldLabel>
-                    <Input
+                    <CurrencyInput
                       id={`tier-threshold-${index}`}
-                      inputMode="decimal"
                       value={tier.threshold}
-                      onChange={(event) => updateTier(index, { threshold: event.target.value })}
+                      onValueChange={(value) => updateTier(index, { threshold: value })}
                       placeholder="79,00"
                     />
                   </Field>
@@ -350,11 +343,10 @@ export function SalesChannelsSection({ list }: { list: Async<SalesChannel[]> }) 
                     <FieldLabel htmlFor={`tier-fixed-${index}`}>
                       {t("settings.channels.tierFixed")}
                     </FieldLabel>
-                    <Input
+                    <CurrencyInput
                       id={`tier-fixed-${index}`}
-                      inputMode="decimal"
                       value={tier.fixedFee}
-                      onChange={(event) => updateTier(index, { fixedFee: event.target.value })}
+                      onValueChange={(value) => updateTier(index, { fixedFee: value })}
                       placeholder="0,00"
                     />
                   </Field>
@@ -362,11 +354,10 @@ export function SalesChannelsSection({ list }: { list: Async<SalesChannel[]> }) 
                     <FieldLabel htmlFor={`tier-freight-${index}`}>
                       {t("settings.channels.tierFreight")}
                     </FieldLabel>
-                    <Input
+                    <CurrencyInput
                       id={`tier-freight-${index}`}
-                      inputMode="decimal"
                       value={tier.freight}
-                      onChange={(event) => updateTier(index, { freight: event.target.value })}
+                      onValueChange={(value) => updateTier(index, { freight: value })}
                       placeholder="0,00"
                     />
                   </Field>

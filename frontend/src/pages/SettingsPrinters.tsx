@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Pencil, Plus, Printer as PrinterIcon, Trash2 } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import type { Printer } from "../../bindings/ledger/internal/domain/models";
+import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
@@ -25,6 +26,7 @@ import {
   TableRow,
 } from "../components/ui/table";
 import { brl, parseNum } from "../lib/format";
+import type { Cents } from "../lib/money";
 import { useActionError, useSubmission } from "../lib/hooks";
 import type { Async } from "../lib/hooks";
 import { ConfirmDelete, RowActions, SectionEmpty, TableSurface } from "./settings-shared";
@@ -32,21 +34,21 @@ import { ConfirmDelete, RowActions, SectionEmpty, TableSurface } from "./setting
 type PrinterForm = {
   id: number;
   name: string;
-  purchase: string;
-  resale: string;
+  purchase: Cents;
+  resale: Cents;
   lifespan: string;
   watts: string;
-  maintenance: string;
+  maintenance: Cents;
 };
 
 const emptyForm: PrinterForm = {
   id: 0,
   name: "",
-  purchase: "",
-  resale: "",
+  purchase: 0,
+  resale: 0,
   lifespan: "",
   watts: "",
-  maintenance: "",
+  maintenance: 0,
 };
 
 export function PrintersSection({ list }: { list: Async<Printer[]> }) {
@@ -71,11 +73,11 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
     setForm({
       id: printer.id,
       name: printer.name,
-      purchase: String(printer.purchasePrice),
-      resale: String(printer.resalePrice),
+      purchase: printer.purchasePrice,
+      resale: printer.resalePrice,
       lifespan: String(printer.lifespanHours),
       watts: String(printer.powerWatts),
-      maintenance: String(printer.maintenancePerHour),
+      maintenance: printer.maintenancePerHour,
     });
   }
 
@@ -96,11 +98,11 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
         await LedgerService.SavePrinter({
           id: form.id,
           name: form.name.trim(),
-          purchasePrice: parseNum(form.purchase) ?? 0,
-          resalePrice: parseNum(form.resale) ?? 0,
+          purchasePrice: form.purchase,
+          resalePrice: form.resale,
           lifespanHours: parseNum(form.lifespan) ?? 0,
           powerWatts: parseNum(form.watts) ?? 0,
-          maintenancePerHour: parseNum(form.maintenance) ?? 0,
+          maintenancePerHour: form.maintenance,
         });
         closeForm();
         list.reload();
@@ -239,28 +241,24 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
                   <FieldLabel htmlFor="settings-printer-purchase">
                     {t("settings.printers.fields.purchase")}
                   </FieldLabel>
-                  <Input
+                  <CurrencyInput
                     id="settings-printer-purchase"
                     name="printer-purchase"
-                    autoComplete="off"
-                    inputMode="decimal"
-                    value={form?.purchase ?? ""}
-                    onChange={(event) => setForm((current) => (current ? { ...current, purchase: event.target.value } : current))}
-                    placeholder="4500"
+                    value={form?.purchase ?? 0}
+                    onValueChange={(value) => setForm((current) => (current ? { ...current, purchase: value } : current))}
+                    placeholder="4.500,00"
                   />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="settings-printer-resale">
                     {t("settings.printers.fields.resale")}
                   </FieldLabel>
-                  <Input
+                  <CurrencyInput
                     id="settings-printer-resale"
                     name="printer-resale"
-                    autoComplete="off"
-                    inputMode="decimal"
-                    value={form?.resale ?? ""}
-                    onChange={(event) => setForm((current) => (current ? { ...current, resale: event.target.value } : current))}
-                    placeholder="500"
+                    value={form?.resale ?? 0}
+                    onValueChange={(value) => setForm((current) => (current ? { ...current, resale: value } : current))}
+                    placeholder="500,00"
                   />
                 </Field>
                 <Field>
@@ -295,13 +293,11 @@ export function PrintersSection({ list }: { list: Async<Printer[]> }) {
                   <FieldLabel htmlFor="settings-printer-maintenance">
                     {t("settings.printers.fields.maintenance")}
                   </FieldLabel>
-                  <Input
+                  <CurrencyInput
                     id="settings-printer-maintenance"
                     name="printer-maintenance"
-                    autoComplete="off"
-                    inputMode="decimal"
-                    value={form?.maintenance ?? ""}
-                    onChange={(event) => setForm((current) => (current ? { ...current, maintenance: event.target.value } : current))}
+                    value={form?.maintenance ?? 0}
+                    onValueChange={(value) => setForm((current) => (current ? { ...current, maintenance: value } : current))}
                     placeholder="1,20"
                   />
                 </Field>

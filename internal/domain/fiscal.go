@@ -21,7 +21,7 @@ const (
 	// DenominatorError é a mensagem exigida pela regra de denominador inválido.
 	DenominatorError = "A soma da margem de lucro, taxas do marketplace e impostos atingiu ou ultrapassou 100%. Reduza a margem desejada ou altere o canal de venda."
 
-	MissingMEIDasError         = "Informe o valor do DAS-MEI nas configurações fiscais."
+	MissingMEIDasError          = "Informe o valor do DAS-MEI nas configurações fiscais."
 	MissingProductiveHoursError = "Informe as horas produtivas por mês nas configurações fiscais."
 	MissingSimplesRateError     = "Selecione uma alíquota efetiva do Simples Nacional."
 	MissingHybridRatesError     = "Informe as alíquotas de CBS e IBS nas configurações fiscais."
@@ -35,38 +35,38 @@ const (
 
 // FiscalRate é uma alíquota efetiva do Simples Nacional, nomeada pelo usuário.
 type FiscalRate struct {
-	ID   int64   `json:"id"`
-	Name string  `json:"name"`
-	Rate float64 `json:"rate"` // decimal, ex.: 0.045
+	ID   int64       `json:"id"`
+	Name string      `json:"name"`
+	Rate BasisPoints `json:"rate"`
 }
 
 // FiscalProfile é o perfil fiscal global da empresa.
 type FiscalProfile struct {
-	Regime               TaxRegime `json:"regime"`
-	DasMonthlyMEI        float64   `json:"dasMonthlyMei"`
-	ProductiveHoursMonth float64   `json:"productiveHoursMonth"`
-	HybridEnabled        bool      `json:"hybridEnabled"`
-	CBSRate              float64   `json:"cbsRate"`
-	IBSRate              float64   `json:"ibsRate"`
-	ReducedDasRate       float64   `json:"reducedDasRate"`
-	InputCreditPercent   float64   `json:"inputCreditPercent"`
-	DefaultFiscalRateID  int64     `json:"defaultFiscalRateId"`
+	Regime               TaxRegime   `json:"regime"`
+	DasMonthlyMEI        Cents       `json:"dasMonthlyMei"`
+	ProductiveHoursMonth float64     `json:"productiveHoursMonth"`
+	HybridEnabled        bool        `json:"hybridEnabled"`
+	CBSRate              BasisPoints `json:"cbsRate"`
+	IBSRate              BasisPoints `json:"ibsRate"`
+	ReducedDasRate       BasisPoints `json:"reducedDasRate"`
+	InputCreditPercent   BasisPoints `json:"inputCreditPercent"`
+	DefaultFiscalRateID  int64       `json:"defaultFiscalRateId"`
 }
 
 // SalesChannelTier é uma faixa de preço que substitui taxa fixa e frete.
 type SalesChannelTier struct {
-	Threshold     float64 `json:"threshold"` // preço mínimo do anúncio
-	FixedFee      float64 `json:"fixedFee"`
-	SellerFreight float64 `json:"sellerFreight"`
+	Threshold     Cents `json:"threshold"` // preço mínimo do anúncio
+	FixedFee      Cents `json:"fixedFee"`
+	SellerFreight Cents `json:"sellerFreight"`
 }
 
 // SalesChannel é um canal de venda configurado pelo usuário.
 type SalesChannel struct {
 	ID                int64              `json:"id"`
 	Name              string             `json:"name"`
-	CommissionPercent float64            `json:"commissionPercent"` // decimal
-	FixedFee          float64            `json:"fixedFee"`
-	SellerFreight     float64            `json:"sellerFreight"`
+	CommissionPercent BasisPoints        `json:"commissionPercent"`
+	FixedFee          Cents              `json:"fixedFee"`
+	SellerFreight     Cents              `json:"sellerFreight"`
 	Tiers             []SalesChannelTier `json:"tiers"`
 }
 
@@ -86,9 +86,9 @@ func (c SalesChannel) Snapshot() ChannelSnapshot {
 type ChannelSnapshot struct {
 	ID                int64              `json:"id"`
 	Name              string             `json:"name"`
-	CommissionPercent float64            `json:"commissionPercent"`
-	FixedFee          float64            `json:"fixedFee"`
-	SellerFreight     float64            `json:"sellerFreight"`
+	CommissionPercent BasisPoints        `json:"commissionPercent"`
+	FixedFee          Cents              `json:"fixedFee"`
+	SellerFreight     Cents              `json:"sellerFreight"`
 	Tiers             []SalesChannelTier `json:"tiers"`
 }
 
@@ -99,38 +99,41 @@ func DirectChannel() ChannelSnapshot {
 
 // PricingSnapshot reúne os parâmetros fiscais e comerciais de um orçamento.
 type PricingSnapshot struct {
+	SchemaVersion        int             `json:"schemaVersion,omitempty"`
+	MigrationError       string          `json:"migrationError,omitempty"`
+	LegacySnapshot       string          `json:"legacySnapshot,omitempty"`
 	TaxesEnabled         bool            `json:"taxesEnabled"`
 	Regime               TaxRegime       `json:"regime"`
 	FiscalRateID         int64           `json:"fiscalRateId"`
 	FiscalRateName       string          `json:"fiscalRateName"`
-	FiscalRate           float64         `json:"fiscalRate"`
-	DasMonthlyMEI        float64         `json:"dasMonthlyMei"`
+	FiscalRate           BasisPoints     `json:"fiscalRate"`
+	DasMonthlyMEI        Cents           `json:"dasMonthlyMei"`
 	ProductiveHoursMonth float64         `json:"productiveHoursMonth"`
 	HybridEnabled        bool            `json:"hybridEnabled"`
-	CBSRate              float64         `json:"cbsRate"`
-	IBSRate              float64         `json:"ibsRate"`
-	ReducedDasRate       float64         `json:"reducedDasRate"`
-	InputCreditPercent   float64         `json:"inputCreditPercent"`
+	CBSRate              BasisPoints     `json:"cbsRate"`
+	IBSRate              BasisPoints     `json:"ibsRate"`
+	ReducedDasRate       BasisPoints     `json:"reducedDasRate"`
+	InputCreditPercent   BasisPoints     `json:"inputCreditPercent"`
 	NCM                  string          `json:"ncm"`
 	NCMReduction         NCMReduction    `json:"ncmReduction"`
-	FailureRate          float64         `json:"failureRate"`
+	FailureRate          BasisPoints     `json:"failureRate"`
 	Channel              ChannelSnapshot `json:"channel"`
 }
 
 // EffectiveCBIRates aplica a redução de NCM às alíquotas de CBS/IBS.
-func (p PricingSnapshot) EffectiveCBIRates() (cbs, ibs float64) {
+func (p PricingSnapshot) EffectiveCBIRates() (cbs, ibs BasisPoints) {
 	factor := ncmFactor(p.NCMReduction)
-	return p.CBSRate * factor, p.IBSRate * factor
+	return ScaleBP(p.CBSRate, factor), ScaleBP(p.IBSRate, factor)
 }
 
-func ncmFactor(r NCMReduction) float64 {
+func ncmFactor(r NCMReduction) BasisPoints {
 	switch r {
 	case NCMReduced60:
-		return 0.40
+		return 4000
 	case NCMExempt:
 		return 0
 	default:
-		return 1
+		return 10000
 	}
 }
 

@@ -165,7 +165,7 @@ export function ReorderProductionColumns(ids: number[] | null): $CancellableProm
 /**
  * ReverseQuote calcula quanto sobra ao praticar o preço do concorrente.
  */
-export function ReverseQuote(quoteID: number, channelID: number, competitorPrice: number): $CancellablePromise<domain$0.ReverseResult> {
+export function ReverseQuote(quoteID: number, channelID: number, competitorPrice: domain$0.Cents): $CancellablePromise<domain$0.ReverseResult> {
     return $Call.ByID(837735730, quoteID, channelID, competitorPrice);
 }
 

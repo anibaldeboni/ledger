@@ -199,7 +199,7 @@ func (s *LedgerService) DeleteSalesChannel(id int64) error {
 // --- Simulador reverso ---------------------------------------------------------
 
 // ReverseQuote calcula quanto sobra ao praticar o preço do concorrente.
-func (s *LedgerService) ReverseQuote(quoteID int64, channelID int64, competitorPrice float64) (domain.ReverseResult, error) {
+func (s *LedgerService) ReverseQuote(quoteID int64, channelID int64, competitorPrice domain.Cents) (domain.ReverseResult, error) {
 	quote, err := s.store.GetQuote(quoteID)
 	if err != nil {
 		return domain.ReverseResult{}, err

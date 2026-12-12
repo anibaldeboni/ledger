@@ -10,6 +10,10 @@ import (
 	"ledger/internal/domain"
 )
 
+func cents(v float64) domain.Cents { return domain.Cents(math.Round(v * 100)) }
+
+func bp(v float64) domain.BasisPoints { return domain.BasisPoints(math.Round(v * 100)) }
+
 func TestFiscalProfileRoundTrip(t *testing.T) {
 	s := newTestStore(t)
 
@@ -21,20 +25,20 @@ func TestFiscalProfileRoundTrip(t *testing.T) {
 		t.Fatalf("perfil inicial deveria ser zero: %+v", empty)
 	}
 
-	rate := domain.FiscalRate{Name: "Anexo II — Indústria", Rate: 0.045}
+	rate := domain.FiscalRate{Name: "Anexo II — Indústria", Rate: bp(4.5)}
 	if err := s.SaveFiscalRate(&rate); err != nil {
 		t.Fatal(err)
 	}
 
 	profile := domain.FiscalProfile{
 		Regime:               domain.RegimeSimples,
-		DasMonthlyMEI:        76,
+		DasMonthlyMEI:        cents(76),
 		ProductiveHoursMonth: 160,
 		HybridEnabled:        true,
-		CBSRate:              0.09,
-		IBSRate:              0.05,
-		ReducedDasRate:       0.01,
-		InputCreditPercent:   0.10,
+		CBSRate:              bp(9),
+		IBSRate:              bp(5),
+		ReducedDasRate:       bp(1),
+		InputCreditPercent:   bp(10),
 		DefaultFiscalRateID:  rate.ID,
 	}
 	if err := s.SaveFiscalProfile(&profile); err != nil {
@@ -53,7 +57,7 @@ func TestFiscalProfileRoundTrip(t *testing.T) {
 func TestFiscalRatesCRUDAndDefaultClear(t *testing.T) {
 	s := newTestStore(t)
 
-	rate := domain.FiscalRate{Name: "Anexo II — Indústria", Rate: 0.045}
+	rate := domain.FiscalRate{Name: "Anexo II — Indústria", Rate: bp(4.5)}
 	if err := s.SaveFiscalRate(&rate); err != nil {
 		t.Fatal(err)
 	}
@@ -74,12 +78,12 @@ func TestFiscalRatesCRUDAndDefaultClear(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rate.Rate = 0.05
+	rate.Rate = bp(5)
 	if err := s.SaveFiscalRate(&rate); err != nil {
 		t.Fatal(err)
 	}
 	list, _ = s.ListFiscalRates()
-	if list[0].Rate != 0.05 {
+	if list[0].Rate != bp(5) {
 		t.Fatalf("alíquota atualizada = %v, want 0.05", list[0].Rate)
 	}
 
@@ -117,12 +121,12 @@ func TestSalesChannelsRoundTripAndTiers(t *testing.T) {
 
 	channel := domain.SalesChannel{
 		Name:              "Canal de teste",
-		CommissionPercent: 0.10,
-		FixedFee:          2,
-		SellerFreight:     1,
+		CommissionPercent: bp(10),
+		FixedFee:          cents(2),
+		SellerFreight:     cents(1),
 		Tiers: []domain.SalesChannelTier{
-			{Threshold: 50, FixedFee: 1, SellerFreight: 5},
-			{Threshold: 20, FixedFee: 0, SellerFreight: 3},
+			{Threshold: cents(50), FixedFee: cents(1), SellerFreight: cents(5)},
+			{Threshold: cents(20), FixedFee: 0, SellerFreight: cents(3)},
 		},
 	}
 	if err := s.SaveSalesChannel(&channel); err != nil {
@@ -131,7 +135,7 @@ func TestSalesChannelsRoundTripAndTiers(t *testing.T) {
 	if channel.ID == 0 {
 		t.Fatal("SaveSalesChannel deveria atribuir ID")
 	}
-	if len(channel.Tiers) != 2 || channel.Tiers[0].Threshold != 20 || channel.Tiers[1].Threshold != 50 {
+	if len(channel.Tiers) != 2 || channel.Tiers[0].Threshold != cents(20) || channel.Tiers[1].Threshold != cents(50) {
 		t.Fatalf("faixas deveriam ser ordenadas: %+v", channel.Tiers)
 	}
 
@@ -149,7 +153,7 @@ func TestSalesChannelsRoundTripAndTiers(t *testing.T) {
 	if found == nil {
 		t.Fatal("canal salvo não apareceu na listagem")
 	}
-	if len(found.Tiers) != 2 || found.Tiers[0].Threshold != 20 || found.Tiers[1].SellerFreight != 5 {
+	if len(found.Tiers) != 2 || found.Tiers[0].Threshold != cents(20) || found.Tiers[1].SellerFreight != cents(5) {
 		t.Fatalf("faixas divergentes após round-trip: %+v", found.Tiers)
 	}
 
@@ -177,7 +181,7 @@ func TestSalesChannelsRoundTripAndTiers(t *testing.T) {
 func TestPrinterMaintenanceRoundTrip(t *testing.T) {
 	s := newTestStore(t)
 	printer := domainPrinter()
-	printer.MaintenancePerHour = 1.20
+	printer.MaintenancePerHour = cents(1.20)
 	if err := s.SavePrinter(&printer); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +189,7 @@ func TestPrinterMaintenanceRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 1 || list[0].MaintenancePerHour != 1.20 {
+	if len(list) != 1 || list[0].MaintenancePerHour != cents(1.20) {
 		t.Fatalf("manutenção da impressora não persistiu: %+v", list)
 	}
 }
@@ -211,20 +215,20 @@ func TestQuotePricingSnapshotRoundTrip(t *testing.T) {
 	}
 
 	channel := domain.SalesChannel{
-		ID: 10, Name: "Shopee", CommissionPercent: 0.14, FixedFee: 4,
-		Tiers: []domain.SalesChannelTier{{Threshold: 79, FixedFee: 0, SellerFreight: 20}},
+		ID: 10, Name: "Shopee", CommissionPercent: bp(14), FixedFee: cents(4),
+		Tiers: []domain.SalesChannelTier{{Threshold: cents(79), FixedFee: 0, SellerFreight: cents(20)}},
 	}
 	quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-	quote.MarginPercent = 25
+	quote.MarginPercent = bp(25)
 	quote.Pricing = domain.PricingSnapshot{
 		TaxesEnabled:         true,
 		Regime:               domain.RegimeMEI,
 		FiscalRateID:         1,
 		FiscalRateName:       "Anexo II — Indústria",
-		FiscalRate:           0.045,
-		DasMonthlyMEI:        76,
+		FiscalRate:           bp(4.5),
+		DasMonthlyMEI:        cents(76),
 		ProductiveHoursMonth: 160,
-		FailureRate:          0.05,
+		FailureRate:          bp(5),
 		NCM:                  "3926.90.90",
 		NCMReduction:         domain.NCMStandard,
 		Channel:              channel.Snapshot(),
@@ -233,7 +237,7 @@ func TestQuotePricingSnapshotRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if quote.FinalPrice <= 0 {
-		t.Fatalf("preço final deveria ser calculado, obtido %.2f", quote.FinalPrice)
+		t.Fatalf("preço final deveria ser calculado, obtido %v", quote.FinalPrice)
 	}
 
 	got, err := s.GetQuote(quote.ID)
@@ -242,16 +246,16 @@ func TestQuotePricingSnapshotRoundTrip(t *testing.T) {
 	}
 	if got.Pricing.TaxesEnabled != true ||
 		got.Pricing.Regime != domain.RegimeMEI ||
-		got.Pricing.DasMonthlyMEI != 76 ||
-		got.Pricing.FailureRate != 0.05 ||
+		got.Pricing.DasMonthlyMEI != cents(76) ||
+		got.Pricing.FailureRate != bp(5) ||
 		got.Pricing.NCM != "3926.90.90" ||
 		got.Pricing.Channel.Name != "Shopee" ||
 		len(got.Pricing.Channel.Tiers) != 1 ||
-		got.Pricing.Channel.Tiers[0].Threshold != 79 {
+		got.Pricing.Channel.Tiers[0].Threshold != cents(79) {
 		t.Fatalf("snapshot do orçamento divergente: %+v", got.Pricing)
 	}
 	if got.FinalPrice != quote.FinalPrice || got.MarginPercent != quote.MarginPercent {
-		t.Fatalf("preço/margem divergentes: got %.4f/%.4f want %.4f/%.4f",
+		t.Fatalf("preço/margem divergentes: got %v/%v want %v/%v",
 			got.FinalPrice, got.MarginPercent, quote.FinalPrice, quote.MarginPercent)
 	}
 }
@@ -313,8 +317,8 @@ func TestSaveQuoteBlocksDenominator(t *testing.T) {
 	}
 
 	quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-	quote.MarginPercent = 90
-	quote.Pricing.Channel = domain.SalesChannel{Name: "Canal", CommissionPercent: 0.14}.Snapshot()
+	quote.MarginPercent = bp(90)
+	quote.Pricing.Channel = domain.SalesChannel{Name: "Canal", CommissionPercent: bp(14)}.Snapshot()
 	err := s.SaveQuote(&quote)
 	if err == nil || !strings.Contains(err.Error(), domain.DenominatorError) {
 		t.Fatalf("erro: esperado %q, obtido %v", domain.DenominatorError, err)
@@ -362,7 +366,7 @@ func TestQuoteComparisonUsesSelectedChannelSnapshot(t *testing.T) {
 	shopee := channels[shopeeIndex]
 
 	quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-	quote.MarginPercent = 25
+	quote.MarginPercent = bp(25)
 	quote.Pricing.Channel = shopee.Snapshot()
 	if err := s.SaveQuote(&quote); err != nil {
 		t.Fatal(err)
@@ -371,7 +375,7 @@ func TestQuoteComparisonUsesSelectedChannelSnapshot(t *testing.T) {
 
 	// O canal atual ganha uma faixa que mudaria o preço; o orçamento salvo
 	// precisa continuar usando o snapshot do canal selecionado.
-	channels[shopeeIndex].Tiers = []domain.SalesChannelTier{{Threshold: 1, FixedFee: 0, SellerFreight: 20}}
+	channels[shopeeIndex].Tiers = []domain.SalesChannelTier{{Threshold: cents(1), FixedFee: 0, SellerFreight: cents(20)}}
 	if err := s.SaveSalesChannel(&channels[shopeeIndex]); err != nil {
 		t.Fatal(err)
 	}
@@ -384,8 +388,8 @@ func TestQuoteComparisonUsesSelectedChannelSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if math.Abs(costs.Selected.FinalPrice-savedPrice) > 1e-9 {
-		t.Fatalf("preço do snapshot mudou: %.6f != %.6f", costs.Selected.FinalPrice, savedPrice)
+	if costs.Selected.FinalPrice != savedPrice {
+		t.Fatalf("preço do snapshot mudou: %v != %v", costs.Selected.FinalPrice, savedPrice)
 	}
 	var comparison *domain.ChannelCosts
 	for i := range costs.Channels {
@@ -397,11 +401,11 @@ func TestQuoteComparisonUsesSelectedChannelSnapshot(t *testing.T) {
 	if comparison == nil {
 		t.Fatal("canal selecionado não apareceu na comparação")
 	}
-	if comparison.FixedFee != 4 || comparison.Freight != 0 {
-		t.Fatalf("comparação deveria usar o snapshot do canal: fixa=%.2f frete=%.2f", comparison.FixedFee, comparison.Freight)
+	if comparison.FixedFee != cents(4) || comparison.Freight != 0 {
+		t.Fatalf("comparação deveria usar o snapshot do canal: fixa=%v frete=%v", comparison.FixedFee, comparison.Freight)
 	}
-	if math.Abs(comparison.Profit-costs.Selected.Profit) > 1e-9 {
-		t.Fatalf("lucro da comparação difere do selecionado: %.6f != %.6f", comparison.Profit, costs.Selected.Profit)
+	if comparison.Profit != costs.Selected.Profit {
+		t.Fatalf("lucro da comparação difere do selecionado: %v != %v", comparison.Profit, costs.Selected.Profit)
 	}
 
 	// Um orçamento novo com o canal atual usa a faixa normalmente.
@@ -412,8 +416,8 @@ func TestQuoteComparisonUsesSelectedChannelSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if currentCosts.Selected.FixedFee != 0 || currentCosts.Selected.Freight != 20 {
-		t.Fatalf("canal atual deveria aplicar a faixa: fixa=%.2f frete=%.2f", currentCosts.Selected.FixedFee, currentCosts.Selected.Freight)
+	if currentCosts.Selected.FixedFee != 0 || currentCosts.Selected.Freight != cents(20) {
+		t.Fatalf("canal atual deveria aplicar a faixa: fixa=%v frete=%v", currentCosts.Selected.FixedFee, currentCosts.Selected.Freight)
 	}
 }
 
@@ -440,7 +444,7 @@ func TestQuoteSnapshotKeepsFailureRateForTaxesOffDirect(t *testing.T) {
 	q := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
 	q.Pricing = domain.PricingSnapshot{
 		TaxesEnabled: false,
-		FailureRate:  0.05,
+		FailureRate:  bp(5),
 		Channel:      domain.ChannelSnapshot{ID: 0, Name: "Venda direta"},
 	}
 	if err := s.SaveQuote(&q); err != nil {
@@ -450,7 +454,7 @@ func TestQuoteSnapshotKeepsFailureRateForTaxesOffDirect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Pricing.FailureRate != 0.05 || got.Pricing.Channel.Name != "Venda direta" {
+	if got.Pricing.FailureRate != bp(5) || got.Pricing.Channel.Name != "Venda direta" {
 		t.Fatalf("snapshot taxes-off/direto não persistiu: %+v", got.Pricing)
 	}
 }

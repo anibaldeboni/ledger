@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -88,7 +89,9 @@ func Filaments(spools []Spool) []domain.Filament {
 		// shortcut: sem peso do spool não dá para converter → 0, usuário edita no cadastro
 		price := first(sp.Price, sp.Filament.Price)
 		if weight := sp.Filament.Weight; price != nil && weight != nil && *weight > 0 {
-			f.PricePerKg = *price * 1000 / *weight
+			priceCents := int64(math.Round(*price * 100))
+			weightMilligrams := int64(math.Round(*weight * 1000))
+			f.PricePerKg = domain.Cents(domain.RoundDiv(priceCents*1_000_000, weightMilligrams))
 		}
 		out = append(out, f)
 	}

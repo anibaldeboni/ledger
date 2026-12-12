@@ -5,30 +5,30 @@ import "errors"
 // ReverseInput reúne os dados do simulador reverso.
 type ReverseInput struct {
 	QuoteName          string
-	QuoteFinalPrice    float64
-	QuoteMarginPercent float64
+	QuoteFinalPrice    Cents
+	QuoteMarginPercent BasisPoints
 	Pricing            PricingSnapshot
 	Channel            ChannelSnapshot
-	CompetitorPrice    float64
+	CompetitorPrice    Cents
 }
 
 // ReverseResult é o resultado do simulador reverso.
 type ReverseResult struct {
-	QuoteName         string    `json:"quoteName"`
-	Regime            TaxRegime `json:"regime"`
-	TaxesEnabled      bool      `json:"taxesEnabled"`
-	ProductionCost    float64   `json:"productionCost"`
-	Commission        float64   `json:"commission"`
-	FixedFee          float64   `json:"fixedFee"`
-	Freight           float64   `json:"freight"`
-	Das               float64   `json:"das"`
-	Taxes             float64   `json:"taxes"`
-	Profit            float64   `json:"profit"`
-	RealMarginPercent float64   `json:"realMarginPercent"`
-	FinalPrice        float64   `json:"finalPrice"`
-	FixedFeePercent   float64   `json:"fixedFeePercent"`
-	FixedFeeWarning   bool      `json:"fixedFeeWarning"`
-	Loss              bool      `json:"loss"`
+	QuoteName         string      `json:"quoteName"`
+	Regime            TaxRegime   `json:"regime"`
+	TaxesEnabled      bool        `json:"taxesEnabled"`
+	ProductionCost    Cents       `json:"productionCost"`
+	Commission        Cents       `json:"commission"`
+	FixedFee          Cents       `json:"fixedFee"`
+	Freight           Cents       `json:"freight"`
+	Das               Cents       `json:"das"`
+	Taxes             Cents       `json:"taxes"`
+	Profit            Cents       `json:"profit"`
+	RealMarginPercent BasisPoints `json:"realMarginPercent"`
+	FinalPrice        Cents       `json:"finalPrice"`
+	FixedFeePercent   BasisPoints `json:"fixedFeePercent"`
+	FixedFeeWarning   bool        `json:"fixedFeeWarning"`
+	Loss              bool        `json:"loss"`
 }
 
 // Reverse reconstrói o C3D a partir do preço/margem salvos e calcula o lucro
@@ -46,39 +46,39 @@ func Reverse(in ReverseInput) (ReverseResult, error) {
 		return ReverseResult{}, errors.New(ReverseHybridError)
 	}
 
-	margin := in.QuoteMarginPercent / 100
 	quotePrice := in.QuoteFinalPrice
 	quoteFee, quoteFreight, _ := resolveChannel(p.Channel, quotePrice)
-	quoteCommission := quotePrice * p.Channel.CommissionPercent
+	quoteCommission := ApplyBP(quotePrice, p.Channel.CommissionPercent)
 
-	var quoteDas float64
+	var quoteDas Cents
 	if p.TaxesEnabled && p.Regime == RegimeSimples {
-		quoteDas = quotePrice * p.FiscalRate
+		quoteDas = ApplyBP(quotePrice, p.FiscalRate)
 	}
+	quoteProfit := ApplyBP(quotePrice, in.QuoteMarginPercent)
 
 	// C3D = PV − comissão − DAS − taxa fixa − frete − lucro.
-	cost := quotePrice - quoteCommission - quoteDas - quoteFee - quoteFreight - quotePrice*margin
+	cost := quotePrice - quoteCommission - quoteDas - quoteFee - quoteFreight - quoteProfit
 	if cost < 0 {
 		return ReverseResult{}, errors.New(ReverseNegativeCostError)
 	}
 
 	fee, freight, _ := resolveChannel(in.Channel, in.CompetitorPrice)
-	commission := in.CompetitorPrice * in.Channel.CommissionPercent
+	commission := ApplyBP(in.CompetitorPrice, in.Channel.CommissionPercent)
 
-	var das float64
+	var das Cents
 	if p.TaxesEnabled && p.Regime == RegimeSimples {
-		das = in.CompetitorPrice * p.FiscalRate
+		das = ApplyBP(in.CompetitorPrice, p.FiscalRate)
 	}
 	taxes := das
 
 	profit := in.CompetitorPrice - cost - fee - freight - commission - taxes
-	realMargin := 0.0
+	realMargin := BasisPoints(0)
 	if in.CompetitorPrice > 0 {
-		realMargin = profit / in.CompetitorPrice * 100
+		realMargin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(in.CompetitorPrice)))
 	}
-	fixedFeePercent := 0.0
+	fixedFeePercent := BasisPoints(0)
 	if in.CompetitorPrice > 0 {
-		fixedFeePercent = fee / in.CompetitorPrice * 100
+		fixedFeePercent = BasisPoints(RoundDiv(int64(fee)*BasisPointsScale, int64(in.CompetitorPrice)))
 	}
 
 	return ReverseResult{
@@ -95,7 +95,7 @@ func Reverse(in ReverseInput) (ReverseResult, error) {
 		RealMarginPercent: realMargin,
 		FinalPrice:        in.CompetitorPrice,
 		FixedFeePercent:   fixedFeePercent,
-		FixedFeeWarning:   fixedFeePercent > 30,
+		FixedFeeWarning:   fixedFeePercent > 3000,
 		Loss:              profit <= 0,
 	}, nil
 }

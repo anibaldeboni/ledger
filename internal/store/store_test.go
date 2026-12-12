@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,11 +54,11 @@ func TestOpenMigratesExistingDatabaseWithoutLosingData(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 
 	var name string
-	var purchasePrice float64
+	var purchasePrice int64
 	if err := s.db.QueryRow(`SELECT name, purchase_price FROM printers WHERE id = 1`).Scan(&name, &purchasePrice); err != nil {
 		t.Fatal(err)
 	}
-	if name != "Impressora existente" || purchasePrice != 123.45 {
+	if name != "Impressora existente" || purchasePrice != 12345 {
 		t.Fatalf("migration altered existing data: name=%q purchase_price=%v", name, purchasePrice)
 	}
 
@@ -65,8 +66,8 @@ func TestOpenMigratesExistingDatabaseWithoutLosingData(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT version FROM schema_migrations`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 9 {
-		t.Fatalf("migration version = %d, want 9", version)
+	if version != 10 {
+		t.Fatalf("migration version = %d, want 10", version)
 	}
 }
 
@@ -123,7 +124,7 @@ func TestOpenMigratesExistingDatabaseToWALTransparently(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = legacyDB.Exec(`
-		CREATE TABLE printers (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+		CREATE TABLE printers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, purchase_price REAL NOT NULL DEFAULT 0, resale_price REAL NOT NULL DEFAULT 0, lifespan_hours REAL NOT NULL DEFAULT 0, power_watts REAL NOT NULL DEFAULT 0);
 		INSERT INTO printers (id, name) VALUES (1, 'Impressora legada');
 	`)
 	if err != nil {
@@ -284,7 +285,7 @@ func TestQuoteRoundTrip(t *testing.T) {
 		t.Fatal("SaveQuote deveria atribuir um ID")
 	}
 	if q.FinalPrice <= 0 {
-		t.Fatalf("FinalPrice deveria ser calculado ao salvar, obtido %.2f", q.FinalPrice)
+		t.Fatalf("FinalPrice deveria ser calculado ao salvar, obtido %v", q.FinalPrice)
 	}
 
 	got, err := s.GetQuote(q.ID)
@@ -450,10 +451,10 @@ func TestSaveQuoteUsesAdjustedSalePriceAndRecalculatesMargin(t *testing.T) {
 	tests := []struct {
 		name        string
 		priceFactor float64
-		wantMargin  float64
+		wantMargin  domain.BasisPoints
 	}{
-		{name: "sale above cost", priceFactor: 2, wantMargin: 50},
-		{name: "sale below cost", priceFactor: 0.5, wantMargin: -100},
+		{name: "sale above cost", priceFactor: 2, wantMargin: bp(50)},
+		{name: "sale below cost", priceFactor: 0.5, wantMargin: bp(-99.5)},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -476,12 +477,12 @@ func TestSaveQuoteUsesAdjustedSalePriceAndRecalculatesMargin(t *testing.T) {
 			}
 
 			quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-			quote.MarginPercent = 20
+			quote.MarginPercent = bp(20)
 			costs, err := s.CalculateQuote(&quote)
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantPrice := costs.ProductionCost * tc.priceFactor
+			wantPrice := domain.Cents(math.Round(float64(costs.ProductionCost) * tc.priceFactor))
 			quote.FinalPrice = wantPrice
 
 			if err := s.SaveQuote(&quote); err != nil {
@@ -494,7 +495,7 @@ func TestSaveQuoteUsesAdjustedSalePriceAndRecalculatesMargin(t *testing.T) {
 			if got.FinalPrice != wantPrice {
 				t.Errorf("saved price = %v, want adjusted sale price %v", got.FinalPrice, wantPrice)
 			}
-			if diff := got.MarginPercent - tc.wantMargin; diff < -1e-9 || diff > 1e-9 {
+			if got.MarginPercent != tc.wantMargin {
 				t.Errorf("saved margin = %v, want %v", got.MarginPercent, tc.wantMargin)
 			}
 			quotes, err := s.ListQuotes()
@@ -541,14 +542,14 @@ func TestUpsertSpoolmanFilaments(t *testing.T) {
 }
 
 func domainPrinter() domain.Printer {
-	return domain.Printer{Name: "Bambu A1", PurchasePrice: 4500, ResalePrice: 500, LifespanHours: 5000, PowerWatts: 250}
+	return domain.Printer{Name: "Bambu A1", PurchasePrice: cents(4500), ResalePrice: cents(500), LifespanHours: 5000, PowerWatts: 250}
 }
-func domainTariff() domain.Tariff { return domain.Tariff{Name: "Verde", KwhPrice: 0.8} }
+func domainTariff() domain.Tariff { return domain.Tariff{Name: "Verde", KwhPrice: cents(0.8)} }
 func domainFilament() domain.Filament {
-	return domain.Filament{Name: "PLA Preto", Material: "PLA", Color: "#000000", PricePerKg: 99, Source: "manual"}
+	return domain.Filament{Name: "PLA Preto", Material: "PLA", Color: "#000000", PricePerKg: cents(99), Source: "manual"}
 }
 func domainCategory() domain.CostCategory {
-	return domain.CostCategory{Name: "Mão de Obra", DefaultValue: 2}
+	return domain.CostCategory{Name: "Mão de Obra", DefaultValue: cents(2)}
 }
 
 func domainQuote(printerID, tariffID, filamentID, categoryID int64) domain.Quote {
@@ -556,9 +557,9 @@ func domainQuote(printerID, tariffID, filamentID, categoryID int64) domain.Quote
 		Name:          "Teste",
 		PrinterID:     printerID,
 		TariffID:      tariffID,
-		MarginPercent: 50,
+		MarginPercent: bp(50),
 		Filaments:     []domain.QuoteFilament{{FilamentID: filamentID, PrintTimeHours: 1, WeightG: 10}},
-		FixedCosts:    []domain.QuoteFixedCost{{CategoryID: categoryID, Value: 2}},
+		FixedCosts:    []domain.QuoteFixedCost{{CategoryID: categoryID, Value: cents(2)}},
 	}
 }
 

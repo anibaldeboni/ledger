@@ -1,25 +1,20 @@
-// Formatação e parse numérico pt-BR (aceita vírgula decimal nos inputs).
+import { formatBasisPoints, formatCents, type BasisPoints, type Cents } from "./money.ts";
+
+// Parse para quantidades físicas (horas, watts, peso). Dinheiro usa os
+// componentes CurrencyInput/PercentInput e o estado inteiro de money.ts.
 export function parseNum(s: string): number | null {
   const t = s.trim().replace(",", ".");
   if (t === "" || isNaN(Number(t))) return null;
   return Number(t);
 }
 
-export function brl(n: number, locale = "pt-BR"): string {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "BRL",
-    currencyDisplay: "narrowSymbol",
-  }).format(n);
+export function brl(cents: Cents, locale = "pt-BR"): string {
+  return formatCents(cents, locale);
 }
 
-/** Percentual a partir de um decimal (0.045 → "4,50%"). */
-export function pct(n: number, locale = "pt-BR"): string {
-  return new Intl.NumberFormat(locale, {
-    style: "percent",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(n);
+/** Percentual a partir de basis points (2500 → "25,00%"). */
+export function pct(bp: BasisPoints, locale = "pt-BR"): string {
+  return formatBasisPoints(bp, locale);
 }
 
 export function num(n: number, digits = 2): string {

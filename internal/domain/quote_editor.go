@@ -8,10 +8,10 @@ type QuoteEditor struct {
 	Name          string                `json:"name"`
 	PrinterID     int64                 `json:"printerId"`
 	TariffID      int64                 `json:"tariffId"`
-	MarginPercent float64               `json:"marginPercent"`
+	MarginPercent BasisPoints           `json:"marginPercent"`
 	Filaments     []QuoteEditorFilament `json:"filaments"`
 	FixedCosts    []QuoteFixedCost      `json:"fixedCosts"`
-	FinalPrice    float64               `json:"finalPrice"`
+	FinalPrice    Cents                 `json:"finalPrice"`
 	Pricing       PricingSnapshot       `json:"pricing"`
 	CreatedAt     string                `json:"createdAt"`
 	UpdatedAt     string                `json:"updatedAt"`

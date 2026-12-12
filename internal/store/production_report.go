@@ -67,10 +67,11 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 		var orderID int64
 		var title, createdAt, completedAt string
 		var ticketID, quoteID, columnID, filamentID sql.NullInt64
-		var agreedPrice sql.NullFloat64
+		var agreedPrice sql.NullInt64
 		var quoteName, cancellationNote, filamentName sql.NullString
 		var cancelled sql.NullInt64
-		var printTime, weight, pricePerKg sql.NullFloat64
+		var printTime, weight sql.NullFloat64
+		var pricePerKg sql.NullInt64
 		if err := rows.Scan(
 			&orderID, &title, &createdAt, &completedAt,
 			&ticketID, &quoteID, &quoteName,
@@ -117,7 +118,7 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 				QuoteID:          quoteID.Int64,
 				QuoteName:        quoteName.String,
 				ColumnID:         columnID.Int64,
-				AgreedPrice:      agreedPrice.Float64,
+				AgreedPrice:      domain.Cents(agreedPrice.Int64),
 				Cancelled:        cancelled.Int64 != 0,
 				CancellationNote: cancellationNote.String,
 				Filaments:        []domain.ProductionFilamentUsage{},
@@ -138,8 +139,8 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 		ticket := &order.Tickets[location.ticketIndex]
 		ticket.EstimatedPrintHours += hours
 		order.EstimatedPrintHours += hours
-		addProductionFilament(&ticket.Filaments, ticketFilamentPositions[ticketID.Int64], filamentID.Int64, filamentName.String, hours, grams, pricePerKg.Float64)
-		addProductionFilament(&order.Filaments, orderFilamentPositions[orderID], filamentID.Int64, filamentName.String, hours, grams, pricePerKg.Float64)
+		addProductionFilament(&ticket.Filaments, ticketFilamentPositions[ticketID.Int64], filamentID.Int64, filamentName.String, hours, grams, domain.Cents(pricePerKg.Int64))
+		addProductionFilament(&order.Filaments, orderFilamentPositions[orderID], filamentID.Int64, filamentName.String, hours, grams, domain.Cents(pricePerKg.Int64))
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
@@ -224,7 +225,7 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 	return report, nil
 }
 
-func addProductionFilament(usages *[]domain.ProductionFilamentUsage, positions map[int64]int, id int64, name string, hours, grams, pricePerKg float64) {
+func addProductionFilament(usages *[]domain.ProductionFilamentUsage, positions map[int64]int, id int64, name string, hours, grams float64, pricePerKg domain.Cents) {
 	if position, ok := positions[id]; ok {
 		(*usages)[position].PrintTimeHours += hours
 		(*usages)[position].WeightG += grams

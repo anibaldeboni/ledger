@@ -7,12 +7,14 @@ import (
 
 const (
 	maxTierIterations = 10
-	tierEpsilon       = 1e-9
+	// moneyScale keeps fractional cents during production-cost math and rounds
+	// to Cents only when a value is exposed or used in a fee comparison.
+	moneyScale int64 = 10000
 )
 
 // FilamentUsage é um filamento usado no cálculo: preço, peso e tempo.
 type FilamentUsage struct {
-	PricePerKg float64 // R$/kg
+	PricePerKg Cents   // centavos por kg
 	WeightG    float64 // gramas
 	TimeHours  float64 // horas
 }
@@ -20,73 +22,74 @@ type FilamentUsage struct {
 // FixedCost é um custo fixo aplicado ao cálculo (acabamento/embalagem).
 type FixedCost struct {
 	CategoryName string
-	Value        float64
+	Value        Cents
 }
 
 // CalcInput reúne as entradas do cálculo de um orçamento.
 type CalcInput struct {
 	PrinterPowerW      float64
-	PrinterPurchase    float64
-	PrinterResale      float64
+	PrinterPurchase    Cents
+	PrinterResale      Cents
 	LifespanHours      float64
-	MaintenancePerHour float64
-	KwhPrice           float64
+	MaintenancePerHour Cents
+	KwhPrice           Cents
 	Filaments          []FilamentUsage
 	FixedCosts         []FixedCost
-	MarginPercent      float64
-	FinalPrice         float64 // > 0 calcula o detalhamento nesse preço (margem inversa)
+	MarginPercent      BasisPoints
+	FinalPrice         Cents // > 0 calcula o detalhamento nesse preço (margem inversa)
 	Pricing            PricingSnapshot
 	AvailableChannels  []ChannelSnapshot
 }
 
 // Costs é o detalhamento de custos e preço do orçamento.
 type Costs struct {
-	Filament          float64        `json:"filament"`
-	Energy            float64        `json:"energy"`
-	Amortization      float64        `json:"amortization"`
-	Maintenance       float64        `json:"maintenance"`
-	Extras            float64        `json:"extras"`
-	Failure           float64        `json:"failure"`
-	MEIDas            float64        `json:"meiDas"`
-	ProductionCost    float64        `json:"productionCost"`
-	Credit            float64        `json:"credit"`
-	NetProductionCost float64        `json:"netProductionCost"`
+	Filament          Cents          `json:"filament"`
+	Energy            Cents          `json:"energy"`
+	Amortization      Cents          `json:"amortization"`
+	Maintenance       Cents          `json:"maintenance"`
+	Extras            Cents          `json:"extras"`
+	Failure           Cents          `json:"failure"`
+	MEIDas            Cents          `json:"meiDas"`
+	ProductionCost    Cents          `json:"productionCost"`
+	Credit            Cents          `json:"credit"`
+	NetProductionCost Cents          `json:"netProductionCost"`
 	Selected          ChannelCosts   `json:"selected"`
 	Channels          []ChannelCosts `json:"channels"`
 }
 
 // ChannelCosts é o resultado de um canal de venda.
 type ChannelCosts struct {
-	ID                int64    `json:"id"`
-	Name              string   `json:"name"`
-	Commission        float64  `json:"commission"`
-	FixedFee          float64  `json:"fixedFee"`
-	Freight           float64  `json:"freight"`
-	Das               float64  `json:"das"`
-	CBS               float64  `json:"cbs"`
-	IBS               float64  `json:"ibs"`
-	Taxes             float64  `json:"taxes"`
-	Profit            float64  `json:"profit"`
-	FinalPrice        float64  `json:"finalPrice"`
-	MarginPercent     float64  `json:"marginPercent"`
-	RealMarginPercent float64  `json:"realMarginPercent"`
-	FixedFeePercent   float64  `json:"fixedFeePercent"`
-	FixedFeeWarning   bool     `json:"fixedFeeWarning"`
-	TierThreshold     *float64 `json:"tierThreshold,omitempty"`
-	Error             string   `json:"error"`
+	ID                int64       `json:"id"`
+	Name              string      `json:"name"`
+	Commission        Cents       `json:"commission"`
+	FixedFee          Cents       `json:"fixedFee"`
+	Freight           Cents       `json:"freight"`
+	Das               Cents       `json:"das"`
+	CBS               Cents       `json:"cbs"`
+	IBS               Cents       `json:"ibs"`
+	Taxes             Cents       `json:"taxes"`
+	Profit            Cents       `json:"profit"`
+	FinalPrice        Cents       `json:"finalPrice"`
+	MarginPercent     BasisPoints `json:"marginPercent"`
+	RealMarginPercent BasisPoints `json:"realMarginPercent"`
+	FixedFeePercent   BasisPoints `json:"fixedFeePercent"`
+	FixedFeeWarning   bool        `json:"fixedFeeWarning"`
+	TierThreshold     *Cents      `json:"tierThreshold,omitempty"`
+	Error             string      `json:"error"`
 }
 
 type productionResult struct {
-	filament          float64
-	energy            float64
-	amortization      float64
-	maintenance       float64
-	extras            float64
-	failure           float64
-	meiDas            float64
-	productionCost    float64
-	credit            float64
-	netProductionCost float64
+	filament          Cents
+	energy            Cents
+	amortization      Cents
+	maintenance       Cents
+	extras            Cents
+	failure           Cents
+	meiDas            Cents
+	productionCost    Cents
+	credit            Cents
+	netProductionCost Cents
+	netMicro          int64
 }
 
 // Calculate avalia as regras de custo de produção, impostos e canais de venda.
@@ -130,68 +133,100 @@ func Calculate(in CalcInput) Costs {
 	return costs
 }
 
+func secondsFromHours(hours float64) int64 {
+	if hours <= 0 || math.IsNaN(hours) || math.IsInf(hours, 0) {
+		return 0
+	}
+	return int64(math.Round(hours * 3600))
+}
+
+func gramsToMilligrams(grams float64) int64 {
+	if grams <= 0 || math.IsNaN(grams) || math.IsInf(grams, 0) {
+		return 0
+	}
+	return int64(math.Round(grams * 1000))
+}
+
+func wattsToMilliwatts(watts float64) int64 {
+	if watts <= 0 || math.IsNaN(watts) || math.IsInf(watts, 0) {
+		return 0
+	}
+	return int64(math.Round(watts * 1000))
+}
+
+func microToCents(micro int64) Cents {
+	return Cents(RoundDiv(micro, moneyScale))
+}
+
 func productionCosts(in CalcInput) productionResult {
-	var material, totalTime float64
+	var materialMicro, totalSeconds int64
 	for _, f := range in.Filaments {
-		material += (f.PricePerKg / 1000.0) * f.WeightG
-		totalTime += f.TimeHours
+		milligrams := gramsToMilligrams(f.WeightG)
+		materialMicro += int64(f.PricePerKg) * milligrams * moneyScale / 1_000_000
+		totalSeconds += secondsFromHours(f.TimeHours)
 	}
 
-	energy := (in.PrinterPowerW * totalTime) / 1000.0 * in.KwhPrice
+	milliwatts := wattsToMilliwatts(in.PrinterPowerW)
+	energyMicro := MulDiv(milliwatts*totalSeconds, int64(in.KwhPrice)*moneyScale, 3_600_000_000)
 
-	var amortization float64
-	if netLoss := in.PrinterPurchase - in.PrinterResale; netLoss > 0 && in.LifespanHours > 0 {
-		amortization = (netLoss / in.LifespanHours) * totalTime
+	var amortizationMicro int64
+	if netLoss := int64(in.PrinterPurchase) - int64(in.PrinterResale); netLoss > 0 {
+		if lifespanSeconds := secondsFromHours(in.LifespanHours); lifespanSeconds > 0 {
+			amortizationMicro = MulDiv(netLoss*totalSeconds, moneyScale, lifespanSeconds)
+		}
 	}
 
-	maintenance := in.MaintenancePerHour * totalTime
+	maintenanceMicro := MulDiv(int64(in.MaintenancePerHour)*totalSeconds, moneyScale, 3600)
 
-	failureRate := in.Pricing.FailureRate
+	failureRate := int64(in.Pricing.FailureRate)
 	if failureRate < 0 {
 		failureRate = 0
 	}
-	failure := (material + energy + amortization + maintenance) * failureRate
+	failureMicro := MulDiv(materialMicro+energyMicro+amortizationMicro+maintenanceMicro, failureRate, BasisPointsScale)
 
-	var extras float64
+	var extrasMicro int64
 	for _, fc := range in.FixedCosts {
-		extras += fc.Value
+		extrasMicro += int64(fc.Value) * moneyScale
 	}
 
-	var meiDas float64
-	if in.Pricing.TaxesEnabled && in.Pricing.Regime == RegimeMEI && in.Pricing.ProductiveHoursMonth > 0 {
-		meiDas = (in.Pricing.DasMonthlyMEI / in.Pricing.ProductiveHoursMonth) * totalTime
+	var meiDasMicro int64
+	if in.Pricing.TaxesEnabled && in.Pricing.Regime == RegimeMEI {
+		if productiveSeconds := secondsFromHours(in.Pricing.ProductiveHoursMonth); productiveSeconds > 0 {
+			meiDasMicro = MulDiv(int64(in.Pricing.DasMonthlyMEI)*totalSeconds, moneyScale, productiveSeconds)
+		}
 	}
 
-	productionCost := material + energy + amortization + maintenance + failure + extras + meiDas
+	productionMicro := materialMicro + energyMicro + amortizationMicro + maintenanceMicro + failureMicro + extrasMicro + meiDasMicro
 
-	var credit float64
+	var creditMicro int64
 	if in.Pricing.TaxesEnabled && in.Pricing.Regime == RegimeSimples && in.Pricing.HybridEnabled {
-		base := material + energy
-		credit = base * in.Pricing.InputCreditPercent
-		if credit < 0 {
-			credit = 0
+		base := materialMicro + energyMicro
+		creditMicro = MulDiv(base, int64(in.Pricing.InputCreditPercent), BasisPointsScale)
+		if creditMicro < 0 {
+			creditMicro = 0
 		}
-		if credit > base {
-			credit = base
+		if creditMicro > base {
+			creditMicro = base
 		}
 	}
 
-	net := productionCost - credit
-	if net < 0 {
-		net = 0
+	netMicro := productionMicro - creditMicro
+	if netMicro < 0 {
+		netMicro = 0
 	}
 
 	return productionResult{
-		filament:          material,
-		energy:            energy,
-		amortization:      amortization,
-		maintenance:       maintenance,
-		extras:            extras,
-		failure:           failure,
-		meiDas:            meiDas,
-		productionCost:    productionCost,
-		credit:            credit,
-		netProductionCost: net,
+		filament:          microToCents(materialMicro),
+		energy:            microToCents(energyMicro),
+		amortization:      microToCents(amortizationMicro),
+		maintenance:       microToCents(maintenanceMicro),
+		extras:            microToCents(extrasMicro),
+		failure:           microToCents(failureMicro),
+		meiDas:            microToCents(meiDasMicro),
+		productionCost:    microToCents(productionMicro),
+		credit:            microToCents(creditMicro),
+		netProductionCost: microToCents(netMicro),
+		netMicro:          netMicro,
 	}
 }
 
@@ -213,7 +248,7 @@ func calculateChannel(prod productionResult, in CalcInput, channel ChannelSnapsh
 			return ChannelCosts{ID: channel.ID, Name: channel.Name, Error: DenominatorError}
 		}
 		nextFee, nextFreight, nextTier := resolveChannel(channel, price)
-		if nearlyEqual(nextFee, fee) && nearlyEqual(nextFreight, freight) {
+		if nextFee == fee && nextFreight == freight {
 			return channelResult(prod, in, channel, price, nextFee, nextFreight, nextTier)
 		}
 		fee, freight, tier = nextFee, nextFreight, nextTier
@@ -228,22 +263,22 @@ func calculateChannel(prod productionResult, in CalcInput, channel ChannelSnapsh
 	return channelResult(prod, in, channel, price, fee, freight, tier)
 }
 
-func channelResult(prod productionResult, in CalcInput, channel ChannelSnapshot, price, fee, freight float64, tier *SalesChannelTier) ChannelCosts {
+func channelResult(prod productionResult, in CalcInput, channel ChannelSnapshot, price, fee, freight Cents, tier *SalesChannelTier) ChannelCosts {
 	p := in.Pricing
-	commission := price * channel.CommissionPercent
+	commission := ApplyBP(price, channel.CommissionPercent)
 
-	var das, cbs, ibs float64
+	var das, cbs, ibs Cents
 	if p.TaxesEnabled {
 		switch p.Regime {
 		case RegimeSimples:
 			if p.HybridEnabled {
 				cRate, iRate := p.EffectiveCBIRates()
-				base := price / (1 + cRate + iRate)
-				das = base * p.ReducedDasRate
-				cbs = base * cRate
-				ibs = base * iRate
+				base := Cents(RoundDiv(int64(price)*BasisPointsScale, BasisPointsScale+int64(cRate)+int64(iRate)))
+				das = ApplyBP(base, p.ReducedDasRate)
+				cbs = ApplyBP(base, cRate)
+				ibs = ApplyBP(base, iRate)
 			} else {
-				das = price * p.FiscalRate
+				das = ApplyBP(price, p.FiscalRate)
 			}
 		}
 	}
@@ -254,20 +289,22 @@ func channelResult(prod productionResult, in CalcInput, channel ChannelSnapshot,
 	if in.FinalPrice > 0 {
 		if p.TaxesEnabled && p.Regime == RegimeSimples && p.HybridEnabled {
 			cRate, iRate := p.EffectiveCBIRates()
-			base := price / (1 + cRate + iRate)
-			margin = profit / base * 100
-		} else {
-			margin = profit / price * 100
+			base := Cents(RoundDiv(int64(price)*BasisPointsScale, BasisPointsScale+int64(cRate)+int64(iRate)))
+			if base > 0 {
+				margin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(base)))
+			}
+		} else if price > 0 {
+			margin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(price)))
 		}
 	}
 
-	realMargin := 0.0
+	realMargin := BasisPoints(0)
 	if price > 0 {
-		realMargin = profit / price * 100
+		realMargin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(price)))
 	}
-	fixedFeePercent := 0.0
+	fixedFeePercent := BasisPoints(0)
 	if price > 0 {
-		fixedFeePercent = fee / price * 100
+		fixedFeePercent = BasisPoints(RoundDiv(int64(fee)*BasisPointsScale, int64(price)))
 	}
 
 	cc := ChannelCosts{
@@ -285,7 +322,7 @@ func channelResult(prod productionResult, in CalcInput, channel ChannelSnapshot,
 		MarginPercent:     margin,
 		RealMarginPercent: realMargin,
 		FixedFeePercent:   fixedFeePercent,
-		FixedFeeWarning:   fixedFeePercent > 30,
+		FixedFeeWarning:   fixedFeePercent > 3000,
 	}
 	if tier != nil {
 		threshold := tier.Threshold
@@ -294,35 +331,40 @@ func channelResult(prod productionResult, in CalcInput, channel ChannelSnapshot,
 	return cc
 }
 
-func forwardPrice(prod productionResult, in CalcInput, channel ChannelSnapshot, fee, freight float64) (float64, bool) {
+func forwardPrice(prod productionResult, in CalcInput, channel ChannelSnapshot, fee, freight Cents) (Cents, bool) {
 	p := in.Pricing
-	margin := in.MarginPercent / 100
-	commission := channel.CommissionPercent
-	n := prod.netProductionCost + fee + freight
+	margin := int64(in.MarginPercent)
+	commission := int64(channel.CommissionPercent)
+	nMicro := prod.netMicro + (int64(fee)+int64(freight))*moneyScale
 
-	denominator := 1 - (margin + commission)
+	denominator := int64(BasisPointsScale) - margin - commission
 	if p.TaxesEnabled {
 		switch p.Regime {
 		case RegimeSimples:
 			if p.HybridEnabled {
 				cRate, iRate := p.EffectiveCBIRates()
-				denominator = 1 - (commission + (margin+p.ReducedDasRate+cRate+iRate)/(1+cRate+iRate))
+				fraction := RoundDiv((margin+int64(p.ReducedDasRate)+int64(cRate)+int64(iRate))*BasisPointsScale, BasisPointsScale+int64(cRate)+int64(iRate))
+				denominator = BasisPointsScale - commission - fraction
 			} else {
-				denominator = 1 - (margin + commission + p.FiscalRate)
+				denominator = BasisPointsScale - margin - commission - int64(p.FiscalRate)
 			}
 		}
 	}
 	if denominator <= 0 {
 		return 0, false
 	}
-	return n / denominator, true
+	price := Cents(RoundDiv(nMicro*BasisPointsScale, denominator*moneyScale))
+	if price <= 0 {
+		return 0, false
+	}
+	return price, true
 }
 
-func resolveChannel(channel ChannelSnapshot, price float64) (fee, freight float64, tier *SalesChannelTier) {
+func resolveChannel(channel ChannelSnapshot, price Cents) (fee, freight Cents, tier *SalesChannelTier) {
 	fee, freight = channel.FixedFee, channel.SellerFreight
 	for i := range channel.Tiers {
 		t := &channel.Tiers[i]
-		if price+tierEpsilon >= t.Threshold && (tier == nil || t.Threshold > tier.Threshold) {
+		if price >= t.Threshold && (tier == nil || t.Threshold > tier.Threshold) {
 			tier = t
 		}
 	}
@@ -332,7 +374,7 @@ func resolveChannel(channel ChannelSnapshot, price float64) (fee, freight float6
 	return fee, freight, tier
 }
 
-func mostExpensiveOption(channel ChannelSnapshot) (fee, freight float64, tier *SalesChannelTier) {
+func mostExpensiveOption(channel ChannelSnapshot) (fee, freight Cents, tier *SalesChannelTier) {
 	fee, freight = channel.FixedFee, channel.SellerFreight
 	best := fee + freight
 	for i := range channel.Tiers {
@@ -342,8 +384,4 @@ func mostExpensiveOption(channel ChannelSnapshot) (fee, freight float64, tier *S
 		}
 	}
 	return fee, freight, tier
-}
-
-func nearlyEqual(a, b float64) bool {
-	return math.Abs(a-b) < tierEpsilon
 }

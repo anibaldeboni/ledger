@@ -32,3 +32,8 @@ Linguagem do domínio do Ledger. Termos em pt-BR, como na interface.
 - **Crédito de insumos** — percentual de CBS/IBS recuperado sobre o material e a energia elétrica da peça, aplicado ao C3D antes da formação do preço no Simples Híbrido.
 - **Custo de produção (C3D)** — material + energia + depreciação + manutenção + taxa de falha + acabamento/embalagem + DAS-MEI rateado. Não inclui comissão, taxa fixa, frete nem impostos sobre a venda.
 - **Simulador reverso** — tela separada da calculadora que reconstrói o C3D de um orçamento salvo e mostra o lucro e a margem real ao praticar o preço de um concorrente. O Simples Híbrido fica fora desta versão; lucro ≤ 0 é destacado como prejuízo líquido por unidade.
+
+- **Centavos (`Cents`)** — representação exata de dinheiro em `int64`: 1 BRL = 100 centavos. Banco, domínio Go, DTOs Wails e estado React usam centavos; a UI só formata para a string BRL.
+- **Basis points (`BasisPoints`)** — representação exata de percentuais em `int64`: 1% = 100 bp e 100% = 10000 bp. Margem, comissão, alíquotas e taxa de falha usam bp em todas as camadas.
+- **Máscara monetária** — `CurrencyInput`/`PercentInput` mantêm o inteiro (centavos/bp) no estado; enquanto o campo está focado preservam o texto digitado e, ao sair, formatam o inteiro como BRL/percentual. O parse é feito por string, nunca por `parseFloat` de dinheiro.
+- **Migração monetária** — migration `000010_money_int64` converte colunas `REAL` para `INTEGER` (dinheiro ×100, percentuais decimais ×10000, margem de orçamento ×100) e o snapshot JSON é convertido em Go de forma idempotente.

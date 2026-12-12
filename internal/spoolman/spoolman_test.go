@@ -78,8 +78,8 @@ func TestFilaments(t *testing.T) {
 	if first.Name != "PLA Preto" || first.Material != "PLA" || first.Color != "#000000" {
 		t.Errorf("filamento 1 divergente: %+v", first)
 	}
-	if first.PricePerKg != 100 { // spool.price 100 R$ / 1000 g → 100 R$/kg
-		t.Errorf("preço/kg do spool.price: esperado 100, obtido %.2f", first.PricePerKg)
+	if first.PricePerKg != 10000 { // spool.price 100 R$ / 1000 g → 100 R$/kg
+		t.Errorf("preço/kg do spool.price: esperado 100, obtido %v", first.PricePerKg)
 	}
 	if first.Source != "spoolman" || first.SpoolmanID == nil || *first.SpoolmanID != 7 {
 		t.Errorf("origem/id divergentes: %+v", first)
@@ -89,8 +89,8 @@ func TestFilaments(t *testing.T) {
 	if second.Name != "Spoolman #9" { // nome vazio → fallback
 		t.Errorf("nome fallback divergente: %+v", second)
 	}
-	if second.PricePerKg != 80 { // spool.price null → filament.price 60 / 750 g → 80 R$/kg
-		t.Errorf("preço/kg do filament.price: esperado 80, obtido %.2f", second.PricePerKg)
+	if second.PricePerKg != 8000 { // spool.price null → filament.price 60 / 750 g → 80 R$/kg
+		t.Errorf("preço/kg do filament.price: esperado 80, obtido %v", second.PricePerKg)
 	}
 }
 

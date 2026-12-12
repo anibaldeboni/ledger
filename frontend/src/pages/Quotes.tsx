@@ -54,7 +54,7 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
-import { brl, dt } from "../lib/format";
+import { brl, dt, pct } from "../lib/format";
 import { useActionError, useAsync, useSubmission, errText } from "../lib/hooks";
 import {
   filterByName,
@@ -288,7 +288,7 @@ export default function Quotes({
                     <FilamentColors filaments={colorsByQuote.get(q.id) ?? null} />
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {q.marginPercent.toLocaleString(locale)}%
+                    {pct(q.marginPercent, locale)}
                   </TableCell>
                   <TableCell className="text-right font-semibold tabular-nums text-cta">
                     {brl(q.finalPrice, locale)}

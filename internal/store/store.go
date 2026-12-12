@@ -17,9 +17,18 @@ import (
 // Store encapsula o banco da aplicação.
 type Store struct{ db *sql.DB }
 
-// Open cria/abre o banco em path e aplica o schema.
+// Open cria/abre o banco em path, aplica o schema e migra os snapshots JSON
+// que o SQLite não consegue converter com ALTER/CAST.
 func Open(path string) (*Store, error) {
-	return open(path, migrationFiles)
+	s, err := open(path, migrationFiles)
+	if err != nil {
+		return nil, err
+	}
+	if err := migrateMoneyData(s.db); err != nil {
+		s.Close()
+		return nil, fmt.Errorf("migrar snapshots para centavos: %w", err)
+	}
+	return s, nil
 }
 
 func open(path string, migrations fs.FS) (*Store, error) {

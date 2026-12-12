@@ -54,18 +54,18 @@ const report: ProductionReport = {
       completedAt: "2026-04-30T12:00:00Z",
       orderDurationSeconds: 90061,
       estimatedPrintHours: 2.25,
-      filaments: [{ filamentId: 1, name: 'PLA "White"', printTimeHours: 2.25, weightG: 50.5, pricePerKg: 800 }],
+      filaments: [{ filamentId: 1, name: 'PLA "White"', printTimeHours: 2.25, weightG: 50.5, pricePerKg: 80000 }],
       tickets: [
         {
           ticketId: 70,
           quoteId: 700,
           quoteName: 'Bracket, "A"',
           columnId: 4,
-          agreedPrice: 120,
+          agreedPrice: 12000,
           cancelled: false,
           cancellationNote: "",
           estimatedPrintHours: 2.25,
-          filaments: [{ filamentId: 1, name: 'PLA "White"', printTimeHours: 2.25, weightG: 50.5, pricePerKg: 800 }],
+          filaments: [{ filamentId: 1, name: 'PLA "White"', printTimeHours: 2.25, weightG: 50.5, pricePerKg: 80000 }],
           stageDurations: [
             { columnId: 1, columnName: "To-do", position: 0, durationSeconds: 3600 },
             { columnId: 4, columnName: "Completed", position: 3, durationSeconds: 7200 },
@@ -120,7 +120,7 @@ assert.ok(multilineCsv.includes('"Name, ""quoted""\ncontinued"'), "CSV preserves
 assert.ok(rows[0].includes("Ticket agreed price"), "CSV header includes the ticket agreed price");
 assert.ok(rows[0].includes("Ticket cancelled"), "CSV header includes the ticket cancelled flag");
 assert.ok(rows[0].includes("Cancellation reason"), "CSV header includes the cancellation reason");
-assert.ok(csv.includes(",120,false"), "CSV includes the ticket agreed price and cancelled flag as raw data");
+assert.ok(csv.includes(",120.00,false"), "CSV includes the ticket agreed price and cancelled flag as raw data");
 
 function isoAt(year: number, monthIndex: number, day: number, hour = 12): string {
   return new Date(year, monthIndex, day, hour, 0, 0).toISOString();
@@ -145,11 +145,11 @@ const summaryReport: ProductionReport = {
           quoteId: 101,
           quoteName: "Suporte A",
           columnId: 4,
-          agreedPrice: 100,
+          agreedPrice: 10000,
           cancelled: false,
           cancellationNote: "",
           estimatedPrintHours: 2,
-          filaments: [{ filamentId: 1, name: "PLA", printTimeHours: 2, weightG: 100, pricePerKg: 1000 }],
+          filaments: [{ filamentId: 1, name: "PLA", printTimeHours: 2, weightG: 100, pricePerKg: 100000 }],
           stageDurations: [
             { columnId: 1, columnName: "To-do", position: 0, durationSeconds: 3600 },
             { columnId: 4, columnName: "Concluído", position: 3, durationSeconds: 7200 },
@@ -160,11 +160,11 @@ const summaryReport: ProductionReport = {
           quoteId: 101,
           quoteName: "Suporte A",
           columnId: 5,
-          agreedPrice: 50,
+          agreedPrice: 5000,
           cancelled: true,
           cancellationNote: "material úmido",
           estimatedPrintHours: 3,
-          filaments: [{ filamentId: 1, name: "PLA", printTimeHours: 3, weightG: 50, pricePerKg: 1000 }],
+          filaments: [{ filamentId: 1, name: "PLA", printTimeHours: 3, weightG: 50, pricePerKg: 100000 }],
           stageDurations: [],
         },
       ],
@@ -183,11 +183,11 @@ const summaryReport: ProductionReport = {
           quoteId: 102,
           quoteName: "Suporte B",
           columnId: 4,
-          agreedPrice: 300,
+          agreedPrice: 30000,
           cancelled: false,
           cancellationNote: "",
           estimatedPrintHours: 4,
-          filaments: [{ filamentId: 2, name: "PETG", printTimeHours: 4, weightG: 200, pricePerKg: 500 }],
+          filaments: [{ filamentId: 2, name: "PETG", printTimeHours: 4, weightG: 200, pricePerKg: 50000 }],
           stageDurations: [{ columnId: 1, columnName: "To-do", position: 0, durationSeconds: 1800 }],
         },
       ],
@@ -215,13 +215,13 @@ const summary = summarizeProductionReport(summaryReport);
 assert.equal(summary.completedOrderCount, 2, "summary counts completed orders");
 assert.equal(summary.producedItemCount, 2, "summary counts produced items and skips cancelled tickets");
 assert.equal(summary.cancelledOrderCount, 1, "summary keeps the cancelled-order count");
-assert.equal(summary.totalRevenue, 400, "summary sums agreed prices of produced tickets");
-assert.equal(summary.averageOrderTicket, 200, "average ticket divides revenue by completed orders");
+assert.equal(summary.totalRevenue, 40000, "summary sums agreed prices of produced tickets");
+assert.equal(summary.averageOrderTicket, 20000, "average ticket divides revenue by completed orders");
 assert.equal(summary.totalPrintHours, 6, "summary sums estimated print hours of produced tickets");
-assert.equal(summary.materialCost, 200, "material cost uses grams and the current price per kg");
-assert.equal(summary.grossMargin, 200, "gross margin is revenue minus material cost");
-assert.equal(summary.grossMarginPercent, 50, "gross margin percent divides margin by revenue");
-assert.equal(summary.revenuePerPrintHour, 400 / 6, "revenue per print hour divides revenue by produced hours");
+assert.equal(summary.materialCost, 20000, "material cost uses grams and the current price per kg");
+assert.equal(summary.grossMargin, 20000, "gross margin is revenue minus material cost");
+assert.equal(summary.grossMarginPercent, 5000, "gross margin percent divides margin by revenue");
+assert.equal(summary.revenuePerPrintHour, Math.round(40000 / 6), "revenue per print hour divides revenue by produced hours");
 assert.equal(summary.averageLeadTimeSeconds, 259200, "average lead time averages order durations");
 assert.equal(summary.medianLeadTimeSeconds, 259200, "median lead time averages the two middle durations");
 assert.equal(summary.cancellationRate, 1 / 3, "cancellation rate divides cancelled by completed plus cancelled");
@@ -229,9 +229,9 @@ assert.equal(summary.cancellationRate, 1 / 3, "cancellation rate divides cancell
 const filaments = summarizeReportFilaments(summaryReport);
 assert.deepEqual(filaments.map((filament) => filament.filamentId), [2, 1], "filaments are sorted by summarized weight");
 assert.equal(filaments[0].weightG, 200);
-assert.equal(filaments[0].materialCost, 100);
+assert.equal(filaments[0].materialCost, 10000);
 assert.equal(filaments[1].weightG, 100, "cancelled-ticket filament usage is excluded");
-assert.equal(filaments[1].materialCost, 100);
+assert.equal(filaments[1].materialCost, 10000);
 
 const stages = summarizeReportStages(summaryReport);
 assert.equal(stages[0].columnId, 1);
@@ -244,7 +244,7 @@ assert.equal(stages[1].averageSeconds, 3600);
 const quotes = summarizeReportQuotes(summaryReport, 5);
 assert.deepEqual(quotes.map((quote) => quote.quoteId), [102, 101], "quotes are ranked by count then revenue");
 assert.equal(quotes[0].ticketCount, 1);
-assert.equal(quotes[0].revenue, 300);
+assert.equal(quotes[0].revenue, 30000);
 assert.equal(summarizeReportQuotes(summaryReport, 1).length, 1, "quote ranking honors the limit");
 
 const dailyBuckets = buildItemDistribution(summaryReport, "2026-05-04", "2026-05-06", "day", "pt-BR");

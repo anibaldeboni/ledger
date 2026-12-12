@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { filterByName } from "../../src/lib/search.ts";
-import { priceInput } from "../../src/lib/quote-pricing.ts";
+import { formatCents, parseCurrencyDigits } from "../../src/lib/money.ts";
 import { fixedCostValue } from "../../src/lib/quote-fixed-cost.ts";
 import {
   defaultQuotePageSize,
@@ -18,35 +18,27 @@ import {
   sliceQuotePage,
 } from "../../src/lib/quotes-pagination.ts";
 
-assert.equal(
-  priceInput(148.88888888),
-  "148.89",
-  "calculated prices fill the sale-price input with two decimals",
-);
-assert.equal(priceInput(0), "", "a zero calculated price leaves the sale-price input empty");
-assert.equal(
-  priceInput(Number.NaN),
-  "",
-  "an invalid calculated price leaves the sale-price input empty",
-);
+assert.equal(formatCents(14889, "pt-BR").replace(/\u00a0/g, " "), "R$ 148,89", "money is formatted from integer cents");
+assert.equal(parseCurrencyDigits("R$ 1.234,56"), 123456, "the currency mask stores integer cents");
+assert.equal(parseCurrencyDigits(""), 0, "an empty currency input stores zero cents");
 
 const costCategories = [
-  { id: 1, name: "Mão de obra", defaultValue: 25 },
+  { id: 1, name: "Mão de obra", defaultValue: 2500 },
   { id: 2, name: "Embalagem", defaultValue: 0 },
 ];
 assert.equal(
-  fixedCostValue(1, costCategories, "10"),
-  "25",
+  fixedCostValue(1, costCategories, 1000),
+  2500,
   "changing the fixed-cost category replaces the value with its default",
 );
 assert.equal(
-  fixedCostValue(2, costCategories, "10"),
-  "0",
+  fixedCostValue(2, costCategories, 1000),
+  0,
   "a category with a zero default clears the previous value",
 );
 assert.equal(
-  fixedCostValue(0, costCategories, "10"),
-  "10",
+  fixedCostValue(0, costCategories, 1000),
+  1000,
   "clearing the category keeps the typed value",
 );
 
@@ -81,10 +73,10 @@ assert.match(quoteFormPage, /quoteForm\.fields\.adjustedPrice/, "the quote resul
 assert.match(quoteFormPage, /xl:grid-cols-\[minmax\(0,1fr\)_20rem\]/, "the quote form uses a two-column workspace on wide screens");
 assert.match(quoteFormPage, /sticky bottom-0[^"]*xl:hidden/, "narrow screens keep a sticky summary action bar");
 assert.match(quoteFormPage, /costs\.selected\.marginPercent/, "the engine derives the margin for an adjusted sale price");
-assert.match(quoteFormPage, /finalPrice:\s*priceWasAdjusted\s*\?\s*\(adjustedPriceNum\s*\?\?\s*0\)\s*:\s*0/, "auto-calculated prices are recomputed while manual sale prices are preserved");
-assert.match(quoteFormPage, /if \(value\.trim\(\) === ""\) \{\s*setPriceWasAdjusted\(false\);/, "clearing an adjustment returns to the calculated sale price");
-assert.match(quoteFormPage, /setAdjustedPrice\(priceInput\(costs\.selected\.finalPrice\)\)/, "auto-calculated prices fill the sale-price input");
-assert.match(quoteFormPage, /\(\(priceWasAdjusted \|\| result\)[\s\S]*?\?\s*adjustedPriceValid\s*:\s*marginNum > 0 && marginNum < 100/, "saved loss-making quotes remain editable without relaxing new-quote margin validation");
+assert.match(quoteFormPage, /finalPrice:\s*priceWasAdjusted\s*\?\s*adjustedPrice\s*:\s*0/, "auto-calculated prices are recomputed while manual sale prices are preserved");
+assert.match(quoteFormPage, /setAdjustedPrice\(value\);\s*setPriceWasAdjusted\(value > 0\);/, "clearing an adjustment returns to the calculated sale price");
+assert.match(quoteFormPage, /setAdjustedPrice\(costs\.selected\.finalPrice\)/, "auto-calculated prices fill the sale-price input");
+assert.match(quoteFormPage, /\(\(priceWasAdjusted \|\| result\)[\s\S]*?\?\s*adjustedPriceValid\s*:\s*margin > 0 && margin < 10000/, "saved loss-making quotes remain editable without relaxing new-quote margin validation");
 assert.match(quotePage, /\bSend\b/, "each quote row has a Send action");
 assert.match(quotePage, /\bBetweenHorizontalStart\b/, "new-order creation uses the requested icon");
 assert.match(

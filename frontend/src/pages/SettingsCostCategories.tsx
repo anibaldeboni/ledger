@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import type { CostCategory } from "../../bindings/ledger/internal/domain/models";
+import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
@@ -24,14 +25,15 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
-import { brl, parseNum } from "../lib/format";
+import { brl } from "../lib/format";
+import type { Cents } from "../lib/money";
 import { useActionError, useSubmission } from "../lib/hooks";
 import type { Async } from "../lib/hooks";
 import { ConfirmDelete, RowActions, SectionEmpty, TableSurface } from "./settings-shared";
 
-type CategoryForm = { id: number; name: string; value: string };
+type CategoryForm = { id: number; name: string; value: Cents };
 
-const emptyForm: CategoryForm = { id: 0, name: "", value: "" };
+const emptyForm: CategoryForm = { id: 0, name: "", value: 0 };
 
 export function CostCategoriesSection({ list }: { list: Async<CostCategory[]> }) {
   const { t, i18n } = useTranslation();
@@ -52,7 +54,7 @@ export function CostCategoriesSection({ list }: { list: Async<CostCategory[]> })
   function openEdit(category: CostCategory) {
     clearErr();
     setNameError(false);
-    setForm({ id: category.id, name: category.name, value: String(category.defaultValue) });
+    setForm({ id: category.id, name: category.name, value: category.defaultValue });
   }
 
   function closeForm() {
@@ -72,7 +74,7 @@ export function CostCategoriesSection({ list }: { list: Async<CostCategory[]> })
         await LedgerService.SaveCostCategory({
           id: form.id,
           name: form.name.trim(),
-          defaultValue: parseNum(form.value) ?? 0,
+          defaultValue: form.value,
         });
         closeForm();
         list.reload();
@@ -198,14 +200,12 @@ export function CostCategoriesSection({ list }: { list: Async<CostCategory[]> })
               </Field>
               <Field>
                 <FieldLabel htmlFor="settings-category-value">{t("settings.categories.value")}</FieldLabel>
-                <Input
+                <CurrencyInput
                   id="settings-category-value"
                   name="category-value"
-                  autoComplete="off"
-                  inputMode="decimal"
-                  value={form?.value ?? ""}
-                  onChange={(event) => setForm((current) => (current ? { ...current, value: event.target.value } : current))}
-                  placeholder="0"
+                  value={form?.value ?? 0}
+                  onValueChange={(value) => setForm((current) => (current ? { ...current, value } : current))}
+                  placeholder="0,00"
                 />
               </Field>
             </FieldGroup>

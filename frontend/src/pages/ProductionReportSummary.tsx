@@ -173,7 +173,7 @@ function SummaryRow({ label, value, detail }: { label: string; value: string; de
 }
 
 function formatPercent(value: number, locale: string): string {
-  return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(value / 100);
+  return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(value / 10000);
 }
 
 function formatRate(value: number | null, locale: string): string {

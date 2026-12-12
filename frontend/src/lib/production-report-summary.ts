@@ -5,18 +5,19 @@ import type {
   ProductionTicketReport,
 } from "../../bindings/ledger/internal/domain/models";
 import { localDate } from "./production-report.ts";
+import { materialCostCents, type BasisPoints, type Cents } from "./money.ts";
 
 export type ProductionReportSummary = {
   completedOrderCount: number;
   producedItemCount: number;
   cancelledOrderCount: number;
-  totalRevenue: number;
-  averageOrderTicket: number;
+  totalRevenue: Cents;
+  averageOrderTicket: Cents;
   totalPrintHours: number;
-  materialCost: number;
-  grossMargin: number;
-  grossMarginPercent: number | null;
-  revenuePerPrintHour: number | null;
+  materialCost: Cents;
+  grossMargin: Cents;
+  grossMarginPercent: BasisPoints | null;
+  revenuePerPrintHour: Cents | null;
   averageLeadTimeSeconds: number;
   medianLeadTimeSeconds: number;
   cancellationRate: number | null;
@@ -27,7 +28,7 @@ export type ReportFilamentSummary = {
   name: string;
   weightG: number;
   printTimeHours: number;
-  materialCost: number;
+  materialCost: Cents;
 };
 
 export type ReportStageSummary = {
@@ -42,7 +43,7 @@ export type ReportQuoteSummary = {
   quoteId: number;
   quoteName: string;
   ticketCount: number;
-  revenue: number;
+  revenue: Cents;
 };
 
 export type ReportItemBucket = {
@@ -84,12 +85,14 @@ export function summarizeProductionReport(report: ProductionReport): ProductionR
     producedItemCount: items.length,
     cancelledOrderCount,
     totalRevenue,
-    averageOrderTicket: orders.length > 0 ? totalRevenue / orders.length : 0,
+    averageOrderTicket: orders.length > 0 ? Math.round(totalRevenue / orders.length) : 0,
     totalPrintHours,
     materialCost,
     grossMargin: totalRevenue - materialCost,
-    grossMarginPercent: totalRevenue > 0 ? ((totalRevenue - materialCost) / totalRevenue) * 100 : null,
-    revenuePerPrintHour: totalPrintHours > 0 ? totalRevenue / totalPrintHours : null,
+    grossMarginPercent: totalRevenue > 0
+      ? Math.round(((totalRevenue - materialCost) * 10000) / totalRevenue)
+      : null,
+    revenuePerPrintHour: totalPrintHours > 0 ? Math.round(totalRevenue / totalPrintHours) : null,
     averageLeadTimeSeconds: durations.length > 0 ? durations.reduce((total, value) => total + value, 0) / durations.length : 0,
     medianLeadTimeSeconds: median(durations),
     cancellationRate: totalOrders > 0 ? cancelledOrderCount / totalOrders : null,
@@ -206,9 +209,9 @@ export function buildItemDistribution(
   return buckets;
 }
 
-function materialCostOf(filaments: ProductionFilamentUsage[] | null | undefined): number {
+function materialCostOf(filaments: ProductionFilamentUsage[] | null | undefined): Cents {
   return (filaments ?? []).reduce(
-    (total, filament) => total + (filament.weightG * (filament.pricePerKg ?? 0)) / 1000,
+    (total, filament) => total + materialCostCents(filament.pricePerKg ?? 0, filament.weightG),
     0,
   );
 }

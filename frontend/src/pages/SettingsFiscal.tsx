@@ -7,7 +7,9 @@ import {
   type FiscalProfile,
   type FiscalRate,
 } from "../../bindings/ledger/internal/domain/models";
+import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
+import { PercentInput } from "../components/percent-input";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
 import { StatusText } from "../components/status-text";
@@ -34,64 +36,63 @@ import {
 } from "../components/ui/table";
 import { fiscalMissing, type FiscalMissing } from "../lib/fiscal";
 import { parseNum, pct } from "../lib/format";
+import type { BasisPoints, Cents } from "../lib/money";
 import { useActionError, useSubmission } from "../lib/hooks";
 import type { Async } from "../lib/hooks";
 import { ConfirmDelete, RowActions, SectionEmpty, TableSurface } from "./settings-shared";
 
 type ProfileForm = {
   regime: TaxRegime;
-  das: string;
+  das: Cents;
   hours: string;
   hybrid: boolean;
-  cbs: string;
-  ibs: string;
-  reducedDas: string;
-  credit: string;
+  cbs: BasisPoints;
+  ibs: BasisPoints;
+  reducedDas: BasisPoints;
+  credit: BasisPoints;
   defaultRateId: number;
 };
 
-type RateForm = { id: number; name: string; value: string };
+type RateForm = { id: number; name: string; value: BasisPoints };
 
 function emptyForm(): ProfileForm {
   return {
     regime: TaxRegime.$zero,
-    das: "",
+    das: 0,
     hours: "",
     hybrid: false,
-    cbs: "",
-    ibs: "",
-    reducedDas: "",
-    credit: "",
+    cbs: 0,
+    ibs: 0,
+    reducedDas: 0,
+    credit: 0,
     defaultRateId: 0,
   };
 }
 
 function formFromProfile(profile: FiscalProfile): ProfileForm {
-  const percent = (value: number) => (value > 0 ? String(Math.round(value * 10000) / 100) : "");
   return {
     regime: profile.regime,
-    das: profile.dasMonthlyMei > 0 ? String(profile.dasMonthlyMei) : "",
+    das: profile.dasMonthlyMei,
     hours: profile.productiveHoursMonth > 0 ? String(profile.productiveHoursMonth) : "",
     hybrid: profile.hybridEnabled,
-    cbs: percent(profile.cbsRate),
-    ibs: percent(profile.ibsRate),
-    reducedDas: percent(profile.reducedDasRate),
-    credit: percent(profile.inputCreditPercent),
+    cbs: profile.cbsRate,
+    ibs: profile.ibsRate,
+    reducedDas: profile.reducedDasRate,
+    credit: profile.inputCreditPercent,
     defaultRateId: profile.defaultFiscalRateId,
   };
 }
 
 function profileFromForm(form: ProfileForm): FiscalProfile {
-  const percent = (value: string) => (parseNum(value) ?? 0) / 100;
   return {
     regime: form.regime,
-    dasMonthlyMei: parseNum(form.das) ?? 0,
+    dasMonthlyMei: form.das,
     productiveHoursMonth: parseNum(form.hours) ?? 0,
     hybridEnabled: form.regime === TaxRegime.RegimeSimples && form.hybrid,
-    cbsRate: percent(form.cbs),
-    ibsRate: percent(form.ibs),
-    reducedDasRate: percent(form.reducedDas),
-    inputCreditPercent: percent(form.credit),
+    cbsRate: form.cbs,
+    ibsRate: form.ibs,
+    reducedDasRate: form.reducedDas,
+    inputCreditPercent: form.credit,
     defaultFiscalRateId: form.defaultRateId,
   };
 }
@@ -146,7 +147,7 @@ export function FiscalSection({
   function openCreateRate() {
     clearErr();
     setRateNameError(false);
-    setRateForm({ id: 0, name: "", value: "" });
+    setRateForm({ id: 0, name: "", value: 0 });
   }
 
   function openEditRate(rate: FiscalRate) {
@@ -155,7 +156,7 @@ export function FiscalSection({
     setRateForm({
       id: rate.id,
       name: rate.name,
-      value: String(Math.round(rate.rate * 10000) / 100),
+      value: rate.rate,
     });
   }
 
@@ -176,7 +177,7 @@ export function FiscalSection({
         await LedgerService.SaveFiscalRate({
           id: rateForm.id,
           name: rateForm.name.trim(),
-          rate: (parseNum(rateForm.value) ?? 0) / 100,
+          rate: rateForm.value,
         });
         closeRateForm();
         rates.reload();
@@ -270,14 +271,11 @@ export function FiscalSection({
               <FieldGroup className="grid gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="fiscal-das">{t("settings.fiscal.das")}</FieldLabel>
-                  <Input
+                  <CurrencyInput
                     id="fiscal-das"
-                    inputMode="decimal"
                     value={form.das}
                     placeholder="76,00"
-                    onChange={(event) =>
-                      setForm((current) => ({ ...current, das: event.target.value }))
-                    }
+                    onValueChange={(value) => setForm((current) => ({ ...current, das: value }))}
                   />
                 </Field>
                 <Field>
@@ -349,55 +347,42 @@ export function FiscalSection({
                   <FieldGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <Field>
                       <FieldLabel htmlFor="fiscal-cbs">{t("settings.fiscal.cbs")}</FieldLabel>
-                      <Input
+                      <PercentInput
                         id="fiscal-cbs"
-                        inputMode="decimal"
                         value={form.cbs}
-                        placeholder="9"
-                        onChange={(event) =>
-                          setForm((current) => ({ ...current, cbs: event.target.value }))
-                        }
+                        placeholder="9,00"
+                        onValueChange={(value) => setForm((current) => ({ ...current, cbs: value }))}
                       />
                     </Field>
                     <Field>
                       <FieldLabel htmlFor="fiscal-ibs">{t("settings.fiscal.ibs")}</FieldLabel>
-                      <Input
+                      <PercentInput
                         id="fiscal-ibs"
-                        inputMode="decimal"
                         value={form.ibs}
-                        placeholder="5"
-                        onChange={(event) =>
-                          setForm((current) => ({ ...current, ibs: event.target.value }))
-                        }
+                        placeholder="5,00"
+                        onValueChange={(value) => setForm((current) => ({ ...current, ibs: value }))}
                       />
                     </Field>
                     <Field>
                       <FieldLabel htmlFor="fiscal-reduced-das">
                         {t("settings.fiscal.reducedDas")}
                       </FieldLabel>
-                      <Input
+                      <PercentInput
                         id="fiscal-reduced-das"
-                        inputMode="decimal"
                         value={form.reducedDas}
-                        placeholder="1"
-                        onChange={(event) =>
-                          setForm((current) => ({
-                            ...current,
-                            reducedDas: event.target.value,
-                          }))
+                        placeholder="1,00"
+                        onValueChange={(value) =>
+                          setForm((current) => ({ ...current, reducedDas: value }))
                         }
                       />
                     </Field>
                     <Field>
                       <FieldLabel htmlFor="fiscal-credit">{t("settings.fiscal.credit")}</FieldLabel>
-                      <Input
+                      <PercentInput
                         id="fiscal-credit"
-                        inputMode="decimal"
                         value={form.credit}
-                        placeholder="10"
-                        onChange={(event) =>
-                          setForm((current) => ({ ...current, credit: event.target.value }))
-                        }
+                        placeholder="10,00"
+                        onValueChange={(value) => setForm((current) => ({ ...current, credit: value }))}
                       />
                     </Field>
                   </FieldGroup>
@@ -533,13 +518,12 @@ export function FiscalSection({
                 <FieldLabel htmlFor="fiscal-rate-value">
                   {t("settings.fiscal.rateValue")}
                 </FieldLabel>
-                <Input
+                <PercentInput
                   id="fiscal-rate-value"
-                  inputMode="decimal"
-                  value={rateForm?.value ?? ""}
-                  onChange={(event) =>
+                  value={rateForm?.value ?? 0}
+                  onValueChange={(value) =>
                     setRateForm((current) =>
-                      current ? { ...current, value: event.target.value } : current,
+                      current ? { ...current, value } : current,
                     )
                   }
                   placeholder={t("settings.fiscal.rateValuePlaceholder")}

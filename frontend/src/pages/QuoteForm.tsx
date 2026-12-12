@@ -16,11 +16,13 @@ import {
   type Tariff,
 } from "../../bindings/ledger/internal/domain/models";
 import { ColorSwatch } from "../components/color-swatch";
+import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
 import { FilamentColors } from "../components/filament-colors";
 import { IconButton } from "../components/icon-button";
 import { Page, PageSection } from "../components/page";
 import { PageHeader } from "../components/page-header";
+import { PercentInput } from "../components/percent-input";
 import { StatusText } from "../components/status-text";
 import { TableSurface } from "../components/table-surface";
 import { Button } from "../components/ui/button";
@@ -69,15 +71,15 @@ import {
   pricingWithRate,
 } from "../lib/fiscal";
 import { brl, parseNum, pct } from "../lib/format";
+import type { BasisPoints, Cents } from "../lib/money";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import { isValidPrintDuration } from "../lib/print-time";
 import { fixedCostValue } from "../lib/quote-fixed-cost";
-import { priceInput } from "../lib/quote-pricing";
 import { ArrowLeft, Calculator, ChevronDown, CircleAlert, Plus, Trash2 } from "lucide-react";
 
 /** Um "plate": filamento + tempo + peso. */
 type PlateForm = { filamentId: number; time: string; weight: string };
-type FixedForm = { categoryId: number; value: string };
+type FixedForm = { categoryId: number; value: Cents };
 
 const emptyPlate: PlateForm = { filamentId: 0, time: "", weight: "" };
 
@@ -87,10 +89,6 @@ const CALC_DEBOUNCE_MS = 300;
 // Mensagem de negócio do backend; o texto em pt-BR é o exigido pela regra S7.
 const DENOMINATOR_PT =
   "A soma da margem de lucro, taxas do marketplace e impostos atingiu ou ultrapassou 100%. Reduza a margem desejada ou altere o canal de venda.";
-
-function percentString(value: number): string {
-  return value > 0 ? String(Math.round(value * 10000) / 100) : "";
-}
 
 function CostBreakdown({
   result,
@@ -171,7 +169,7 @@ function CostBreakdown({
         <div>
           <p className="text-xs text-muted-foreground">{t("quoteForm.summary.realMargin")}</p>
           <p className="text-base font-semibold tabular-nums">
-            {pct(selected.realMarginPercent / 100, locale)}
+            {pct(selected.realMarginPercent, locale)}
           </p>
         </div>
       </div>
@@ -301,17 +299,17 @@ export default function QuoteForm({
   const [name, setName] = useState("");
   const [printerId, setPrinterId] = useState(0);
   const [tariffId, setTariffId] = useState(0);
-  const [margin, setMargin] = useState("");
-  const [adjustedPrice, setAdjustedPrice] = useState("");
+  const [margin, setMargin] = useState<BasisPoints>(0);
+  const [adjustedPrice, setAdjustedPrice] = useState<Cents>(0);
   const [priceWasAdjusted, setPriceWasAdjusted] = useState(false);
   const [plates, setPlates] = useState<PlateForm[]>([{ ...emptyPlate }]);
   const [fixed, setFixed] = useState<FixedForm[]>([]);
   const [pricing, setPricing] = useState<PricingSnapshot | null>(null);
-  const [failure, setFailure] = useState("");
-  const [freight, setFreight] = useState("");
+  const [failure, setFailure] = useState<BasisPoints>(0);
+  const [freight, setFreight] = useState<Cents>(0);
   const [result, setResult] = useState<Costs | null>(null);
   const [calculating, setCalculating] = useState(false);
-  const [newCat, setNewCat] = useState({ name: "", value: "" });
+  const [newCat, setNewCat] = useState({ name: "", value: 0 as Cents });
   const [newCatOpen, setNewCatOpen] = useState(false);
 
   // Pré-preenche a partir do orçamento carregado (edição).
@@ -321,8 +319,8 @@ export default function QuoteForm({
     setName(q.name);
     setPrinterId(q.printerId);
     setTariffId(q.tariffId);
-    setMargin(String(q.marginPercent));
-    setAdjustedPrice(q.finalPrice > 0 ? priceInput(q.finalPrice) : "");
+    setMargin(q.marginPercent);
+    setAdjustedPrice(q.finalPrice > 0 ? q.finalPrice : 0);
     // O preço salvo já reproduz a margem; abrir no modo margem mantém a
     // comparação entre canais no preço forward de cada um.
     setPriceWasAdjusted(false);
@@ -336,13 +334,13 @@ export default function QuoteForm({
     setFixed(
       (q.fixedCosts ?? []).map((c) => ({
         categoryId: c.categoryId,
-        value: String(c.value),
+        value: c.value,
       })),
     );
     const savedPricing = hasPricingSnapshot(q.pricing) ? q.pricing : legacyPricing();
     setPricing(savedPricing);
-    setFailure(percentString(savedPricing.failureRate));
-    setFreight(String(savedPricing.channel.sellerFreight));
+    setFailure(savedPricing.failureRate);
+    setFreight(savedPricing.channel.sellerFreight);
   }, [editing.data]);
 
   // Orçamento novo: parte do perfil fiscal global.
@@ -352,8 +350,8 @@ export default function QuoteForm({
     if (!profile) return;
     const initial = defaultPricing(profile, lists.data[5] ?? []);
     setPricing(initial);
-    setFailure(percentString(initial.failureRate));
-    setFreight(String(initial.channel.sellerFreight));
+    setFailure(initial.failureRate);
+    setFreight(initial.channel.sellerFreight);
   }, [quoteId, pricing, lists.data]);
 
   const printers = lists.data?.[0] ?? [];
@@ -373,18 +371,8 @@ export default function QuoteForm({
         isValidPrintDuration(p.time) &&
         (parseNum(p.weight) ?? 0) > 0,
     );
-  const marginNum = parseNum(margin);
-  const adjustedPriceNum = parseNum(adjustedPrice);
-  const adjustedPriceValid =
-    adjustedPriceNum !== null &&
-    Number.isFinite(adjustedPriceNum) &&
-    adjustedPriceNum > 0;
-  const failureNum = failure.trim() === "" ? 0 : parseNum(failure);
-  const failureValid =
-    failureNum !== null &&
-    Number.isFinite(failureNum) &&
-    failureNum >= 0 &&
-    failureNum <= 100;
+  const adjustedPriceValid = adjustedPrice > 0;
+  const failureValid = failure >= 0 && failure <= 10000;
   const pricingReady = pricing !== null;
   const valid =
     pricingReady &&
@@ -392,11 +380,9 @@ export default function QuoteForm({
     tariffId > 0 &&
     platesValid &&
     failureValid &&
-    marginNum !== null &&
-    Number.isFinite(marginNum) &&
     ((priceWasAdjusted || result)
       ? adjustedPriceValid
-      : marginNum > 0 && marginNum < 100);
+      : margin > 0 && margin < 10000);
   const canSave =
     valid &&
     name.trim() !== "" &&
@@ -406,11 +392,7 @@ export default function QuoteForm({
 
   // Cálculo só é possível com insumos válidos; margem negativa é permitida em
   // orçamentos já salvos (preço ajustado com prejuízo), nunca em um novo.
-  const canCalculate =
-    marginNum !== null &&
-    Number.isFinite(marginNum) &&
-    marginNum < 100 &&
-    (marginNum > 0 || quoteId !== undefined);
+  const canCalculate = margin < 10000 && (margin > 0 || quoteId !== undefined);
   const calcReady =
     pricingReady && printerId > 0 && tariffId > 0 && platesValid && failureValid && canCalculate;
 
@@ -444,7 +426,7 @@ export default function QuoteForm({
       setResult(null);
       setCalculating(false);
       clearCalcError();
-      if (!priceWasAdjusted) setAdjustedPrice("");
+      if (!priceWasAdjusted) setAdjustedPrice(0);
       return;
     }
 
@@ -461,13 +443,10 @@ export default function QuoteForm({
           } else {
             clearCalcError();
           }
-          if (priceWasAdjusted && adjustedPriceNum !== null && adjustedPriceNum > 0) {
-            const nextMargin = costs.selected.marginPercent;
-            if (Number.isFinite(nextMargin)) {
-              setMargin(String(Math.round(nextMargin * 100) / 100));
-            }
+          if (priceWasAdjusted && adjustedPrice > 0) {
+            setMargin(costs.selected.marginPercent);
           } else {
-            setAdjustedPrice(priceInput(costs.selected.finalPrice));
+            setAdjustedPrice(costs.selected.finalPrice);
           }
         } catch (e) {
           if (cancelled) return;
@@ -497,19 +476,14 @@ export default function QuoteForm({
     priceWasAdjusted ? adjustedPrice : "",
   ]);
 
-  function changeMargin(value: string) {
+  function changeMargin(value: BasisPoints) {
     setMargin(value);
     setPriceWasAdjusted(false);
   }
 
-  function changeAdjustedPrice(value: string) {
+  function changeAdjustedPrice(value: Cents) {
     setAdjustedPrice(value);
-    if (value.trim() === "") {
-      setPriceWasAdjusted(false);
-      return;
-    }
-    const price = parseNum(value);
-    setPriceWasAdjusted(price !== null && Number.isFinite(price) && price > 0);
+    setPriceWasAdjusted(value > 0);
   }
 
   function changeTaxes(checked: boolean) {
@@ -527,7 +501,7 @@ export default function QuoteForm({
     if (pricing && id === pricing.channel.id && id !== 0) return;
     const channel = channels.find((item) => item.id === id) ?? null;
     setPricing((current) => (current ? pricingWithChannel(current, channel) : current));
-    setFreight(String(channel?.sellerFreight ?? 0));
+    setFreight(channel?.sellerFreight ?? 0);
   }
 
   function changeRate(id: number) {
@@ -535,22 +509,22 @@ export default function QuoteForm({
     setPricing((current) => (current ? pricingWithRate(current, rate) : current));
   }
 
-  function changeFreight(value: string) {
+  function changeFreight(value: Cents) {
     setFreight(value);
     setPricing((current) =>
       current
         ? {
             ...current,
-            channel: { ...current.channel, sellerFreight: parseNum(value) ?? 0 },
+            channel: { ...current.channel, sellerFreight: value },
           }
         : current,
     );
   }
 
-  function changeFailure(value: string) {
+  function changeFailure(value: BasisPoints) {
     setFailure(value);
     setPricing((current) =>
-      current ? { ...current, failureRate: (parseNum(value) ?? 0) / 100 } : current,
+      current ? { ...current, failureRate: value } : current,
     );
   }
 
@@ -580,8 +554,8 @@ export default function QuoteForm({
       };
     }
     setPricing(initial);
-    setFailure(percentString(initial.failureRate));
-    setFreight(String(initial.channel.sellerFreight));
+    setFailure(initial.failureRate);
+    setFreight(initial.channel.sellerFreight);
   }
 
   function buildQuote(): QuoteEditor {
@@ -591,7 +565,7 @@ export default function QuoteForm({
       name: name.trim(),
       printerId,
       tariffId,
-      marginPercent: marginNum ?? 0,
+      marginPercent: margin,
       filaments: plates.map((p) => ({
         filamentId: p.filamentId,
         printTime: p.time,
@@ -599,12 +573,12 @@ export default function QuoteForm({
       })),
       fixedCosts: fixed.map((f) => ({
         categoryId: f.categoryId,
-        value: parseNum(f.value) ?? 0,
+        value: f.value,
       })),
-      finalPrice: priceWasAdjusted ? (adjustedPriceNum ?? 0) : 0,
+      finalPrice: priceWasAdjusted ? adjustedPrice : 0,
       pricing: {
         ...currentPricing,
-        failureRate: (failureNum ?? 0) / 100,
+        failureRate: failure,
       },
       createdAt: "",
       updatedAt: "",
@@ -631,13 +605,13 @@ export default function QuoteForm({
         const saved = await LedgerService.SaveCostCategory({
           id: 0,
           name: newCat.name.trim(),
-          defaultValue: parseNum(newCat.value) ?? 0,
+          defaultValue: newCat.value,
         });
         setFixed((f) => [
           ...f,
-          { categoryId: saved.id, value: newCat.value || "0" },
+          { categoryId: saved.id, value: newCat.value },
         ]);
-        setNewCat({ name: "", value: "" });
+        setNewCat({ name: "", value: 0 });
         setNewCatOpen(false);
         lists.reload();
       } catch (e) {
@@ -853,11 +827,10 @@ export default function QuoteForm({
 
                 <Field>
                   <FieldLabel htmlFor="quote-freight">{t("quoteForm.fields.freight")}</FieldLabel>
-                  <Input
+                  <CurrencyInput
                     id="quote-freight"
-                    inputMode="decimal"
                     value={freight}
-                    onChange={(e) => changeFreight(e.target.value)}
+                    onValueChange={changeFreight}
                     placeholder="0,00"
                   />
                   <p className="text-sm text-muted-foreground">{t("quoteForm.tax.freightHint")}</p>
@@ -865,13 +838,12 @@ export default function QuoteForm({
 
                 <Field data-invalid={!failureValid || undefined}>
                   <FieldLabel htmlFor="quote-failure">{t("quoteForm.fields.failure")}</FieldLabel>
-                  <Input
+                  <PercentInput
                     id="quote-failure"
-                    inputMode="decimal"
                     aria-invalid={!failureValid || undefined}
                     value={failure}
-                    onChange={(e) => changeFailure(e.target.value)}
-                    placeholder="0"
+                    onValueChange={changeFailure}
+                    placeholder="0,00"
                   />
                 </Field>
               </FieldGroup>
@@ -1147,19 +1119,14 @@ export default function QuoteForm({
                           </NativeSelect>
                         </TableCell>
                         <TableCell>
-                          <Input
+                          <CurrencyInput
                             id={`quote-fixed-cost-${i}`}
-                            inputMode="decimal"
                             aria-label={`${t("quoteForm.fields.fixedCost")} ${i + 1}`}
                             value={f.value}
-                            placeholder="0"
-                            onChange={(e) =>
+                            placeholder="0,00"
+                            onValueChange={(value) =>
                               setFixed((fs) =>
-                                fs.map((row, j) =>
-                                  j === i
-                                    ? { ...row, value: e.target.value }
-                                    : row,
-                                ),
+                                fs.map((row, j) => (j === i ? { ...row, value } : row)),
                               )
                             }
                           />
@@ -1189,7 +1156,7 @@ export default function QuoteForm({
                           size="lg"
                           className="w-full"
                           onClick={() =>
-                            setFixed((fs) => [...fs, { categoryId: 0, value: "" }])
+                            setFixed((fs) => [...fs, { categoryId: 0, value: 0 }])
                           }
                         >
                           <Plus data-icon="inline-start" aria-hidden="true" />
@@ -1235,14 +1202,11 @@ export default function QuoteForm({
                       <FieldLabel htmlFor="quote-new-category-value">
                         {t("quoteForm.fields.defaultValue")}
                       </FieldLabel>
-                      <Input
+                      <CurrencyInput
                         id="quote-new-category-value"
-                        inputMode="decimal"
                         value={newCat.value}
-                        placeholder="0"
-                        onChange={(e) =>
-                          setNewCat((c) => ({ ...c, value: e.target.value }))
-                        }
+                        placeholder="0,00"
+                        onValueChange={(value) => setNewCat((c) => ({ ...c, value }))}
                       />
                     </Field>
                     <Button
@@ -1270,12 +1234,11 @@ export default function QuoteForm({
                   <FieldLabel htmlFor="quote-margin">
                     {t("quoteForm.fields.margin")}
                   </FieldLabel>
-                  <Input
+                  <PercentInput
                     id="quote-margin"
-                    inputMode="decimal"
                     value={margin}
                     placeholder={t("quoteForm.placeholders.margin")}
-                    onChange={(e) => changeMargin(e.target.value)}
+                    onValueChange={changeMargin}
                   />
                 </Field>
                 <Field
@@ -1286,13 +1249,12 @@ export default function QuoteForm({
                   <FieldLabel htmlFor="quote-adjusted-price">
                     {t("quoteForm.fields.adjustedPrice")}
                   </FieldLabel>
-                  <Input
+                  <CurrencyInput
                     id="quote-adjusted-price"
-                    inputMode="decimal"
                     value={adjustedPrice}
                     placeholder={t("quoteForm.placeholders.adjustedPrice")}
                     aria-invalid={priceWasAdjusted && !adjustedPriceValid}
-                    onChange={(e) => changeAdjustedPrice(e.target.value)}
+                    onValueChange={changeAdjustedPrice}
                   />
                 </Field>
               </FieldGroup>

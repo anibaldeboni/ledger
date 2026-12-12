@@ -22,7 +22,7 @@ type ProductionFilamentUsage struct {
 	Name           string  `json:"name"`
 	PrintTimeHours float64 `json:"printTimeHours"`
 	WeightG        float64 `json:"weightG"`
-	PricePerKg     float64 `json:"pricePerKg"`
+	PricePerKg     Cents   `json:"pricePerKg"`
 	Printed        bool    `json:"printed"`
 }
 
@@ -35,7 +35,7 @@ type ProductionTicket struct {
 	QuoteID             int64                     `json:"quoteId"`
 	QuoteName           string                    `json:"quoteName"`
 	ColumnID            int64                     `json:"columnId"`
-	AgreedPrice         float64                   `json:"agreedPrice"`
+	AgreedPrice         Cents                     `json:"agreedPrice"`
 	EstimatedPrintHours float64                   `json:"estimatedPrintHours"`
 	Filaments           []ProductionFilamentUsage `json:"filaments"`
 	CancellationNote    string                    `json:"cancellationNote"`
@@ -77,7 +77,7 @@ type ProductionTicketReport struct {
 	QuoteID             int64                     `json:"quoteId"`
 	QuoteName           string                    `json:"quoteName"`
 	ColumnID            int64                     `json:"columnId"`
-	AgreedPrice         float64                   `json:"agreedPrice"`
+	AgreedPrice         Cents                     `json:"agreedPrice"`
 	Cancelled           bool                      `json:"cancelled"`
 	CancellationNote    string                    `json:"cancellationNote"`
 	EstimatedPrintHours float64                   `json:"estimatedPrintHours"`

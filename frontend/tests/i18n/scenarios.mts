@@ -58,7 +58,7 @@ for (const locale of localeNames) {
 }
 
 for (const locale of localeNames) {
-  const currency = brl(1234.5, locale);
+  const currency = brl(123450, locale);
   assert.ok(currency.includes("R$"), `${locale} must display R$`);
   assert.equal(currency.includes("US$"), false, `${locale} must not display US$`);
 }

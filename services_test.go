@@ -25,15 +25,15 @@ func newTestQuoteService(t *testing.T) *LedgerService {
 
 func seedQuoteService(t *testing.T, service *LedgerService) (domain.Printer, domain.Tariff, domain.Filament) {
 	t.Helper()
-	printer := domain.Printer{Name: "Test printer", PurchasePrice: 100, ResalePrice: 100, LifespanHours: 1000, PowerWatts: 1000}
+	printer := domain.Printer{Name: "Test printer", PurchasePrice: 10000, ResalePrice: 10000, LifespanHours: 1000, PowerWatts: 1000}
 	if err := service.store.SavePrinter(&printer); err != nil {
 		t.Fatal(err)
 	}
-	tariff := domain.Tariff{Name: "Test tariff", KwhPrice: 1}
+	tariff := domain.Tariff{Name: "Test tariff", KwhPrice: 100}
 	if err := service.store.SaveTariff(&tariff); err != nil {
 		t.Fatal(err)
 	}
-	filament := domain.Filament{Name: "Test filament", PricePerKg: 1000, Source: "manual"}
+	filament := domain.Filament{Name: "Test filament", PricePerKg: 100000, Source: "manual"}
 	if err := service.store.SaveFilament(&filament); err != nil {
 		t.Fatal(err)
 	}
@@ -55,8 +55,8 @@ func TestQuoteServiceConvertsDurationAtBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if math.Abs(costs.Energy-1.95) > 1e-12 {
-		t.Fatalf("energy cost = %.12f, want 1.95", costs.Energy)
+	if costs.Energy != 195 {
+		t.Fatalf("energy cost = %v, want 1.95", costs.Energy)
 	}
 
 	saved, err := service.SaveQuote(form)
@@ -125,13 +125,13 @@ func TestReverseQuoteService(t *testing.T) {
 		Name:          "Reverse service",
 		PrinterID:     printer.ID,
 		TariffID:      tariff.ID,
-		MarginPercent: 25,
+		MarginPercent: 2500,
 		Filaments:     []domain.QuoteEditorFilament{{FilamentID: filament.ID, PrintTime: "1h", WeightG: 10}},
 		FixedCosts:    []domain.QuoteFixedCost{},
 		Pricing: domain.PricingSnapshot{
 			TaxesEnabled:         true,
 			Regime:               domain.RegimeMEI,
-			DasMonthlyMEI:        76,
+			DasMonthlyMEI:        7600,
 			ProductiveHoursMonth: 160,
 			Channel:              shopee.Snapshot(),
 		},
@@ -145,13 +145,13 @@ func TestReverseQuoteService(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if math.Abs(result.RealMarginPercent-saved.MarginPercent) > 1e-9 {
-		t.Fatalf("reverse margin = %.6f, want %.6f", result.RealMarginPercent, saved.MarginPercent)
+	if diff := result.RealMarginPercent - saved.MarginPercent; diff < -1 || diff > 1 {
+		t.Fatalf("reverse margin = %v, want %v", result.RealMarginPercent, saved.MarginPercent)
 	}
 	if result.Loss {
 		t.Fatal("reverse at the saved price should not report a loss")
 	}
 	if result.ProductionCost <= 0 {
-		t.Fatalf("reverse production cost = %.2f, want > 0", result.ProductionCost)
+		t.Fatalf("reverse production cost = %v, want > 0", result.ProductionCost)
 	}
 }

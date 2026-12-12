@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { CircleAlert, Scale } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import type { QuoteEditor, QuoteSummary } from "../../bindings/ledger/internal/domain/models";
+import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
 import { EmptyState } from "../components/empty-state";
 import { Page, PageSection } from "../components/page";
@@ -11,9 +12,9 @@ import { StatePanel } from "../components/state-panel";
 import { StatusText } from "../components/status-text";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
-import { Input } from "../components/ui/input";
 import { NativeSelect } from "../components/ui/native-select";
-import { brl, parseNum, pct } from "../lib/format";
+import { brl, pct } from "../lib/format";
+import type { Cents } from "../lib/money";
 import { hybridActive } from "../lib/fiscal";
 import { useActionError, useAsync } from "../lib/hooks";
 
@@ -26,7 +27,7 @@ export default function ReverseSimulator() {
   const channelsList = useAsync(async () => (await LedgerService.ListSalesChannels()) ?? [], []);
   const [quoteId, setQuoteId] = useState(0);
   const [channelId, setChannelId] = useState(0);
-  const [competitorPrice, setCompetitorPrice] = useState("");
+  const [competitorPrice, setCompetitorPrice] = useState<Cents>(0);
   const [calculating, setCalculating] = useState(false);
   const [calcError, setCalcError, clearCalcError] = useActionError();
   const [result, setResult] = useState<Awaited<ReturnType<typeof LedgerService.ReverseQuote>> | null>(
@@ -41,13 +42,7 @@ export default function ReverseSimulator() {
   const quotes: QuoteSummary[] = quotesList.data ?? [];
   const quote: QuoteEditor | null = selectedQuote.data;
   const hybrid = quote ? hybridActive(quote.pricing) : false;
-  const competitorPriceNum = parseNum(competitorPrice);
-  const canCalculate =
-    quote !== null &&
-    !hybrid &&
-    competitorPriceNum !== null &&
-    Number.isFinite(competitorPriceNum) &&
-    competitorPriceNum > 0;
+  const canCalculate = quote !== null && !hybrid && competitorPrice > 0;
 
   useEffect(() => {
     if (!quote) return;
@@ -59,7 +54,7 @@ export default function ReverseSimulator() {
   }, [quote, channels]);
 
   useEffect(() => {
-    if (!canCalculate || competitorPriceNum === null) {
+    if (!canCalculate) {
       setResult(null);
       setCalculating(false);
       clearCalcError();
@@ -74,7 +69,7 @@ export default function ReverseSimulator() {
           const reversed = await LedgerService.ReverseQuote(
             quoteId,
             channelId,
-            competitorPriceNum,
+            competitorPrice,
           );
           if (cancelled) return;
           setResult(reversed);
@@ -166,11 +161,10 @@ export default function ReverseSimulator() {
                 </Field>
                 <Field className="sm:col-span-2">
                   <FieldLabel htmlFor="reverse-price">{t("reverse.competitorPrice")}</FieldLabel>
-                  <Input
+                  <CurrencyInput
                     id="reverse-price"
-                    inputMode="decimal"
                     value={competitorPrice}
-                    onChange={(event) => setCompetitorPrice(event.target.value)}
+                    onValueChange={setCompetitorPrice}
                     placeholder={t("reverse.competitorPricePlaceholder")}
                   />
                 </Field>
@@ -236,7 +230,7 @@ export default function ReverseSimulator() {
                             result.loss ? "text-destructive" : ""
                           }`}
                         >
-                          {pct(result.realMarginPercent / 100, locale)}
+                          {pct(result.realMarginPercent, locale)}
                         </p>
                       </div>
                     </div>

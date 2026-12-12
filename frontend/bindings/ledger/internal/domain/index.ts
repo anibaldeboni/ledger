@@ -7,6 +7,8 @@ export {
 } from "./models.js";
 
 export type {
+    BasisPoints,
+    Cents,
     ChannelCosts,
     ChannelSnapshot,
     CostCategory,

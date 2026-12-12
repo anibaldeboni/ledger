@@ -4,6 +4,7 @@ import type {
 } from "../../bindings/ledger/internal/domain/models";
 import { prefKeys, prefStorage, readPref, writePref } from "./prefs.ts";
 import { filterByName } from "./search.ts";
+import type { Cents } from "./money.ts";
 
 export type ProductionOrderSort = {
   key: "createdAt" | "updatedAt" | "title" | "ticketCount";
@@ -137,7 +138,7 @@ export function moveProductionColumnToIndex<T>(
 export function getProductionOrderTotal(
   order: ProductionOrder,
   columns: ProductionColumn[],
-): number {
+): Cents {
   const cancelledColumnIds = new Set(
     columns
       .filter((column) => column.countsAsCancelled)

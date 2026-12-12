@@ -1,4 +1,5 @@
 import type { ProductionFilamentUsage, ProductionReport } from "../../bindings/ledger/internal/domain/models";
+import { centsToDecimalString } from "./money.ts";
 
 export type ProductionReportCsvColumn =
   | "recordType"
@@ -110,7 +111,7 @@ export function buildProductionReportCsv(
         quoteName: ticket.quoteName,
         ticketEstimatedPrintHours: ticket.estimatedPrintHours,
         ticketEstimatedFilaments: formatFilaments(ticket.filaments),
-        ticketAgreedPrice: ticket.agreedPrice,
+        ticketAgreedPrice: centsToDecimalString(ticket.agreedPrice),
         ticketCancelled: ticket.cancelled,
         ticketCancellationNote: ticket.cancellationNote,
       };

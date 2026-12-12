@@ -1,0 +1,168 @@
+package store
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"testing"
+	"testing/fstest"
+
+	"ledger/internal/domain"
+)
+
+func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v9.db")
+	legacy := fstest.MapFS{}
+	for _, name := range []string{
+		"000001_initial_schema.up.sql",
+		"000002_production_kanban.up.sql",
+		"000003_production_deleted_at_index.up.sql",
+		"000004_production_quote_snapshots.up.sql",
+		"000005_production_printed_filaments.up.sql",
+		"000006_production_column_capabilities.up.sql",
+		"000007_production_cancellation_notes.up.sql",
+		"000008_store_performance_indexes.up.sql",
+		"000009_tax_engine.up.sql",
+	} {
+		data, err := migrationFiles.ReadFile("migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		legacy["migrations/"+name] = &fstest.MapFile{Data: data}
+	}
+
+	v9, err := open(path, legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := "2026-01-01T00:00:00Z"
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := v9.db.Exec(query, args...); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+	exec(`INSERT INTO printers (name, purchase_price, resale_price, lifespan_hours, power_watts, maintenance_per_hour) VALUES ('P', 123.45, 50.25, 1000, 250, 1.20)`)
+	exec(`INSERT INTO tariffs (name, kwh_price) VALUES ('T', 0.8765)`)
+	exec(`INSERT INTO filaments (name, price_per_kg) VALUES ('F', 99.99)`)
+	exec(`INSERT INTO cost_categories (name, default_value) VALUES ('C', 2.50)`)
+	exec(`INSERT INTO fiscal_profile (id, regime, das_monthly_mei, productive_hours_month, hybrid_enabled, cbs_rate, ibs_rate, reduced_das_rate, input_credit_percent) VALUES (1, 'SIMPLES', 76.55, 160, 1, 0.09, 0.05, 0.01, 0.10)`)
+	exec(`INSERT INTO fiscal_rates (name, rate) VALUES ('Anexo', 0.045)`)
+	exec(`INSERT INTO sales_channels (name, commission_percent, fixed_fee, seller_freight, tiers_json) VALUES ('Canal', 0.14, 4.00, 1.25, '[{"threshold":79.0,"fixedFee":0.0,"sellerFreight":20.0}]')`)
+	legacySnapshot := `{
+		"taxesEnabled": true,
+		"regime": "MEI",
+		"fiscalRateId": 1,
+		"fiscalRateName": "Anexo",
+		"fiscalRate": 0.045,
+		"dasMonthlyMei": 76.55,
+		"productiveHoursMonth": 160,
+		"hybridEnabled": false,
+		"cbsRate": 0.09,
+		"ibsRate": 0.05,
+		"reducedDasRate": 0.01,
+		"inputCreditPercent": 0.10,
+		"ncm": "3926.90.90",
+		"ncmReduction": "STANDARD",
+		"failureRate": 0.05,
+		"channel": {
+			"id": 10,
+			"name": "Canal",
+			"commissionPercent": 0.14,
+			"fixedFee": 4.00,
+			"sellerFreight": 1.25,
+			"tiers": [{"threshold":79.0,"fixedFee":0.0,"sellerFreight":20.0}]
+		}
+	}`
+	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Q', 1, 1, 25.5, 123.45, ?, ?, ?)`, now, now, legacySnapshot)
+	if err := v9.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+
+	assertInt := func(query string, want int64) {
+		t.Helper()
+		var got int64
+		if err := s.db.QueryRow(query).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Fatalf("%s = %d, want %d", query, got, want)
+		}
+	}
+	assertInt(`SELECT purchase_price FROM printers WHERE id = 1`, 12345)
+	assertInt(`SELECT resale_price FROM printers WHERE id = 1`, 5025)
+	assertInt(`SELECT maintenance_per_hour FROM printers WHERE id = 1`, 120)
+	assertInt(`SELECT kwh_price FROM tariffs WHERE id = 1`, 88) // 0.8765 rounds to 0.88
+	assertInt(`SELECT price_per_kg FROM filaments WHERE id = 1`, 9999)
+	assertInt(`SELECT default_value FROM cost_categories WHERE id = 1`, 250)
+	assertInt(`SELECT das_monthly_mei FROM fiscal_profile WHERE id = 1`, 7655)
+	assertInt(`SELECT cbs_rate FROM fiscal_profile WHERE id = 1`, 900)
+	assertInt(`SELECT rate FROM fiscal_rates WHERE name = 'Anexo'`, 450)
+	assertInt(`SELECT commission_percent FROM sales_channels WHERE name = 'Canal'`, 1400)
+	assertInt(`SELECT fixed_fee FROM sales_channels WHERE name = 'Canal'`, 400)
+	assertInt(`SELECT seller_freight FROM sales_channels WHERE name = 'Canal'`, 125)
+	assertInt(`SELECT margin_percent FROM quotes WHERE id = 1`, 2550)
+	assertInt(`SELECT final_price FROM quotes WHERE id = 1`, 12345)
+
+	var tiersJSON string
+	if err := s.db.QueryRow(`SELECT tiers_json FROM sales_channels WHERE name = 'Canal'`).Scan(&tiersJSON); err != nil {
+		t.Fatal(err)
+	}
+	var tiers []domain.SalesChannelTier
+	if err := json.Unmarshal([]byte(tiersJSON), &tiers); err != nil {
+		t.Fatal(err)
+	}
+	if len(tiers) != 1 || tiers[0].Threshold != 7900 || tiers[0].SellerFreight != 2000 {
+		t.Fatalf("tiers after migration = %+v", tiers)
+	}
+
+	var snapshotJSON string
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE id = 1`).Scan(&snapshotJSON); err != nil {
+		t.Fatal(err)
+	}
+	var snapshot domain.PricingSnapshot
+	if err := json.Unmarshal([]byte(snapshotJSON), &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.SchemaVersion != 2 ||
+		snapshot.FiscalRate != 450 ||
+		snapshot.DasMonthlyMEI != 7655 ||
+		snapshot.FailureRate != 500 ||
+		snapshot.Channel.CommissionPercent != 1400 ||
+		snapshot.Channel.FixedFee != 400 ||
+		snapshot.Channel.SellerFreight != 125 ||
+		len(snapshot.Channel.Tiers) != 1 ||
+		snapshot.Channel.Tiers[0].Threshold != 7900 ||
+		snapshot.Channel.Tiers[0].SellerFreight != 2000 {
+		t.Fatalf("pricing snapshot after migration = %+v", snapshot)
+	}
+
+	// Idempotent: a second migration run keeps the integers.
+	if err := migrateMoneyData(s.db); err != nil {
+		t.Fatal(err)
+	}
+	assertInt(`SELECT final_price FROM quotes WHERE id = 1`, 12345)
+}
+
+func TestConvertPricingSnapshotFallbackPreservesRawData(t *testing.T) {
+	raw := `{"taxesEnabled":true,"fiscalRate":"not-a-number"}`
+	converted, changed, err := convertPricingSnapshot(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !changed {
+		t.Fatal("a v1 snapshot should be converted")
+	}
+	var snapshot domain.PricingSnapshot
+	if err := json.Unmarshal([]byte(converted), &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.SchemaVersion != 2 || snapshot.MigrationError == "" || snapshot.LegacySnapshot != raw {
+		t.Fatalf("fallback snapshot = %+v", snapshot)
+	}
+}

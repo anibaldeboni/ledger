@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Pencil, Plus, Trash2, Zap } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import type { Tariff } from "../../bindings/ledger/internal/domain/models";
+import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
@@ -24,14 +25,15 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
-import { brl, parseNum } from "../lib/format";
+import { brl } from "../lib/format";
+import type { Cents } from "../lib/money";
 import { useActionError, useSubmission } from "../lib/hooks";
 import type { Async } from "../lib/hooks";
 import { ConfirmDelete, RowActions, SectionEmpty, TableSurface } from "./settings-shared";
 
-type TariffForm = { id: number; name: string; kwh: string };
+type TariffForm = { id: number; name: string; kwh: Cents };
 
-const emptyForm: TariffForm = { id: 0, name: "", kwh: "" };
+const emptyForm: TariffForm = { id: 0, name: "", kwh: 0 };
 
 export function TariffsSection({ list }: { list: Async<Tariff[]> }) {
   const { t, i18n } = useTranslation();
@@ -52,7 +54,7 @@ export function TariffsSection({ list }: { list: Async<Tariff[]> }) {
   function openEdit(tariff: Tariff) {
     clearErr();
     setNameError(false);
-    setForm({ id: tariff.id, name: tariff.name, kwh: String(tariff.kwhPrice) });
+    setForm({ id: tariff.id, name: tariff.name, kwh: tariff.kwhPrice });
   }
 
   function closeForm() {
@@ -72,7 +74,7 @@ export function TariffsSection({ list }: { list: Async<Tariff[]> }) {
         await LedgerService.SaveTariff({
           id: form.id,
           name: form.name.trim(),
-          kwhPrice: parseNum(form.kwh) ?? 0,
+          kwhPrice: form.kwh,
         });
         closeForm();
         list.reload();
@@ -198,13 +200,11 @@ export function TariffsSection({ list }: { list: Async<Tariff[]> }) {
               </Field>
               <Field>
                 <FieldLabel htmlFor="settings-tariff-kwh">{t("settings.tariffs.pricePerKwh")}</FieldLabel>
-                <Input
+                <CurrencyInput
                   id="settings-tariff-kwh"
                   name="tariff-kwh"
-                  autoComplete="off"
-                  inputMode="decimal"
-                  value={form?.kwh ?? ""}
-                  onChange={(event) => setForm((current) => (current ? { ...current, kwh: event.target.value } : current))}
+                  value={form?.kwh ?? 0}
+                  onValueChange={(value) => setForm((current) => (current ? { ...current, kwh: value } : current))}
                   placeholder={t("settings.tariffs.pricePlaceholder")}
                 />
               </Field>

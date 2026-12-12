@@ -1379,14 +1379,14 @@ func TestQuoteSnapshotMigrationBackfillsExistingTickets(t *testing.T) {
 	assertTicket := func(ticketID, wantQuoteID int64, wantName string) {
 		t.Helper()
 		var quoteID, quoteRefID int64
-		var agreed float64
+		var agreed domain.Cents
 		var name string
 		if err := s.db.QueryRow(`
 			SELECT COALESCE(quote_id, 0), quote_ref_id, agreed_price, COALESCE(quote_name_snapshot, '')
 			FROM production_tickets WHERE id = ?`, ticketID).Scan(&quoteID, &quoteRefID, &agreed, &name); err != nil {
 			t.Fatal(err)
 		}
-		if quoteID != wantQuoteID || quoteRefID != 1 || agreed != 150 || name != wantName {
+		if quoteID != wantQuoteID || quoteRefID != 1 || agreed != 15000 || name != wantName {
 			t.Fatalf("ticket %d migrated to quote_id=%d ref=%d agreed=%v name=%q; want quote_id=%d ref=1 agreed=150 name=%q",
 				ticketID, quoteID, quoteRefID, agreed, name, wantQuoteID, wantName)
 		}
@@ -1454,7 +1454,7 @@ func TestQuoteSnapshotMigrationBackfillsExistingTickets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if postTicket.ID <= 3 || postTicket.AgreedPrice != 150 {
+	if postTicket.ID <= 3 || postTicket.AgreedPrice != 15000 {
 		t.Fatalf("new ticket after migration = id %d price %v; want id > 3 and price 150", postTicket.ID, postTicket.AgreedPrice)
 	}
 	if err := s.DeleteProductionOrder(2); err != nil {

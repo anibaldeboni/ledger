@@ -4,6 +4,7 @@ import { Pencil, Plus, Spool, Trash2 } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import type { Filament } from "../../bindings/ledger/internal/domain/models";
 import { ColorSwatch } from "../components/color-swatch";
+import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
@@ -26,12 +27,13 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
-import { brl, parseNum } from "../lib/format";
+import { brl } from "../lib/format";
+import type { Cents } from "../lib/money";
 import { useActionError, useSubmission } from "../lib/hooks";
 import type { Async } from "../lib/hooks";
 import { ConfirmDelete, RowActions, SectionEmpty, TableSurface } from "./settings-shared";
 
-type FilamentForm = { id: number; name: string; material: string; color: string; price: string };
+type FilamentForm = { id: number; name: string; material: string; color: string; price: Cents };
 
 const defaultColor = "#8b93a9";
 
@@ -40,7 +42,7 @@ const emptyForm: FilamentForm = {
   name: "",
   material: "",
   color: defaultColor,
-  price: "",
+  price: 0,
 };
 
 export function FilamentsSection({ list }: { list: Async<Filament[]> }) {
@@ -67,7 +69,7 @@ export function FilamentsSection({ list }: { list: Async<Filament[]> }) {
       name: filament.name,
       material: filament.material,
       color: filament.color || defaultColor,
-      price: String(filament.pricePerKg),
+      price: filament.pricePerKg,
     });
   }
 
@@ -90,7 +92,7 @@ export function FilamentsSection({ list }: { list: Async<Filament[]> }) {
           name: form.name.trim(),
           material: form.material.trim(),
           color: form.color,
-          pricePerKg: parseNum(form.price) ?? 0,
+          pricePerKg: form.price,
           source: "manual",
           spoolmanId: null,
         });
@@ -257,14 +259,12 @@ export function FilamentsSection({ list }: { list: Async<Filament[]> }) {
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="settings-filament-price">{t("settings.filaments.price")}</FieldLabel>
-                  <Input
+                  <CurrencyInput
                     id="settings-filament-price"
                     name="filament-price"
-                    autoComplete="off"
-                    inputMode="decimal"
-                    value={form?.price ?? ""}
-                    onChange={(event) => setForm((current) => (current ? { ...current, price: event.target.value } : current))}
-                    placeholder="99"
+                    value={form?.price ?? 0}
+                    onValueChange={(value) => setForm((current) => (current ? { ...current, price: value } : current))}
+                    placeholder="99,00"
                   />
                 </Field>
               </FieldGroup>

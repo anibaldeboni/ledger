@@ -45,7 +45,7 @@ func testLegacyPrinters(t *testing.T, path string, rows int) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := db.Exec(`CREATE TABLE printers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, purchase_price REAL NOT NULL DEFAULT 0)`); err != nil {
+	if _, err := db.Exec(`CREATE TABLE printers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, purchase_price REAL NOT NULL DEFAULT 0, resale_price REAL NOT NULL DEFAULT 0, lifespan_hours REAL NOT NULL DEFAULT 0, power_watts REAL NOT NULL DEFAULT 0)`); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < rows; i++ {
@@ -212,7 +212,7 @@ func TestOpenAlreadyWALDatabaseIsUntouched(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`CREATE TABLE printers (id INTEGER PRIMARY KEY, name TEXT NOT NULL); INSERT INTO printers (id, name) VALUES (1,'Fonte WAL');`); err != nil {
+	if _, err := db.Exec(`CREATE TABLE printers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, purchase_price REAL NOT NULL DEFAULT 0, resale_price REAL NOT NULL DEFAULT 0, lifespan_hours REAL NOT NULL DEFAULT 0, power_watts REAL NOT NULL DEFAULT 0); INSERT INTO printers (id, name) VALUES (1,'Fonte WAL');`); err != nil {
 		db.Close()
 		t.Fatal(err)
 	}
