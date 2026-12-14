@@ -463,7 +463,7 @@
       "credit": "Input credit"
     },
     "fixedCostsHint": "Finishing and packaging enter the production cost after the failure rate.",
-    "marketplaceNone": "None (legacy channel)"
+    "marketplaceNone": "None (direct sale)"
   },
   "settings": {
     "title": "Settings",

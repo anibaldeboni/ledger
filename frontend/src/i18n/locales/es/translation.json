@@ -463,7 +463,7 @@
       "credit": "Crédito de insumos"
     },
     "fixedCostsHint": "El acabado y el embalaje entran en el costo de producción después de la tasa de falla.",
-    "marketplaceNone": "Ninguno (canal heredado)"
+    "marketplaceNone": "Ninguno (venta directa)"
   },
   "settings": {
     "title": "Configuración",
