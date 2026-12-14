@@ -16,6 +16,12 @@ const (
 	// migrationErrorLegacySnapshotUnmigratable marks a row whose payload could
 	// not be fully migrated; LegacySnapshot keeps the raw value for audit.
 	migrationErrorLegacySnapshotUnmigratable = "legacy_snapshot_unmigratable"
+	// migrationErrorLegacyChannelUnresolved marks a legacy channel that no
+	// marketplace could represent; the quote degrades to a safe direct sale.
+	migrationErrorLegacyChannelUnresolved = "legacy_channel_unresolved"
+	// legacyMarketplaceSnapshotRepairKey gates the one-time repair of frozen
+	// snapshots written with a phantom marketplace id 0.
+	legacyMarketplaceSnapshotRepairKey = "legacy_marketplace_snapshot_repair"
 )
 
 type legacyTier struct {
@@ -227,26 +233,35 @@ func migrateLegacyQuoteSnapshots(db *sql.DB) error {
 			channel.FixedFee == 0 && channel.SellerFreight == 0 && len(channel.Tiers) == 0 {
 			pricing.Marketplace = nil
 		} else {
-			marketplaceID, versionID, name := legacyMarketplaceForChannel(db, channel.ID)
-			if name == "" {
-				name = channel.Name
-			}
-			if name == "" {
-				name = "Venda direta"
-			}
-			effective := createdAt
-			if len(effective) > 10 {
-				effective = effective[:10]
-			}
-			pricing.Marketplace = &domain.MarketplaceSnapshot{
-				MarketplaceID:   marketplaceID,
-				VersionID:       versionID,
-				MarketplaceName: name,
-				VersionLabel:    "Migrado",
-				EffectiveFrom:   effective,
-				Inputs:          domain.MarketplaceInputs{Quantity: 1},
-				Fields:          []domain.MarketplaceInputField{{Key: "quantity", Label: "Quantidade", Type: "int", Default: "1"}},
-				Rules:           legacyRulesFromChannel(channel),
+			marketplaceID, versionID, name := legacyMarketplaceForChannel(db, channel.ID, channel.Name)
+			if marketplaceID == 0 {
+				// A non-nil snapshot may never carry id 0: the UI reads that as
+				// "no marketplace". Keep the fiscal data and the raw audit and
+				// degrade to a safe direct sale instead of a phantom marketplace.
+				pricing.Marketplace = nil
+				pricing.MigrationError = migrationErrorLegacyChannelUnresolved
+				pricing.LegacySnapshot = raw
+			} else {
+				if name == "" {
+					name = channel.Name
+				}
+				if name == "" {
+					name = "Venda direta"
+				}
+				effective := createdAt
+				if len(effective) > 10 {
+					effective = effective[:10]
+				}
+				pricing.Marketplace = &domain.MarketplaceSnapshot{
+					MarketplaceID:   marketplaceID,
+					VersionID:       versionID,
+					MarketplaceName: name,
+					VersionLabel:    "Migrado",
+					EffectiveFrom:   effective,
+					Inputs:          domain.MarketplaceInputs{Quantity: 1},
+					Fields:          []domain.MarketplaceInputField{{Key: "quantity", Label: "Quantidade", Type: "int", Default: "1"}},
+					Rules:           legacyRulesFromChannel(channel),
+				}
 			}
 		}
 		converted, err := json.Marshal(pricing)
@@ -274,20 +289,119 @@ type legacySnapshotWithChannel struct {
 	Channel legacyChannelSnapshot `json:"channel"`
 }
 
-func legacyMarketplaceForChannel(db *sql.DB, channelID int64) (marketplaceID, versionID int64, name string) {
-	if channelID == 0 {
+// legacyMarketplaceForChannel resolves the marketplace of a legacy channel.
+// Non-default channels were copied with legacy_channel_id; default channels
+// were skipped because the builtin seed already represents them, so fall back
+// to the builtin marketplace by name.
+func legacyMarketplaceForChannel(db *sql.DB, channelID int64, channelName string) (marketplaceID, versionID int64, name string) {
+	if channelID != 0 {
+		err := db.QueryRow(`
+			SELECT m.id, COALESCE(v.id, 0), m.name
+			FROM marketplaces m
+			LEFT JOIN marketplace_versions v ON v.marketplace_id = m.id AND v.active = 1
+			WHERE m.legacy_channel_id = ?`, channelID).
+			Scan(&marketplaceID, &versionID, &name)
+		if err == nil {
+			return marketplaceID, versionID, name
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return 0, 0, ""
+		}
+	}
+	return builtinMarketplaceByName(db, channelName)
+}
+
+func builtinMarketplaceByName(db *sql.DB, name string) (marketplaceID, versionID int64, resolvedName string) {
+	if name == "" {
 		return 0, 0, ""
 	}
 	err := db.QueryRow(`
 		SELECT m.id, COALESCE(v.id, 0), m.name
 		FROM marketplaces m
 		LEFT JOIN marketplace_versions v ON v.marketplace_id = m.id AND v.active = 1
-		WHERE m.legacy_channel_id = ?`, channelID).
-		Scan(&marketplaceID, &versionID, &name)
+		WHERE m.builtin = 1 AND m.name = ? COLLATE NOCASE`, name).
+		Scan(&marketplaceID, &versionID, &resolvedName)
 	if err != nil {
 		return 0, 0, ""
 	}
-	return marketplaceID, versionID, name
+	return marketplaceID, versionID, resolvedName
+}
+
+// repairLegacyMarketplaceSnapshotIDs fixes frozen snapshots written by the
+// first migration pass with MarketplaceID 0: the quote form read that as "no
+// marketplace" while the backend still applied their rules. Known builtin
+// names get their identity back; an unresolvable snapshot becomes a safe direct
+// sale with the raw payload kept for audit.
+func repairLegacyMarketplaceSnapshotIDs(db *sql.DB) error {
+	var value string
+	err := db.QueryRow(`SELECT value FROM schema_meta WHERE key = ?`, legacyMarketplaceSnapshotRepairKey).Scan(&value)
+	if err == nil && value == "done" {
+		return nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
+	rows, err := db.Query(`SELECT id, pricing_snapshot_json FROM quotes WHERE pricing_snapshot_json <> ''`)
+	if err != nil {
+		return err
+	}
+	type update struct {
+		id  int64
+		raw string
+	}
+	var updates []update
+	for rows.Next() {
+		var id int64
+		var raw string
+		if err := rows.Scan(&id, &raw); err != nil {
+			rows.Close()
+			return err
+		}
+		var pricing domain.PricingSnapshot
+		if err := json.Unmarshal([]byte(raw), &pricing); err != nil {
+			continue
+		}
+		if pricing.Marketplace == nil || pricing.Marketplace.MarketplaceID != 0 {
+			continue
+		}
+		marketplaceID, versionID, name := builtinMarketplaceByName(db, pricing.Marketplace.MarketplaceName)
+		if marketplaceID == 0 {
+			pricing.Marketplace = nil
+			if pricing.MigrationError == "" {
+				pricing.MigrationError = migrationErrorLegacyChannelUnresolved
+			}
+			if pricing.LegacySnapshot == "" {
+				pricing.LegacySnapshot = raw
+			}
+		} else {
+			pricing.Marketplace.MarketplaceID = marketplaceID
+			pricing.Marketplace.VersionID = versionID
+			if name != "" {
+				pricing.Marketplace.MarketplaceName = name
+			}
+		}
+		converted, err := json.Marshal(pricing)
+		if err != nil {
+			return err
+		}
+		updates = append(updates, update{id: id, raw: string(converted)})
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+
+	for _, item := range updates {
+		if _, err := db.Exec(`UPDATE quotes SET pricing_snapshot_json = ? WHERE id = ?`, item.raw, item.id); err != nil {
+			return err
+		}
+	}
+	_, err = db.Exec(`
+		INSERT INTO schema_meta (key, value) VALUES (?, 'done')
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, legacyMarketplaceSnapshotRepairKey)
+	return err
 }
 
 // legacyRulesFromChannel converts the flat channel (including its tiers) into

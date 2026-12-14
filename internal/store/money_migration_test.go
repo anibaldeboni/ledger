@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"testing/fstest"
@@ -54,7 +55,11 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 	exec(`INSERT INTO fiscal_profile (id, regime, das_monthly_mei, productive_hours_month, hybrid_enabled, cbs_rate, ibs_rate, reduced_das_rate, input_credit_percent) VALUES (1, 'SIMPLES', 76.55, 160, 1, 0.09, 0.05, 0.01, 0.10)`)
 	exec(`INSERT INTO fiscal_rates (name, rate) VALUES ('Anexo', 0.045)`)
 	exec(`INSERT INTO sales_channels (name, commission_percent, fixed_fee, seller_freight, tiers_json) VALUES ('Canal', 0.14, 4.00, 1.25, '[{"threshold":79.0,"fixedFee":0.0,"sellerFreight":20.0}]')`)
-	legacySnapshot := `{
+	var channelID int64
+	if err := v9.db.QueryRow(`SELECT id FROM sales_channels WHERE name = 'Canal'`).Scan(&channelID); err != nil {
+		t.Fatal(err)
+	}
+	legacySnapshot := fmt.Sprintf(`{
 		"taxesEnabled": true,
 		"regime": "MEI",
 		"fiscalRateId": 1,
@@ -71,14 +76,14 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 		"ncmReduction": "STANDARD",
 		"failureRate": 0.05,
 		"channel": {
-			"id": 10,
+			"id": %d,
 			"name": "Canal",
 			"commissionPercent": 0.14,
 			"fixedFee": 4.00,
 			"sellerFreight": 1.25,
 			"tiers": [{"threshold":79.0,"fixedFee":0.0,"sellerFreight":20.0}]
 		}
-	}`
+	}`, channelID)
 	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Q', 1, 1, 25.5, 123.45, ?, ?, ?)`, now, now, legacySnapshot)
 	directSnapshot := `{"taxesEnabled":false,"failureRate":0.05,"channel":{"id":0,"name":"Venda direta","commissionPercent":0,"fixedFee":0,"sellerFreight":0,"tiers":[]}}`
 	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Direct', 1, 1, 20, 10, ?, ?, ?)`, now, now, directSnapshot)
@@ -152,10 +157,11 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 		snapshot.DasMonthlyMEI != 7655 ||
 		snapshot.FailureRate != 500 ||
 		snapshot.Marketplace == nil ||
-		snapshot.Marketplace.MarketplaceName != "Canal" ||
+		snapshot.Marketplace.MarketplaceID == 0 ||
+		snapshot.Marketplace.MarketplaceName != "Canal (legado)" ||
 		snapshot.Marketplace.VersionLabel != "Migrado" ||
 		len(snapshot.Marketplace.Rules) == 0 {
-		t.Fatalf("pricing snapshot after migration = %+v", *snapshot.Marketplace)
+		t.Fatalf("pricing snapshot after migration = %+v", snapshot)
 	}
 
 	var directJSON string
@@ -281,6 +287,187 @@ func TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable(t *testing.T)
 	}
 	if afterJSON != snapshotJSON {
 		t.Fatalf("migration is not idempotent:\n%s\n%s", snapshotJSON, afterJSON)
+	}
+}
+
+func TestLegacyDefaultChannelQuoteResolvesBuiltinMarketplace(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v9-default-channel.db")
+	legacy := legacyV9Migrations(t)
+
+	v9, err := open(path, legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := v9.db.Exec(query, args...); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+	now := "2026-01-01T00:00:00Z"
+	exec(`INSERT INTO printers (name, purchase_price, resale_price, lifespan_hours, power_watts, maintenance_per_hour) VALUES ('P', 100, 50, 1000, 250, 1)`)
+	exec(`INSERT INTO tariffs (name, kwh_price) VALUES ('T', 1)`)
+	// The v9 schema already seeds a default Shopee channel. It is not migrated
+	// as a custom marketplace because the builtin seed represents it; the
+	// frozen quote snapshot must still point at that builtin instead of a
+	// phantom marketplace id 0.
+	var shopeeChannelID int64
+	if err := v9.db.QueryRow(`SELECT id FROM sales_channels WHERE name = 'Shopee'`).Scan(&shopeeChannelID); err != nil {
+		t.Fatal(err)
+	}
+	legacySnapshot := fmt.Sprintf(`{"taxesEnabled":false,"failureRate":0,"channel":{"id":%d,"name":"Shopee","commissionPercent":0.14,"fixedFee":4.00,"sellerFreight":0.00,"tiers":[]}}`, shopeeChannelID)
+	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Default channel', 1, 1, 1000, 1000, ?, ?, ?)`, now, now, legacySnapshot)
+	if err := v9.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+
+	var snapshotJSON string
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Default channel'`).Scan(&snapshotJSON); err != nil {
+		t.Fatal(err)
+	}
+	var snapshot domain.PricingSnapshot
+	if err := json.Unmarshal([]byte(snapshotJSON), &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Marketplace == nil {
+		t.Fatal("default channel quote lost its marketplace snapshot")
+	}
+	var shopeeID, versionID int64
+	if err := s.db.QueryRow(`SELECT id FROM marketplaces WHERE slug = 'shopee'`).Scan(&shopeeID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.db.QueryRow(`SELECT id FROM marketplace_versions WHERE marketplace_id = ? AND active = 1`, shopeeID).Scan(&versionID); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Marketplace.MarketplaceID != shopeeID || snapshot.Marketplace.VersionID != versionID {
+		t.Fatalf("snapshot marketplace identity = %d/%d, want %d/%d",
+			snapshot.Marketplace.MarketplaceID, snapshot.Marketplace.VersionID, shopeeID, versionID)
+	}
+	if snapshot.Marketplace.MarketplaceName != "Shopee" {
+		t.Fatalf("snapshot marketplace name = %q", snapshot.Marketplace.MarketplaceName)
+	}
+	result := domain.EvaluateMarketplace(*snapshot.Marketplace, snapshot.Marketplace.Inputs, 10000)
+	if result.FeesCents != 1800 {
+		t.Fatalf("snapshot fees = %v, want 18.00 (14%% + 4.00)", result.FeesCents)
+	}
+	var legacyCount int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM marketplaces WHERE slug = ?`, fmt.Sprintf("legacy-%d", shopeeChannelID)).Scan(&legacyCount); err != nil {
+		t.Fatal(err)
+	}
+	if legacyCount != 0 {
+		t.Fatal("default channel should not create a duplicate legacy marketplace")
+	}
+}
+
+func TestRepairLegacyMarketplaceSnapshotIDs(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "repair.db")
+	s, err := open(path, migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	if err := seedMarketplaceDefaults(s.db); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := s.db.Exec(query, args...); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+	now := "2026-01-01T00:00:00Z"
+	exec(`INSERT INTO printers (name, purchase_price, resale_price, lifespan_hours, power_watts, maintenance_per_hour) VALUES ('P', 100, 50, 1000, 250, 1)`)
+	exec(`INSERT INTO tariffs (name, kwh_price) VALUES ('T', 1)`)
+
+	phantom := domain.PricingSnapshot{
+		SchemaVersion: domain.PricingSnapshotSchemaVersion,
+		Marketplace: &domain.MarketplaceSnapshot{
+			MarketplaceName: "Shopee",
+			VersionLabel:    "Migrado",
+			Inputs:          domain.MarketplaceInputs{Quantity: 1},
+			Rules: []domain.MarketplaceRule{{
+				GroupKey: "commission_base", Kind: "commission", Calc: "percent",
+				Label: "Comissão Base", Priority: 10, Enabled: true, RateBP: 1400,
+			}},
+		},
+	}
+	phantomJSON, err := json.Marshal(phantom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Phantom', 1, 1, 1000, 1000, ?, ?, ?)`, now, now, string(phantomJSON))
+
+	unknown := domain.PricingSnapshot{
+		SchemaVersion: domain.PricingSnapshotSchemaVersion,
+		Marketplace: &domain.MarketplaceSnapshot{
+			MarketplaceName: "Fantasma",
+			VersionLabel:    "Migrado",
+			Inputs:          domain.MarketplaceInputs{Quantity: 1},
+			Rules: []domain.MarketplaceRule{{
+				GroupKey: "fee_base", Kind: "fee", Calc: "fixed_per_unit",
+				Label: "Taxa Fixa Unitária", Priority: 10, Enabled: true, AmountCents: 400,
+			}},
+		},
+	}
+	unknownJSON, err := json.Marshal(unknown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Unknown', 1, 1, 1000, 1000, ?, ?, ?)`, now, now, string(unknownJSON))
+
+	if err := repairLegacyMarketplaceSnapshotIDs(s.db); err != nil {
+		t.Fatal(err)
+	}
+
+	var shopeeID, shopeeVersion int64
+	if err := s.db.QueryRow(`SELECT id FROM marketplaces WHERE slug = 'shopee'`).Scan(&shopeeID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.db.QueryRow(`SELECT id FROM marketplace_versions WHERE marketplace_id = ? AND active = 1`, shopeeID).Scan(&shopeeVersion); err != nil {
+		t.Fatal(err)
+	}
+	var fixedJSON string
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Phantom'`).Scan(&fixedJSON); err != nil {
+		t.Fatal(err)
+	}
+	var fixed domain.PricingSnapshot
+	if err := json.Unmarshal([]byte(fixedJSON), &fixed); err != nil {
+		t.Fatal(err)
+	}
+	if fixed.Marketplace == nil ||
+		fixed.Marketplace.MarketplaceID != shopeeID ||
+		fixed.Marketplace.VersionID != shopeeVersion ||
+		fixed.Marketplace.MarketplaceName != "Shopee" ||
+		len(fixed.Marketplace.Rules) != 1 {
+		t.Fatalf("repaired snapshot = %+v", fixed.Marketplace)
+	}
+
+	var droppedJSON string
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Unknown'`).Scan(&droppedJSON); err != nil {
+		t.Fatal(err)
+	}
+	var dropped domain.PricingSnapshot
+	if err := json.Unmarshal([]byte(droppedJSON), &dropped); err != nil {
+		t.Fatal(err)
+	}
+	if dropped.Marketplace != nil ||
+		dropped.MigrationError != migrationErrorLegacyChannelUnresolved ||
+		dropped.LegacySnapshot != string(unknownJSON) {
+		t.Fatalf("unresolved snapshot = %+v", dropped)
+	}
+
+	var marker string
+	if err := s.db.QueryRow(`SELECT value FROM schema_meta WHERE key = ?`, legacyMarketplaceSnapshotRepairKey).Scan(&marker); err != nil {
+		t.Fatal(err)
+	}
+	if marker != "done" {
+		t.Fatalf("repair marker = %q", marker)
 	}
 }
 

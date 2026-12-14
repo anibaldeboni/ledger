@@ -36,6 +36,10 @@ func Open(path string) (*Store, error) {
 		s.Close()
 		return nil, fmt.Errorf("migrar canais legados para marketplaces: %w", err)
 	}
+	if err := repairLegacyMarketplaceSnapshotIDs(s.db); err != nil {
+		s.Close()
+		return nil, fmt.Errorf("reparar snapshots de marketplace: %w", err)
+	}
 	return s, nil
 }
 
