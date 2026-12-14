@@ -55,6 +55,15 @@ export function basisPointsInput(bp: BasisPoints): string {
   return `${sign}${integer},${String(fraction).padStart(2, "0")}`;
 }
 
+/** Formats cents as an editable currency mask without the currency symbol. */
+export function centsInput(cents: Cents, locale = "pt-BR"): string {
+  if (!Number.isFinite(cents) || cents === 0) return "";
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(cents / CENTS_PER_BRL);
+}
+
 /** Formats cents as an editable decimal string (CSV/legacy text), not a mask. */
 export function centsToDecimalString(cents: Cents): string {
   const sign = cents < 0 ? "-" : "";

@@ -35,7 +35,7 @@ Linguagem do domínio do Ledger. Termos em pt-BR, como na interface.
 
 - **Centavos (`Cents`)** — representação exata de dinheiro em `int64`: 1 BRL = 100 centavos. Banco, domínio Go, DTOs Wails e estado React usam centavos; a UI só formata para a string BRL.
 - **Basis points (`BasisPoints`)** — representação exata de percentuais em `int64`: 1% = 100 bp e 100% = 10000 bp. Margem, comissão, alíquotas e taxa de falha usam bp em todas as camadas.
-- **Máscara monetária** — `CurrencyInput`/`PercentInput` mantêm o inteiro (centavos/bp) no estado; enquanto o campo está focado preservam o texto digitado e, ao sair, formatam o inteiro como BRL/percentual. O parse é feito por string, nunca por `parseFloat` de dinheiro.
+- **Máscara monetária** — `CurrencyInput` mantém o inteiro (centavos) no estado e aplica a máscara viva enquanto o campo está focado (`27,99`, sem símbolo); ao sair, formata como BRL (`R$ 27,99`). `PercentInput` preserva o texto digitado enquanto focado e normaliza no blur. O parse é feito por string, nunca por `parseFloat` de dinheiro.
 - **Migração monetária** — migration `000010_money_int64` converte colunas `REAL` para `INTEGER` (dinheiro ×100, percentuais decimais ×10000, margem de orçamento ×100) e o snapshot JSON é convertido em Go de forma idempotente.
 
 - **Marketplace** — plataforma de venda configurável (Mercado Livre, Shopee, Elo7 ou customizada) com uma ou mais versões de regras.

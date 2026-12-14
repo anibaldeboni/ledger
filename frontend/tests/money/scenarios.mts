@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   applyBasisPoints,
   basisPointsInput,
+  centsInput,
   centsToDecimalString,
   formatBasisPoints,
   formatCents,
@@ -14,6 +15,10 @@ assert.equal(parseCurrencyDigits("R$ 1.234,56"), 123456, "the currency mask stor
 assert.equal(parseCurrencyDigits("123456"), 123456, "digits alone are already cents");
 assert.equal(parseCurrencyDigits(""), 0, "an empty currency input stores zero");
 assert.equal(formatCents(123456, "pt-BR").replace(/\u00a0/g, " "), "R$ 1.234,56", "cents format as BRL");
+assert.equal(centsInput(2799, "pt-BR"), "27,99", "the editable mask adds the comma while typing");
+assert.equal(centsInput(123456, "pt-BR"), "1.234,56", "the editable mask groups thousands");
+assert.equal(centsInput(2799, "en"), "27.99", "the editable mask follows the locale separator");
+assert.equal(centsInput(0, "pt-BR"), "", "an empty currency field stays empty");
 
 assert.equal(parseBasisPoints("14,5"), 1450, "a decimal percentage becomes basis points");
 assert.equal(parseBasisPoints("14,50"), 1450, "two decimal places become basis points");

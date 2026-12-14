@@ -22,9 +22,11 @@ masks that format the integer for display.
   rounds to cents once, so legacy float results stay within one or two cents.
 - Rounding is half-up; forward prices round to the nearest cent; reverse-price
   steps use integer comparisons.
-- `CurrencyInput` and `PercentInput` hold integer state. They keep the typed
-  text while focused and format it as BRL/percent on blur. Parsing uses string
-  manipulation, never `parseFloat` for money.
+- `CurrencyInput` and `PercentInput` hold integer state. `CurrencyInput`
+  applies a live editable mask (`27,99`) while focused and formats as BRL
+  (`R$ 27,99`) on blur; `PercentInput` keeps the typed text while focused and
+  normalizes on blur. Parsing uses string manipulation, never `parseFloat` for
+  money.
 - Migration `000010_money_int64` rebuilds every affected table:
   - money `REAL * 100`, rounded;
   - decimal rates `REAL * 10000`, rounded;

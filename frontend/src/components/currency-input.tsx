@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "./ui/input";
-import { formatCents, parseCurrencyDigits, type Cents } from "../lib/money";
+import { centsInput, formatCents, parseCurrencyDigits, type Cents } from "../lib/money";
 
 type CurrencyInputProps = {
   id?: string;
@@ -16,9 +16,9 @@ type CurrencyInputProps = {
 };
 
 /**
- * Currency input backed by an integer cents value. While focused it accepts
- * digits and keeps the typed text; on blur it formats the integer as BRL. The
- * state never holds a floating-point money value.
+ * Currency input backed by an integer cents value. While focused it renders an
+ * editable mask ("27,99") from the typed digits; on blur it shows the localized
+ * BRL string ("R$ 27,99"). The state never holds a floating-point money value.
  */
 export function CurrencyInput({
   id,
@@ -52,15 +52,19 @@ export function CurrencyInput({
       className={className}
       value={text}
       placeholder={placeholder}
-      onFocus={() => setFocused(true)}
+      onFocus={() => {
+        setFocused(true);
+        setText(value === 0 ? "" : centsInput(value, locale));
+      }}
       onBlur={() => {
         setFocused(false);
         const cents = parseCurrencyDigits(text);
         setText(cents === 0 ? "" : formatCents(cents, locale));
       }}
       onChange={(event) => {
-        setText(event.target.value);
-        onValueChange(parseCurrencyDigits(event.target.value));
+        const cents = parseCurrencyDigits(event.target.value);
+        setText(cents === 0 ? "" : centsInput(cents, locale));
+        onValueChange(cents);
       }}
     />
   );
