@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 
 	"ledger/internal/domain"
 )
@@ -17,7 +18,7 @@ func (s *Store) GetFiscalProfile() (domain.FiscalProfile, error) {
 		FROM fiscal_profile WHERE id = 1`).
 		Scan(&regime, &p.DasMonthlyMEI, &p.ProductiveHoursMonth, &hybrid,
 			&p.CBSRate, &p.IBSRate, &p.ReducedDasRate, &p.InputCreditPercent, &p.DefaultFiscalRateID)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return domain.FiscalProfile{}, nil
 	}
 	if err != nil {

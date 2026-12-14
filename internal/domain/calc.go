@@ -136,10 +136,7 @@ func productionCosts(in CalcInput) productionResult {
 
 	maintenanceMicro := MulDiv(int64(in.MaintenancePerHour)*totalSeconds, moneyScale, 3600)
 
-	failureRate := int64(in.Pricing.FailureRate)
-	if failureRate < 0 {
-		failureRate = 0
-	}
+	failureRate := max(int64(in.Pricing.FailureRate), 0)
 	failureMicro := MulDiv(materialMicro+energyMicro+amortizationMicro+maintenanceMicro, failureRate, BasisPointsScale)
 
 	var extrasMicro int64
@@ -159,19 +156,10 @@ func productionCosts(in CalcInput) productionResult {
 	var creditMicro int64
 	if in.Pricing.TaxesEnabled && in.Pricing.Regime == RegimeSimples && in.Pricing.HybridEnabled {
 		base := materialMicro + energyMicro
-		creditMicro = MulDiv(base, int64(in.Pricing.InputCreditPercent), BasisPointsScale)
-		if creditMicro < 0 {
-			creditMicro = 0
-		}
-		if creditMicro > base {
-			creditMicro = base
-		}
+		creditMicro = min(max(MulDiv(base, int64(in.Pricing.InputCreditPercent), BasisPointsScale), 0), base)
 	}
 
-	netMicro := productionMicro - creditMicro
-	if netMicro < 0 {
-		netMicro = 0
-	}
+	netMicro := max(productionMicro-creditMicro, 0)
 
 	return productionResult{
 		filament:          microToCents(materialMicro),

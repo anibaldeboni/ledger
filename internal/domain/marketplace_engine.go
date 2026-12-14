@@ -1,8 +1,9 @@
 package domain
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -11,10 +12,7 @@ const MarketplaceNoPriceError = "Não foi possível encontrar um preço que aten
 // ChargeableWeightG returns max(real, cubed) in grams. Cubed weight uses
 // height × width × length (mm³) / 6000, the documented 6000 cm³/kg rule.
 func ChargeableWeightG(in MarketplaceInputs) int64 {
-	real := in.WeightG
-	if real < 0 {
-		real = 0
-	}
+	real := max(in.WeightG, 0)
 	var cubed int64
 	if in.HeightMM > 0 && in.WidthMM > 0 && in.LengthMM > 0 {
 		cubed = in.HeightMM * in.WidthMM * in.LengthMM / 6000
@@ -123,11 +121,8 @@ func EvaluateMarketplace(snapshot MarketplaceSnapshot, inputs MarketplaceInputs,
 		})
 	}
 
-	sort.SliceStable(items, func(i, j int) bool {
-		if items[i].Group != items[j].Group {
-			return items[i].Group < items[j].Group
-		}
-		return items[i].RuleID < items[j].RuleID
+	slices.SortStableFunc(items, func(a, b ItemTarifa) int {
+		return cmp.Or(cmp.Compare(a.Group, b.Group), cmp.Compare(a.RuleID, b.RuleID))
 	})
 
 	var fees Cents
@@ -158,15 +153,12 @@ func selectMarketplaceRules(snapshot MarketplaceSnapshot, inputs MarketplaceInpu
 	for _, rule := range best {
 		out = append(out, selectedRule{rule: rule})
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i].rule, out[j].rule
-		if a.Priority != b.Priority {
-			return a.Priority > b.Priority
-		}
-		if a.GroupKey != b.GroupKey {
-			return a.GroupKey < b.GroupKey
-		}
-		return a.ID < b.ID
+	slices.SortStableFunc(out, func(a, b selectedRule) int {
+		return cmp.Or(
+			cmp.Compare(b.rule.Priority, a.rule.Priority),
+			cmp.Compare(a.rule.GroupKey, b.rule.GroupKey),
+			cmp.Compare(a.rule.ID, b.rule.ID),
+		)
 	})
 	return out
 }
@@ -588,6 +580,6 @@ func marketplaceBreakpoints(snapshot MarketplaceSnapshot, inputs MarketplaceInpu
 	for price := range seen {
 		prices = append(prices, price)
 	}
-	sort.Slice(prices, func(i, j int) bool { return prices[i] < prices[j] })
+	slices.Sort(prices)
 	return prices
 }

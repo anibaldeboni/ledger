@@ -1,11 +1,12 @@
 package store
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -540,6 +541,6 @@ func slugify(name string) string {
 // sortedRules is a small helper used by seed and tests.
 func sortedRules(rules []domain.MarketplaceRule) []domain.MarketplaceRule {
 	out := append([]domain.MarketplaceRule(nil), rules...)
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Priority > out[j].Priority })
+	slices.SortStableFunc(out, func(a, b domain.MarketplaceRule) int { return cmp.Compare(b.Priority, a.Priority) })
 	return out
 }

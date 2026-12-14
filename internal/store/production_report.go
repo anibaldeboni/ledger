@@ -1,10 +1,11 @@
 package store
 
 import (
+	"cmp"
 	"database/sql"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
 	"ledger/internal/domain"
@@ -214,8 +215,9 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 	}
 	for orderIndex := range report.Orders {
 		for ticketIndex := range report.Orders[orderIndex].Tickets {
-			sort.Slice(report.Orders[orderIndex].Tickets[ticketIndex].StageDurations, func(i, j int) bool {
-				return report.Orders[orderIndex].Tickets[ticketIndex].StageDurations[i].Position < report.Orders[orderIndex].Tickets[ticketIndex].StageDurations[j].Position
+			durations := report.Orders[orderIndex].Tickets[ticketIndex].StageDurations
+			slices.SortFunc(durations, func(a, b domain.ProductionStageDuration) int {
+				return cmp.Compare(a.Position, b.Position)
 			})
 		}
 	}

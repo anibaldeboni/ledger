@@ -64,9 +64,9 @@ func TestBaseURLNormalizacao(t *testing.T) {
 
 func TestFilaments(t *testing.T) {
 	spools := []Spool{
-		{ID: 7, Price: ptr(100), Filament: fil("PLA Preto", "PLA", "000000", 1000, ptr(90))},
-		{ID: 9, Filament: fil("", "PETG", "FF0000", 750, ptr(60))},
-		{ID: 12, Archived: true, Price: ptr(50), Filament: fil("Arquivado", "PLA", "", 1000, nil)},
+		{ID: 7, Price: new(float64(100)), Filament: fil("PLA Preto", "PLA", "000000", 1000, new(float64(90)))},
+		{ID: 9, Filament: fil("", "PETG", "FF0000", 750, new(float64(60)))},
+		{ID: 12, Archived: true, Price: new(float64(50)), Filament: fil("Arquivado", "PLA", "", 1000, nil)},
 	}
 
 	fils := Filaments(spools)
@@ -118,6 +118,3 @@ func fil(name, material, color string, weight float64, filPrice *float64) Filame
 	f.Price = filPrice
 	return f
 }
-
-//go:fix inline
-func ptr(f float64) *float64 { return new(f) }

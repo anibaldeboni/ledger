@@ -1,11 +1,12 @@
 package store
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
 	"ledger/internal/domain"
@@ -418,7 +419,7 @@ func legacyRulesFromChannel(channel legacyChannelSnapshot) []domain.MarketplaceR
 	}
 
 	tiers := append([]legacyTier(nil), channel.Tiers...)
-	sort.SliceStable(tiers, func(i, j int) bool { return tiers[i].Threshold < tiers[j].Threshold })
+	slices.SortStableFunc(tiers, func(a, b legacyTier) int { return cmp.Compare(a.Threshold, b.Threshold) })
 	unique := tiers[:0]
 	for _, tier := range tiers {
 		if len(unique) > 0 && unique[len(unique)-1].Threshold == tier.Threshold {

@@ -48,7 +48,7 @@ func testLegacyPrinters(t *testing.T, path string, rows int) {
 	if _, err := db.Exec(`CREATE TABLE printers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, purchase_price REAL NOT NULL DEFAULT 0, resale_price REAL NOT NULL DEFAULT 0, lifespan_hours REAL NOT NULL DEFAULT 0, power_watts REAL NOT NULL DEFAULT 0)`); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < rows; i++ {
+	for i := range rows {
 		if _, err := db.Exec(`INSERT INTO printers (name, purchase_price) VALUES (?, ?)`, fmt.Sprintf("Impressora %04d", i), float64(i)+0.5); err != nil {
 			t.Fatal(err)
 		}
@@ -246,11 +246,11 @@ func TestOpenAllowsConcurrentReadersAndWriters(t *testing.T) {
 	const writers, perWriter = 8, 25
 	var wg sync.WaitGroup
 	errCh := make(chan error, writers*(perWriter+1)+4)
-	for w := 0; w < writers; w++ {
+	for w := range writers {
 		wg.Add(1)
 		go func(w int) {
 			defer wg.Done()
-			for i := 0; i < perWriter; i++ {
+			for i := range perWriter {
 				p := domain.Printer{Name: fmt.Sprintf("P-%d-%d", w, i), PurchasePrice: 1}
 				if err := s.SavePrinter(&p); err != nil {
 					errCh <- fmt.Errorf("writer %d: %w", w, err)
@@ -263,17 +263,15 @@ func TestOpenAllowsConcurrentReadersAndWriters(t *testing.T) {
 			}
 		}(w)
 	}
-	for r := 0; r < 4; r++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for i := 0; i < 50; i++ {
+	for range 4 {
+		wg.Go(func() {
+			for range 50 {
 				if _, err := s.ListPrinters(); err != nil {
 					errCh <- fmt.Errorf("reader: %w", err)
 					return
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	close(errCh)

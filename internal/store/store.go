@@ -152,7 +152,7 @@ func (s *Store) Close() error { return s.db.Close() }
 func (s *Store) GetSpoolmanURL() (string, error) {
 	var url string
 	err := s.db.QueryRow(`SELECT base_url FROM spoolman WHERE id = 1`).Scan(&url)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
 	return url, err
