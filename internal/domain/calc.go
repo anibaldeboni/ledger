@@ -91,25 +91,33 @@ type productionResult struct {
 	netMicro          int64
 }
 
-func secondsFromHours(hours float64) int64 {
-	if hours <= 0 || math.IsNaN(hours) || math.IsInf(hours, 0) {
+const (
+	maxCalcSeconds    int64 = 1 << 50
+	maxCalcMilligrams int64 = 1 << 50
+	maxCalcMilliwatts int64 = 1 << 50
+)
+
+func roundedClamped(value, scale float64, maxValue int64) int64 {
+	if value <= 0 || math.IsNaN(value) || math.IsInf(value, 0) {
 		return 0
 	}
-	return int64(math.Round(hours * 3600))
+	scaled := math.Round(value * scale)
+	if math.IsInf(scaled, 0) || scaled >= float64(maxValue) {
+		return maxValue
+	}
+	return int64(scaled)
+}
+
+func secondsFromHours(hours float64) int64 {
+	return roundedClamped(hours, 3600, maxCalcSeconds)
 }
 
 func gramsToMilligrams(grams float64) int64 {
-	if grams <= 0 || math.IsNaN(grams) || math.IsInf(grams, 0) {
-		return 0
-	}
-	return int64(math.Round(grams * 1000))
+	return roundedClamped(grams, 1000, maxCalcMilligrams)
 }
 
 func wattsToMilliwatts(watts float64) int64 {
-	if watts <= 0 || math.IsNaN(watts) || math.IsInf(watts, 0) {
-		return 0
-	}
-	return int64(math.Round(watts * 1000))
+	return roundedClamped(watts, 1000, maxCalcMilliwatts)
 }
 
 func microToCents(micro int64) Cents {
@@ -120,46 +128,46 @@ func productionCosts(in CalcInput) productionResult {
 	var materialMicro, totalSeconds int64
 	for _, f := range in.Filaments {
 		milligrams := gramsToMilligrams(f.WeightG)
-		materialMicro += int64(f.PricePerKg) * milligrams * moneyScale / 1_000_000
-		totalSeconds += secondsFromHours(f.TimeHours)
+		materialMicro = satAdd(materialMicro, mulDivTruncAll(1_000_000, int64(f.PricePerKg), milligrams, moneyScale))
+		totalSeconds = satAdd(totalSeconds, secondsFromHours(f.TimeHours))
 	}
 
 	milliwatts := wattsToMilliwatts(in.PrinterPowerW)
-	energyMicro := MulDiv(milliwatts*totalSeconds, int64(in.KwhPrice)*moneyScale, 3_600_000_000)
+	energyMicro := mulDivAll(3_600_000_000, milliwatts, totalSeconds, int64(in.KwhPrice), moneyScale)
 
 	var amortizationMicro int64
-	if netLoss := int64(in.PrinterPurchase) - int64(in.PrinterResale); netLoss > 0 {
+	if netLoss := satSub(int64(in.PrinterPurchase), int64(in.PrinterResale)); netLoss > 0 {
 		if lifespanSeconds := secondsFromHours(in.LifespanHours); lifespanSeconds > 0 {
-			amortizationMicro = MulDiv(netLoss*totalSeconds, moneyScale, lifespanSeconds)
+			amortizationMicro = mulDivAll(lifespanSeconds, netLoss, totalSeconds, moneyScale)
 		}
 	}
 
-	maintenanceMicro := MulDiv(int64(in.MaintenancePerHour)*totalSeconds, moneyScale, 3600)
+	maintenanceMicro := mulDivAll(3600, int64(in.MaintenancePerHour), totalSeconds, moneyScale)
 
 	failureRate := max(int64(in.Pricing.FailureRate), 0)
-	failureMicro := MulDiv(materialMicro+energyMicro+amortizationMicro+maintenanceMicro, failureRate, BasisPointsScale)
+	failureMicro := MulDiv(satAdd(satAdd(materialMicro, energyMicro), satAdd(amortizationMicro, maintenanceMicro)), failureRate, BasisPointsScale)
 
 	var extrasMicro int64
 	for _, fc := range in.FixedCosts {
-		extrasMicro += int64(fc.Value) * moneyScale
+		extrasMicro = satAdd(extrasMicro, satMul(int64(fc.Value), moneyScale))
 	}
 
 	var meiDasMicro int64
 	if in.Pricing.TaxesEnabled && in.Pricing.Regime == RegimeMEI {
 		if productiveSeconds := secondsFromHours(in.Pricing.ProductiveHoursMonth); productiveSeconds > 0 {
-			meiDasMicro = MulDiv(int64(in.Pricing.DasMonthlyMEI)*totalSeconds, moneyScale, productiveSeconds)
+			meiDasMicro = mulDivAll(productiveSeconds, int64(in.Pricing.DasMonthlyMEI), totalSeconds, moneyScale)
 		}
 	}
 
-	productionMicro := materialMicro + energyMicro + amortizationMicro + maintenanceMicro + failureMicro + extrasMicro + meiDasMicro
+	productionMicro := satAdd(satAdd(satAdd(satAdd(satAdd(satAdd(materialMicro, energyMicro), amortizationMicro), maintenanceMicro), failureMicro), extrasMicro), meiDasMicro)
 
 	var creditMicro int64
 	if in.Pricing.TaxesEnabled && in.Pricing.Regime == RegimeSimples && in.Pricing.HybridEnabled {
-		base := materialMicro + energyMicro
+		base := satAdd(materialMicro, energyMicro)
 		creditMicro = min(max(MulDiv(base, int64(in.Pricing.InputCreditPercent), BasisPointsScale), 0), base)
 	}
 
-	netMicro := max(productionMicro-creditMicro, 0)
+	netMicro := max(satSub(productionMicro, creditMicro), 0)
 
 	return productionResult{
 		filament:          microToCents(materialMicro),

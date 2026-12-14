@@ -149,7 +149,10 @@ func migrateLegacyChannels(db *sql.DB) error {
 		if err != nil {
 			return err
 		}
-		marketplaceID, _ := res.LastInsertId()
+		marketplaceID, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
 		version := domain.MarketplaceVersion{
 			MarketplaceID: marketplaceID,
 			Label:         "Legado",

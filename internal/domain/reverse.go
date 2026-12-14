@@ -61,25 +61,25 @@ func reverseMarketplace(in ReverseInput, snapshot MarketplaceSnapshot) (ReverseR
 	}
 	quoteResult := EvaluateMarketplace(snapshot, inputs, in.QuoteFinalPrice)
 	quoteDas, quoteCBS, quoteIBS := marketplaceTaxParts(quoteResult.GrossCents, in.Pricing)
-	quoteTaxes := quoteDas + quoteCBS + quoteIBS
+	quoteTaxes := Cents(satAdd(satAdd(int64(quoteDas), int64(quoteCBS)), int64(quoteIBS)))
 	quoteProfit := ApplyBP(marketplaceBase(quoteResult.GrossCents, in.Pricing), in.QuoteMarginPercent)
-	cost := quoteResult.GrossCents - quoteResult.FeesCents - quoteTaxes - quoteProfit
+	cost := Cents(satSub(satSub(satSub(int64(quoteResult.GrossCents), int64(quoteResult.FeesCents)), int64(quoteTaxes)), int64(quoteProfit)))
 	if cost < 0 {
 		return ReverseResult{}, errors.New(ReverseNegativeCostError)
 	}
 
 	result := EvaluateMarketplace(snapshot, inputs, in.CompetitorPrice)
 	das, cbs, ibs := marketplaceTaxParts(result.GrossCents, in.Pricing)
-	taxes := das + cbs + ibs
-	profit := result.GrossCents - cost - result.FeesCents - taxes
+	taxes := Cents(satAdd(satAdd(int64(das), int64(cbs)), int64(ibs)))
+	profit := Cents(satSub(satSub(satSub(int64(result.GrossCents), int64(cost)), int64(result.FeesCents)), int64(taxes)))
 	commission, fixedFee, freight := marketplaceFeeParts(result.Items)
 	realMargin := BasisPoints(0)
 	if result.GrossCents > 0 {
-		realMargin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(result.GrossCents)))
+		realMargin = BasisPoints(MulDiv(int64(profit), BasisPointsScale, int64(result.GrossCents)))
 	}
 	fixedFeePercent := BasisPoints(0)
 	if result.GrossCents > 0 {
-		fixedFeePercent = BasisPoints(RoundDiv(int64(fixedFee)*BasisPointsScale, int64(result.GrossCents)))
+		fixedFeePercent = BasisPoints(MulDiv(int64(fixedFee), BasisPointsScale, int64(result.GrossCents)))
 	}
 	return ReverseResult{
 		QuoteName:         in.QuoteName,

@@ -1,6 +1,9 @@
 package domain
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // QuoteEditor is the Wails form DTO; print times stay in slicer notation here.
 type QuoteEditor struct {
@@ -32,9 +35,9 @@ func QuoteFromEditor(editor QuoteEditor) (Quote, error) {
 		PrinterID:     editor.PrinterID,
 		TariffID:      editor.TariffID,
 		MarginPercent: editor.MarginPercent,
-		FixedCosts:    editor.FixedCosts,
+		FixedCosts:    slices.Clone(editor.FixedCosts),
 		FinalPrice:    editor.FinalPrice,
-		Pricing:       editor.Pricing,
+		Pricing:       clonePricingSnapshot(editor.Pricing),
 		CreatedAt:     editor.CreatedAt,
 		UpdatedAt:     editor.UpdatedAt,
 	}
@@ -60,9 +63,9 @@ func QuoteEditorFromQuote(quote Quote) QuoteEditor {
 		PrinterID:     quote.PrinterID,
 		TariffID:      quote.TariffID,
 		MarginPercent: quote.MarginPercent,
-		FixedCosts:    quote.FixedCosts,
+		FixedCosts:    slices.Clone(quote.FixedCosts),
 		FinalPrice:    quote.FinalPrice,
-		Pricing:       quote.Pricing,
+		Pricing:       clonePricingSnapshot(quote.Pricing),
 		CreatedAt:     quote.CreatedAt,
 		UpdatedAt:     quote.UpdatedAt,
 	}
@@ -74,4 +77,22 @@ func QuoteEditorFromQuote(quote Quote) QuoteEditor {
 		})
 	}
 	return editor
+}
+
+func clonePricingSnapshot(pricing PricingSnapshot) PricingSnapshot {
+	if pricing.Marketplace == nil {
+		return pricing
+	}
+	marketplace := *pricing.Marketplace
+	marketplace.Fields = slices.Clone(marketplace.Fields)
+	for i := range marketplace.Fields {
+		marketplace.Fields[i].Options = slices.Clone(marketplace.Fields[i].Options)
+	}
+	marketplace.Rules = slices.Clone(marketplace.Rules)
+	marketplace.WeightTables = slices.Clone(marketplace.WeightTables)
+	for i := range marketplace.WeightTables {
+		marketplace.WeightTables[i].Rows = slices.Clone(marketplace.WeightTables[i].Rows)
+	}
+	pricing.Marketplace = &marketplace
+	return pricing
 }

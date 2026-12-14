@@ -83,8 +83,8 @@ func (s *Store) SaveFiscalRate(r *domain.FiscalRate) error {
 		if err != nil {
 			return err
 		}
-		r.ID, _ = res.LastInsertId()
-		return nil
+		r.ID, err = res.LastInsertId()
+		return err
 	}
 	_, err := s.db.Exec(`UPDATE fiscal_rates SET name=?, rate=? WHERE id=?`, r.Name, r.Rate, r.ID)
 	return err
@@ -102,7 +102,11 @@ func (s *Store) DeleteFiscalRate(id int64) error {
 	if err != nil {
 		return err
 	}
-	if affected, _ := res.RowsAffected(); affected == 0 {
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
 		return sql.ErrNoRows
 	}
 	if _, err := tx.Exec(`UPDATE fiscal_profile SET default_fiscal_rate_id=0 WHERE default_fiscal_rate_id=?`, id); err != nil {

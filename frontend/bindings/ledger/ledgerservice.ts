@@ -3,7 +3,8 @@
 
 /**
  * LedgerService expõe para o frontend (via bindings do Wails) todas as
- * operações de cadastro e orçamento.
+ * operações de cadastro e orçamento. O zero value não é utilizável; store deve
+ * vir de store.Open.
  * @module
  */
 

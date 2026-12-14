@@ -14,7 +14,8 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Store encapsula o banco da aplicação.
+// Store encapsula o banco da aplicação. O zero value não é utilizável;
+// instancie com Open.
 type Store struct{ db *sql.DB }
 
 // Open cria/abre o banco em path, aplica o schema e migra os snapshots JSON

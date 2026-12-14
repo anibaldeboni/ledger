@@ -34,8 +34,8 @@ func (s *Store) SavePrinter(p *domain.Printer) error {
 		if err != nil {
 			return err
 		}
-		p.ID, _ = res.LastInsertId()
-		return nil
+		p.ID, err = res.LastInsertId()
+		return err
 	}
 	_, err := s.db.Exec(`UPDATE printers SET name=?, purchase_price=?, resale_price=?, lifespan_hours=?, power_watts=?, maintenance_per_hour=? WHERE id=?`,
 		p.Name, p.PurchasePrice, p.ResalePrice, p.LifespanHours, p.PowerWatts, p.MaintenancePerHour, p.ID)
@@ -72,8 +72,8 @@ func (s *Store) SaveTariff(t *domain.Tariff) error {
 		if err != nil {
 			return err
 		}
-		t.ID, _ = res.LastInsertId()
-		return nil
+		t.ID, err = res.LastInsertId()
+		return err
 	}
 	_, err := s.db.Exec(`UPDATE tariffs SET name=?, kwh_price=? WHERE id=?`, t.Name, t.KwhPrice, t.ID)
 	return err
@@ -146,8 +146,8 @@ func saveFilament(db execer, f *domain.Filament) error {
 		if err != nil {
 			return err
 		}
-		f.ID, _ = res.LastInsertId()
-		return nil
+		f.ID, err = res.LastInsertId()
+		return err
 	}
 	_, err := db.Exec(`UPDATE filaments SET name=?, material=?, color=?, price_per_kg=? WHERE id=?`,
 		f.Name, f.Material, f.Color, f.PricePerKg, f.ID)
@@ -184,8 +184,8 @@ func (s *Store) SaveCostCategory(c *domain.CostCategory) error {
 		if err != nil {
 			return err
 		}
-		c.ID, _ = res.LastInsertId()
-		return nil
+		c.ID, err = res.LastInsertId()
+		return err
 	}
 	_, err := s.db.Exec(`UPDATE cost_categories SET name=?, default_value=? WHERE id=?`, c.Name, c.DefaultValue, c.ID)
 	return err
@@ -211,7 +211,11 @@ func (s *Store) deleteInUse(label, countQuery string, id int64, deleteQuery stri
 	if err != nil {
 		return err
 	}
-	if affected, _ := res.RowsAffected(); affected == 0 {
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
 		return sql.ErrNoRows
 	}
 	return nil

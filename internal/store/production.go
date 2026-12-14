@@ -123,7 +123,11 @@ func (s *Store) SaveProductionColumn(column *domain.ProductionColumn) error {
 	if err != nil {
 		return err
 	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
 		return sql.ErrNoRows
 	}
 	if !column.IsEntry {
@@ -238,7 +242,11 @@ func (s *Store) UpdateProductionOrderTitle(id int64, title string) error {
 	if err != nil {
 		return err
 	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
 		return sql.ErrNoRows
 	}
 	return nil
@@ -636,7 +644,11 @@ func (s *Store) MoveProductionTicket(ticketID, columnID int64, note string) erro
 	if err != nil {
 		return err
 	}
-	if affected, _ := result.RowsAffected(); affected == 0 && !completedAt.Valid {
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 && !completedAt.Valid {
 		return fmt.Errorf("ticket %d has no open stage history", ticketID)
 	}
 	if countsAsCancelled == 0 {
@@ -716,7 +728,11 @@ func (s *Store) SetProductionFilamentPrinted(ticketID, filamentID int64, printed
 	if err != nil {
 		return err
 	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
 		return tx.Commit()
 	}
 	if _, err := tx.Exec(`UPDATE production_tickets SET updated_at = ? WHERE id = ?`, now, ticketID); err != nil {
@@ -745,7 +761,11 @@ func (s *Store) DeleteProductionOrder(id int64) error {
 	if err != nil {
 		return err
 	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
 		return sql.ErrNoRows
 	}
 	if _, err := tx.Exec(`UPDATE production_tickets SET quote_id = NULL WHERE order_id = ?`, id); err != nil {

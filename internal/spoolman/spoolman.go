@@ -38,6 +38,8 @@ type Client struct {
 
 var httpClient = &http.Client{Timeout: 10 * time.Second}
 
+const maxResponseBytes = 4 << 20
+
 // spoolURL normaliza a base (com/sem barra, com/sem sufixo /api/v1).
 func (c *Client) spoolURL() string {
 	base := strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
@@ -55,9 +57,12 @@ func (c *Client) Spools() ([]Spool, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("Spoolman respondeu %s", resp.Status)
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(body) > maxResponseBytes {
+		return nil, fmt.Errorf("resposta do Spoolman excede %d bytes", maxResponseBytes)
 	}
 	var spools []Spool
 	if err := json.Unmarshal(body, &spools); err != nil {
@@ -71,7 +76,7 @@ func (c *Client) Spools() ([]Spool, error) {
 func Filaments(spools []Spool) []domain.Filament {
 	var out []domain.Filament
 	for _, sp := range spools {
-		if sp.Archived || (sp.RemainingWeight != nil && *sp.RemainingWeight == 0) {
+		if sp.Archived || (sp.RemainingWeight != nil && *sp.RemainingWeight <= 0) {
 			continue
 		}
 		f := domain.Filament{
@@ -88,14 +93,20 @@ func Filaments(spools []Spool) []domain.Filament {
 		// Preço/kg: spool.price tem preferência; sem ele usa filament.price.
 		// shortcut: sem peso do spool não dá para converter → 0, usuário edita no cadastro
 		price := first(sp.Price, sp.Filament.Price)
-		if weight := sp.Filament.Weight; price != nil && weight != nil && *weight > 0 {
-			priceCents := int64(math.Round(*price * 100))
-			weightMilligrams := int64(math.Round(*weight * 1000))
-			f.PricePerKg = domain.Cents(domain.RoundDiv(priceCents*1_000_000, weightMilligrams))
+		if weight := sp.Filament.Weight; price != nil && weight != nil && validPositive(*price) && validPositive(*weight) {
+			priceCents := math.Round(*price * 100)
+			weightMilligrams := math.Round(*weight * 1000)
+			if priceCents > 0 && priceCents < float64(math.MaxInt64) && weightMilligrams >= 1 && weightMilligrams < float64(math.MaxInt64) {
+				f.PricePerKg = domain.Cents(domain.MulDiv(int64(priceCents), 1_000_000, int64(weightMilligrams)))
+			}
 		}
 		out = append(out, f)
 	}
 	return out
+}
+
+func validPositive(value float64) bool {
+	return value > 0 && !math.IsNaN(value) && !math.IsInf(value, 0)
 }
 
 func first(vals ...*float64) *float64 {

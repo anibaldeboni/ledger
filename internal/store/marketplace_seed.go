@@ -49,7 +49,10 @@ func seedMarketplaceDefaults(db *sql.DB) error {
 			if insertErr != nil {
 				return insertErr
 			}
-			marketplaceID, _ = res.LastInsertId()
+			marketplaceID, insertErr = res.LastInsertId()
+			if insertErr != nil {
+				return insertErr
+			}
 		} else if err != nil {
 			return err
 		}

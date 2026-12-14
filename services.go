@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	"ledger/internal/domain"
 	"ledger/internal/spoolman"
@@ -9,7 +11,8 @@ import (
 )
 
 // LedgerService expõe para o frontend (via bindings do Wails) todas as
-// operações de cadastro e orçamento.
+// operações de cadastro e orçamento. O zero value não é utilizável; store deve
+// vir de store.Open.
 type LedgerService struct {
 	store *store.Store
 }
@@ -298,25 +301,41 @@ func marketplaceDefaultInputs(fields []domain.MarketplaceInputField) domain.Mark
 		case "saleStatus":
 			inputs.SaleStatus = field.Default
 		case "quantity":
-			fmt.Sscanf(field.Default, "%d", &inputs.Quantity)
+			inputs.Quantity = atoiOrZero(field.Default)
 		case "ordersLast90d":
-			fmt.Sscanf(field.Default, "%d", &inputs.OrdersLast90d)
+			inputs.OrdersLast90d = atoiOrZero(field.Default)
 		case "campaignActive":
 			inputs.CampaignActive = field.Default == "true"
 		case "freightEligible":
 			inputs.FreightEligible = field.Default == "true"
 		case "weightG":
-			fmt.Sscanf(field.Default, "%d", &inputs.WeightG)
+			inputs.WeightG = parseInt64OrZero(field.Default)
 		case "heightMm":
-			fmt.Sscanf(field.Default, "%d", &inputs.HeightMM)
+			inputs.HeightMM = parseInt64OrZero(field.Default)
 		case "widthMm":
-			fmt.Sscanf(field.Default, "%d", &inputs.WidthMM)
+			inputs.WidthMM = parseInt64OrZero(field.Default)
 		case "lengthMm":
-			fmt.Sscanf(field.Default, "%d", &inputs.LengthMM)
+			inputs.LengthMM = parseInt64OrZero(field.Default)
 		}
 	}
 	if inputs.Quantity <= 0 {
 		inputs.Quantity = 1
 	}
 	return inputs
+}
+
+func atoiOrZero(raw string) int {
+	value, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil {
+		return 0
+	}
+	return value
+}
+
+func parseInt64OrZero(raw string) int64 {
+	value, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return value
 }

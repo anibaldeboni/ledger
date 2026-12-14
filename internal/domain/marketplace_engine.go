@@ -15,7 +15,7 @@ func ChargeableWeightG(in MarketplaceInputs) int64 {
 	real := max(in.WeightG, 0)
 	var cubed int64
 	if in.HeightMM > 0 && in.WidthMM > 0 && in.LengthMM > 0 {
-		cubed = in.HeightMM * in.WidthMM * in.LengthMM / 6000
+		cubed = satMul(satMul(in.HeightMM, in.WidthMM), in.LengthMM) / 6000
 	}
 	if cubed > real {
 		return cubed
@@ -34,7 +34,7 @@ func EvaluateMarketplace(snapshot MarketplaceSnapshot, inputs MarketplaceInputs,
 	if quantity <= 0 {
 		quantity = 1
 	}
-	gross := unitPrice * Cents(quantity)
+	gross := Cents(satMul(int64(unitPrice), int64(quantity)))
 	if inputs.SaleStatus == "cancelled" || inputs.SaleStatus == "returned" {
 		return MarketplaceResult{GrossCents: gross, NetCents: gross, Items: []ItemTarifa{}}
 	}
@@ -69,7 +69,7 @@ func EvaluateMarketplace(snapshot MarketplaceSnapshot, inputs MarketplaceInputs,
 		case "fee_cap":
 			capAmount := marketplaceCapAmount(rule, unitPrice, gross, quantity)
 			if capAmount < target.amount {
-				delta := capAmount - target.amount
+				delta := satSub(int64(capAmount), int64(target.amount))
 				target.amount = capAmount
 				items = append(items, ItemTarifa{
 					RuleID:      rule.ID,
@@ -78,14 +78,14 @@ func EvaluateMarketplace(snapshot MarketplaceSnapshot, inputs MarketplaceInputs,
 					Kind:        "fee_cap",
 					BaseCents:   target.base,
 					RateBP:      rule.CapBP,
-					AmountCents: delta,
+					AmountCents: Cents(delta),
 					Detail:      fmt.Sprintf("teto de %s%%", percentLabel(rule.CapBP)),
 				})
 			}
 		case "fee_percent":
 			adjustment := ApplyBP(target.amount, rule.RateBP)
 			if adjustment != 0 {
-				target.amount += adjustment
+				target.amount = Cents(satAdd(int64(target.amount), int64(adjustment)))
 				items = append(items, ItemTarifa{
 					RuleID:      rule.ID,
 					Group:       rule.GroupKey,
@@ -127,12 +127,12 @@ func EvaluateMarketplace(snapshot MarketplaceSnapshot, inputs MarketplaceInputs,
 
 	var fees Cents
 	for _, item := range items {
-		fees += item.AmountCents
+		fees = Cents(satAdd(int64(fees), int64(item.AmountCents)))
 	}
 	return MarketplaceResult{
 		GrossCents: gross,
 		FeesCents:  fees,
-		NetCents:   gross - fees,
+		NetCents:   Cents(satSub(int64(gross), int64(fees))),
 		Items:      items,
 	}
 }
@@ -219,7 +219,7 @@ func marketplaceRuleAmount(rule MarketplaceRule, snapshot MarketplaceSnapshot, i
 	case "percent", "percent_of_price":
 		return ApplyBP(gross, rule.RateBP)
 	case "fixed_per_unit":
-		return rule.AmountCents * Cents(quantity)
+		return Cents(satMul(int64(rule.AmountCents), int64(quantity)))
 	case "fixed_per_order":
 		return rule.AmountCents
 	case "weight_table":
@@ -228,12 +228,12 @@ func marketplaceRuleAmount(rule MarketplaceRule, snapshot MarketplaceSnapshot, i
 			return 0
 		}
 		if rule.PerUnit {
-			return row.AmountCents * Cents(quantity)
+			return Cents(satMul(int64(row.AmountCents), int64(quantity)))
 		}
 		return row.AmountCents
 	case "input_amount":
 		if rule.PerUnit {
-			return inputs.FreightTableCents * Cents(quantity)
+			return Cents(satMul(int64(inputs.FreightTableCents), int64(quantity)))
 		}
 		return inputs.FreightTableCents
 	default:
@@ -248,7 +248,7 @@ func marketplaceCapAmount(rule MarketplaceRule, unitPrice, gross Cents, quantity
 	if rule.CapBase == "order" {
 		return ApplyBP(gross, rule.CapBP)
 	}
-	return ApplyBP(unitPrice, rule.CapBP) * Cents(quantity)
+	return Cents(satMul(int64(ApplyBP(unitPrice, rule.CapBP)), int64(quantity)))
 }
 
 func selectWeightRow(snapshot MarketplaceSnapshot, rule MarketplaceRule, inputs MarketplaceInputs, chargeableG int64, unitPrice Cents) *MarketplaceWeightRow {
@@ -317,7 +317,7 @@ func marketplaceAffine(snapshot MarketplaceSnapshot, inputs MarketplaceInputs, u
 	if quantity <= 0 {
 		quantity = 1
 	}
-	gross := unitPrice * Cents(quantity)
+	gross := Cents(satMul(int64(unitPrice), int64(quantity)))
 	selected := selectMarketplaceRules(snapshot, inputs, unitPrice, gross)
 	type state struct {
 		a int64
@@ -334,21 +334,21 @@ func marketplaceAffine(snapshot MarketplaceSnapshot, inputs MarketplaceInputs, u
 		case "percent", "percent_of_price":
 			state.a = int64(rule.RateBP)
 		case "fixed_per_unit":
-			state.b = rule.AmountCents * Cents(quantity)
+			state.b = Cents(satMul(int64(rule.AmountCents), int64(quantity)))
 		case "fixed_per_order":
 			state.b = rule.AmountCents
 		case "weight_table":
 			row := selectWeightRow(snapshot, rule, inputs, ChargeableWeightG(inputs), unitPrice)
 			if row != nil {
 				if rule.PerUnit {
-					state.b = row.AmountCents * Cents(quantity)
+					state.b = Cents(satMul(int64(row.AmountCents), int64(quantity)))
 				} else {
 					state.b = row.AmountCents
 				}
 			}
 		case "input_amount":
 			if rule.PerUnit {
-				state.b = inputs.FreightTableCents * Cents(quantity)
+				state.b = Cents(satMul(int64(inputs.FreightTableCents), int64(quantity)))
 			} else {
 				state.b = inputs.FreightTableCents
 			}
@@ -364,22 +364,22 @@ func marketplaceAffine(snapshot MarketplaceSnapshot, inputs MarketplaceInputs, u
 		}
 		switch rule.Calc {
 		case "fee_cap":
-			targetAmount := Cents(RoundDiv(int64(unitPrice)*int64(quantity)*target.a, BasisPointsScale)) + target.b
+			targetAmount := Cents(satAdd(mulDivAll(BasisPointsScale, int64(unitPrice), int64(quantity), target.a), int64(target.b)))
 			capAmount := marketplaceCapAmount(rule, unitPrice, gross, quantity)
 			if capAmount < targetAmount {
-				target.a = int64(rule.CapBP) * int64(quantity)
+				target.a = satMul(int64(rule.CapBP), int64(quantity))
 				target.b = 0
 			}
 		case "fee_percent":
-			factor := BasisPointsScale + int64(rule.RateBP)
+			factor := satAdd(BasisPointsScale, int64(rule.RateBP))
 			target.a = MulDiv(target.a, factor, BasisPointsScale)
-			target.b = ApplyBP(target.b, rule.RateBP+BasisPoints(BasisPointsScale))
+			target.b = ApplyBP(target.b, BasisPoints(satAdd(int64(rule.RateBP), BasisPointsScale)))
 		}
 	}
 
 	for _, state := range groups {
-		aBP += state.a
-		bCents += state.b
+		aBP = satAdd(aBP, state.a)
+		bCents = Cents(satAdd(int64(bCents), int64(state.b)))
 	}
 	return aBP, bCents
 }
@@ -393,7 +393,7 @@ func SolveMarketplacePrice(snapshot MarketplaceSnapshot, inputs MarketplaceInput
 		quantity = 1
 	}
 	breakpoints := marketplaceBreakpoints(snapshot, inputs)
-	totalCostMicro := netMicro * int64(quantity)
+	totalCostMicro := satMul(netMicro, int64(quantity))
 	var best Cents
 	var bestResult MarketplaceResult
 	for i := 0; i+1 < len(breakpoints); i++ {
@@ -416,7 +416,7 @@ func SolveMarketplacePrice(snapshot MarketplaceSnapshot, inputs MarketplaceInput
 		if price <= 0 {
 			continue
 		}
-		for _, candidate := range []Cents{price, price + 1} {
+		for _, candidate := range []Cents{price, Cents(satAdd(int64(price), 1))} {
 			if candidate < lo || candidate >= hi {
 				continue
 			}
@@ -438,25 +438,26 @@ func SolveMarketplacePrice(snapshot MarketplaceSnapshot, inputs MarketplaceInput
 }
 
 func solveAffinePrice(netMicro int64, aBP int64, bCents Cents, pricing PricingSnapshot, margin BasisPoints) (Cents, bool) {
-	nMicro := netMicro + int64(bCents)*moneyScale
+	nMicro := satAdd(netMicro, satMul(int64(bCents), moneyScale))
 	marginBP := int64(margin)
-	denominator := BasisPointsScale - marginBP - aBP
+	denominator := satSub(satSub(BasisPointsScale, marginBP), aBP)
 	if pricing.TaxesEnabled {
 		switch pricing.Regime {
 		case RegimeSimples:
 			if pricing.HybridEnabled {
 				cRate, iRate := pricing.EffectiveCBIRates()
-				fraction := RoundDiv((marginBP+int64(pricing.ReducedDasRate)+int64(cRate)+int64(iRate))*BasisPointsScale, BasisPointsScale+int64(cRate)+int64(iRate))
-				denominator = BasisPointsScale - aBP - fraction
+				rateSum := satAdd(satAdd(satAdd(marginBP, int64(pricing.ReducedDasRate)), int64(cRate)), int64(iRate))
+				fraction := mulDivAll(satAdd(satAdd(BasisPointsScale, int64(cRate)), int64(iRate)), rateSum, BasisPointsScale)
+				denominator = satSub(satSub(BasisPointsScale, aBP), fraction)
 			} else {
-				denominator = BasisPointsScale - marginBP - aBP - int64(pricing.FiscalRate)
+				denominator = satSub(satSub(satSub(BasisPointsScale, marginBP), aBP), int64(pricing.FiscalRate))
 			}
 		}
 	}
 	if denominator <= 0 || nMicro <= 0 {
 		return 0, false
 	}
-	price := Cents(RoundDiv(nMicro*BasisPointsScale, denominator*moneyScale))
+	price := Cents(mulDivAll(satMul(denominator, moneyScale), nMicro, BasisPointsScale))
 	return price, price > 0
 }
 
@@ -469,16 +470,16 @@ func marketplaceMargin(result MarketplaceResult, unitPrice Cents, totalCostMicro
 		gross = unitPrice
 	}
 	taxes := marketplaceTaxes(gross, pricing)
-	profitMicro := int64(gross)*moneyScale - totalCostMicro - int64(result.FeesCents)*moneyScale - int64(taxes)*moneyScale
+	profitMicro := satSub(satSub(satSub(satMul(int64(gross), moneyScale), totalCostMicro), satMul(int64(result.FeesCents), moneyScale)), satMul(int64(taxes), moneyScale))
 	base := int64(gross)
 	if pricing.TaxesEnabled && pricing.Regime == RegimeSimples && pricing.HybridEnabled {
 		cRate, iRate := pricing.EffectiveCBIRates()
-		base = RoundDiv(int64(gross)*BasisPointsScale, BasisPointsScale+int64(cRate)+int64(iRate))
+		base = MulDiv(int64(gross), BasisPointsScale, satAdd(satAdd(BasisPointsScale, int64(cRate)), int64(iRate)))
 	}
 	if base <= 0 {
 		return 0
 	}
-	return RoundDiv(profitMicro*BasisPointsScale, base*moneyScale)
+	return mulDivAll(satMul(base, moneyScale), profitMicro, BasisPointsScale)
 }
 
 // MarketplaceDeadZones compares the net repasse immediately before and after
@@ -557,13 +558,13 @@ func marketplaceBreakpoints(snapshot MarketplaceSnapshot, inputs MarketplaceInpu
 		add(rule.PriceMinCents)
 		if rule.PriceMaxCents > 0 {
 			add(rule.PriceMaxCents)
-			add(rule.PriceMaxCents + 1)
+			add(Cents(satAdd(int64(rule.PriceMaxCents), 1)))
 		}
 		if rule.OrderMinCents > 0 {
-			add((rule.OrderMinCents + Cents(quantity) - 1) / Cents(quantity))
+			add(Cents(CeilDiv(int64(rule.OrderMinCents), int64(quantity))))
 		}
 		if rule.OrderMaxCents > 0 {
-			add(rule.OrderMaxCents/Cents(quantity) + 1)
+			add(Cents(satAdd(int64(rule.OrderMaxCents)/int64(quantity), 1)))
 		}
 	}
 	for _, table := range snapshot.WeightTables {
@@ -571,7 +572,7 @@ func marketplaceBreakpoints(snapshot MarketplaceSnapshot, inputs MarketplaceInpu
 			add(row.PriceMinCents)
 			if row.PriceMaxCents > 0 {
 				add(row.PriceMaxCents)
-				add(row.PriceMaxCents + 1)
+				add(Cents(satAdd(int64(row.PriceMaxCents), 1)))
 			}
 		}
 	}

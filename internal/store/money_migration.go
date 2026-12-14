@@ -129,6 +129,7 @@ func convertPricingSnapshot(raw string) (string, bool, error) {
 		SchemaVersion int `json:"schemaVersion"`
 	}
 	if err := json.Unmarshal([]byte(raw), &probe); err != nil {
+		//nolint:nilerr // corrupted JSON is intentionally preserved in the fallback snapshot
 		return fallbackPricingSnapshot(raw), true, nil
 	}
 	if probe.SchemaVersion >= domain.PricingSnapshotSchemaVersion {
@@ -137,46 +138,74 @@ func convertPricingSnapshot(raw string) (string, bool, error) {
 
 	var old legacyPricingSnapshotV1
 	if err := json.Unmarshal([]byte(raw), &old); err != nil {
+		//nolint:nilerr // corrupted JSON is intentionally preserved in the fallback snapshot
 		return fallbackPricingSnapshot(raw), true, nil
 	}
-
+	valid := true
+	cents := func(value float64) domain.Cents {
+		converted, ok := centsFromReal(value)
+		valid = valid && ok
+		return converted
+	}
+	basisPoints := func(value float64) domain.BasisPoints {
+		converted, ok := bpFromReal(value)
+		valid = valid && ok
+		return converted
+	}
 	snapshot := domain.PricingSnapshot{
 		SchemaVersion:        domain.PricingSnapshotSchemaVersion,
 		TaxesEnabled:         old.TaxesEnabled,
 		Regime:               domain.TaxRegime(old.Regime),
 		FiscalRateID:         old.FiscalRateID,
 		FiscalRateName:       old.FiscalRateName,
-		FiscalRate:           bpFromReal(old.FiscalRate),
-		DasMonthlyMEI:        centsFromReal(old.DasMonthlyMEI),
+		FiscalRate:           basisPoints(old.FiscalRate),
+		DasMonthlyMEI:        cents(old.DasMonthlyMEI),
 		ProductiveHoursMonth: old.ProductiveHoursMonth,
 		HybridEnabled:        old.HybridEnabled,
-		CBSRate:              bpFromReal(old.CBSRate),
-		IBSRate:              bpFromReal(old.IBSRate),
-		ReducedDasRate:       bpFromReal(old.ReducedDasRate),
-		InputCreditPercent:   bpFromReal(old.InputCreditPercent),
+		CBSRate:              basisPoints(old.CBSRate),
+		IBSRate:              basisPoints(old.IBSRate),
+		ReducedDasRate:       basisPoints(old.ReducedDasRate),
+		InputCreditPercent:   basisPoints(old.InputCreditPercent),
 		NCM:                  old.NCM,
 		NCMReduction:         domain.NCMReduction(old.NCMReduction),
-		FailureRate:          bpFromReal(old.FailureRate),
+		FailureRate:          basisPoints(old.FailureRate),
 	}
 	channel := legacyChannelSnapshot{
 		ID:                old.Channel.ID,
 		Name:              old.Channel.Name,
-		CommissionPercent: bpFromReal(old.Channel.CommissionPercent),
-		FixedFee:          centsFromReal(old.Channel.FixedFee),
-		SellerFreight:     centsFromReal(old.Channel.SellerFreight),
+		CommissionPercent: basisPoints(old.Channel.CommissionPercent),
+		FixedFee:          cents(old.Channel.FixedFee),
+		SellerFreight:     cents(old.Channel.SellerFreight),
 	}
-	for _, tier := range old.Channel.Tiers {
-		channel.Tiers = append(channel.Tiers, legacyTier{
-			Threshold:     centsFromReal(tier.Threshold),
-			FixedFee:      centsFromReal(tier.FixedFee),
-			SellerFreight: centsFromReal(tier.SellerFreight),
-		})
+	tiers, tiersOK := convertLegacyTiers(old.Channel.Tiers)
+	valid = valid && tiersOK
+	channel.Tiers = tiers
+	if !valid {
+		return fallbackPricingSnapshot(raw), true, nil
 	}
 	converted, err := json.Marshal(legacySnapshotWithChannel{PricingSnapshot: snapshot, Channel: channel})
 	if err != nil {
 		return "", false, err
 	}
 	return string(converted), true, nil
+}
+
+func convertLegacyTiers(old []legacyTierV1) ([]legacyTier, bool) {
+	tiers := make([]legacyTier, 0, len(old))
+	for _, tier := range old {
+		threshold, ok1 := centsFromReal(tier.Threshold)
+		fixedFee, ok2 := centsFromReal(tier.FixedFee)
+		sellerFreight, ok3 := centsFromReal(tier.SellerFreight)
+		if !ok1 || !ok2 || !ok3 {
+			return nil, false
+		}
+		tiers = append(tiers, legacyTier{
+			Threshold:     threshold,
+			FixedFee:      fixedFee,
+			SellerFreight: sellerFreight,
+		})
+	}
+	return tiers, true
 }
 
 func fallbackPricingSnapshot(raw string) string {
@@ -222,13 +251,10 @@ func migrateChannelTiers(tx *sql.Tx) error {
 			updates = append(updates, update{id: id, raw: "[]"})
 			continue
 		}
-		tiers := make([]legacyTier, 0, len(old))
-		for _, tier := range old {
-			tiers = append(tiers, legacyTier{
-				Threshold:     centsFromReal(tier.Threshold),
-				FixedFee:      centsFromReal(tier.FixedFee),
-				SellerFreight: centsFromReal(tier.SellerFreight),
-			})
+		tiers, ok := convertLegacyTiers(old)
+		if !ok {
+			updates = append(updates, update{id: id, raw: "[]"})
+			continue
 		}
 		converted, err := json.Marshal(tiers)
 		if err != nil {
@@ -251,10 +277,23 @@ func migrateChannelTiers(tx *sql.Tx) error {
 	return nil
 }
 
-func centsFromReal(value float64) domain.Cents {
-	return domain.Cents(math.Round(value * 100))
+func roundedInt64(value float64) (int64, bool) {
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return 0, false
+	}
+	rounded := math.Round(value)
+	if rounded < float64(math.MinInt64) || rounded >= float64(math.MaxInt64) {
+		return 0, false
+	}
+	return int64(rounded), true
 }
 
-func bpFromReal(value float64) domain.BasisPoints {
-	return domain.BasisPoints(math.Round(value * 10000))
+func centsFromReal(value float64) (domain.Cents, bool) {
+	cents, ok := roundedInt64(value * 100)
+	return domain.Cents(cents), ok
+}
+
+func bpFromReal(value float64) (domain.BasisPoints, bool) {
+	points, ok := roundedInt64(value * 10000)
+	return domain.BasisPoints(points), ok
 }

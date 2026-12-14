@@ -179,7 +179,10 @@ func (s *Store) SaveQuote(q *domain.Quote) error {
 		if err != nil {
 			return err
 		}
-		q.ID, _ = res.LastInsertId()
+		q.ID, err = res.LastInsertId()
+		if err != nil {
+			return err
+		}
 	} else {
 		if _, err := tx.Exec(`UPDATE quotes SET name=?, printer_id=?, tariff_id=?, margin_percent=?, final_price=?, pricing_snapshot_json=?, updated_at=? WHERE id=?`,
 			q.Name, q.PrinterID, q.TariffID, q.MarginPercent, q.FinalPrice, string(pricingJSON), now, q.ID); err != nil {
@@ -236,7 +239,11 @@ func (s *Store) DeleteQuote(id int64) error {
 	if err != nil {
 		return err
 	}
-	if affected, _ := res.RowsAffected(); affected == 0 {
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
 		return sql.ErrNoRows
 	}
 	return tx.Commit()

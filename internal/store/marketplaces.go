@@ -207,7 +207,11 @@ func (s *Store) SaveMarketplaceVersion(v *domain.MarketplaceVersion) error {
 		if err != nil {
 			return err
 		}
-		if affected, _ := res.RowsAffected(); affected == 0 {
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
 			return sql.ErrNoRows
 		}
 	}
@@ -255,7 +259,10 @@ func (s *Store) SaveMarketplaceVersion(v *domain.MarketplaceVersion) error {
 			if err != nil {
 				return err
 			}
-			row.ID, _ = res.LastInsertId()
+			row.ID, err = res.LastInsertId()
+			if err != nil {
+				return err
+			}
 			row.TableID = newID
 		}
 	}
@@ -265,7 +272,7 @@ func (s *Store) SaveMarketplaceVersion(v *domain.MarketplaceVersion) error {
 		tableID := int64(0)
 		if mapped, ok := tableMap[rule.WeightTableID]; ok {
 			tableID = mapped
-		} else if rule.WeightTableID > 0 && int(rule.WeightTableID) <= len(newTableIDs) {
+		} else if rule.WeightTableID > 0 && rule.WeightTableID <= int64(len(newTableIDs)) {
 			tableID = newTableIDs[rule.WeightTableID-1]
 		} else if len(newTableIDs) == 1 {
 			tableID = newTableIDs[0]
@@ -286,7 +293,10 @@ func (s *Store) SaveMarketplaceVersion(v *domain.MarketplaceVersion) error {
 		if err != nil {
 			return err
 		}
-		rule.ID, _ = res.LastInsertId()
+		rule.ID, err = res.LastInsertId()
+		if err != nil {
+			return err
+		}
 		rule.VersionID = v.ID
 		rule.WeightTableID = tableID
 	}
@@ -439,7 +449,10 @@ func (s *Store) CreateMarketplace(name string) (domain.Marketplace, error) {
 	if err != nil {
 		return domain.Marketplace{}, err
 	}
-	id, _ := res.LastInsertId()
+	id, err := res.LastInsertId()
+	if err != nil {
+		return domain.Marketplace{}, err
+	}
 	return domain.Marketplace{ID: id, Slug: slug, Name: name}, nil
 }
 
@@ -456,7 +469,11 @@ func (s *Store) DeleteMarketplaceVersion(id int64) error {
 	if err != nil {
 		return err
 	}
-	if affected, _ := res.RowsAffected(); affected == 0 {
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
 		return sql.ErrNoRows
 	}
 	return nil

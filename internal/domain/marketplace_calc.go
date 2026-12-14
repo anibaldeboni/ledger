@@ -35,22 +35,22 @@ func calculateMarketplace(prod productionResult, in CalcInput, snapshot Marketpl
 
 	commission, fixedFee, freight := marketplaceFeeParts(result.Items)
 	das, cbs, ibs := marketplaceTaxParts(result.GrossCents, in.Pricing)
-	taxes := das + cbs + ibs
-	totalCost := prod.netProductionCost * Cents(quantity)
-	profit := result.GrossCents - totalCost - result.FeesCents - taxes
+	taxes := Cents(satAdd(satAdd(int64(das), int64(cbs)), int64(ibs)))
+	totalCost := Cents(satMul(int64(prod.netProductionCost), int64(quantity)))
+	profit := Cents(satSub(satSub(satSub(int64(result.GrossCents), int64(totalCost)), int64(result.FeesCents)), int64(taxes)))
 
 	margin := in.MarginPercent
 	base := marketplaceBase(result.GrossCents, in.Pricing)
 	if in.FinalPrice > 0 && base > 0 {
-		margin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(base)))
+		margin = BasisPoints(MulDiv(int64(profit), BasisPointsScale, int64(base)))
 	}
 	realMargin := BasisPoints(0)
 	if result.GrossCents > 0 {
-		realMargin = BasisPoints(RoundDiv(int64(profit)*BasisPointsScale, int64(result.GrossCents)))
+		realMargin = BasisPoints(MulDiv(int64(profit), BasisPointsScale, int64(result.GrossCents)))
 	}
 	fixedFeePercent := BasisPoints(0)
 	if result.GrossCents > 0 {
-		fixedFeePercent = BasisPoints(RoundDiv(int64(fixedFee)*BasisPointsScale, int64(result.GrossCents)))
+		fixedFeePercent = BasisPoints(MulDiv(int64(fixedFee), BasisPointsScale, int64(result.GrossCents)))
 	}
 
 	return ChannelCosts{
@@ -111,7 +111,7 @@ func marketplaceTaxParts(gross Cents, pricing PricingSnapshot) (das, cbs, ibs Ce
 	case RegimeSimples:
 		if pricing.HybridEnabled {
 			cRate, iRate := pricing.EffectiveCBIRates()
-			base := Cents(RoundDiv(int64(gross)*BasisPointsScale, BasisPointsScale+int64(cRate)+int64(iRate)))
+			base := Cents(MulDiv(int64(gross), BasisPointsScale, satAdd(satAdd(BasisPointsScale, int64(cRate)), int64(iRate))))
 			return ApplyBP(base, pricing.ReducedDasRate), ApplyBP(base, cRate), ApplyBP(base, iRate)
 		}
 		return ApplyBP(gross, pricing.FiscalRate), 0, 0
@@ -131,7 +131,7 @@ func marketplaceBase(gross Cents, pricing PricingSnapshot) Cents {
 	}
 	if pricing.TaxesEnabled && pricing.Regime == RegimeSimples && pricing.HybridEnabled {
 		cRate, iRate := pricing.EffectiveCBIRates()
-		return Cents(RoundDiv(int64(gross)*BasisPointsScale, BasisPointsScale+int64(cRate)+int64(iRate)))
+		return Cents(MulDiv(int64(gross), BasisPointsScale, satAdd(satAdd(BasisPointsScale, int64(cRate)), int64(iRate))))
 	}
 	return gross
 }
