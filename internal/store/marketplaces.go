@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -560,4 +561,97 @@ func sortedRules(rules []domain.MarketplaceRule) []domain.MarketplaceRule {
 	out := append([]domain.MarketplaceRule(nil), rules...)
 	slices.SortStableFunc(out, func(a, b domain.MarketplaceRule) int { return cmp.Compare(b.Priority, a.Priority) })
 	return out
+}
+
+// GetActiveMarketplaceSnapshot returns the active version with its default
+// inputs and frozen rules/weight tables.
+func (s *Store) GetActiveMarketplaceSnapshot(marketplaceID int64) (domain.MarketplaceSnapshot, error) {
+	marketplaces, err := s.ListMarketplaces()
+	if err != nil {
+		return domain.MarketplaceSnapshot{}, err
+	}
+	for _, marketplace := range marketplaces {
+		if marketplace.ID != marketplaceID {
+			continue
+		}
+		for _, summary := range marketplace.Versions {
+			if !summary.Active {
+				continue
+			}
+			version, err := s.GetMarketplaceVersion(summary.ID)
+			if err != nil {
+				return domain.MarketplaceSnapshot{}, err
+			}
+			return domain.MarketplaceSnapshot{
+				MarketplaceID:   marketplace.ID,
+				VersionID:       version.ID,
+				MarketplaceName: marketplace.Name,
+				VersionLabel:    version.Label,
+				EffectiveFrom:   version.EffectiveFrom,
+				Inputs:          repositoryDefaultInputs(version.Inputs),
+				Fields:          version.Inputs,
+				Rules:           version.Rules,
+				WeightTables:    version.WeightTables,
+			}, nil
+		}
+	}
+	return domain.MarketplaceSnapshot{}, fmt.Errorf("marketplace %d não encontrado ou sem versão ativa", marketplaceID)
+}
+
+func repositoryDefaultInputs(fields []domain.MarketplaceInputField) domain.MarketplaceInputs {
+	inputs := domain.MarketplaceInputs{Quantity: 1}
+	for _, field := range fields {
+		switch field.Key {
+		case "listingType":
+			inputs.ListingType = field.Default
+		case "category":
+			inputs.Category = field.Default
+		case "shippingMode":
+			inputs.ShippingMode = field.Default
+		case "exposure":
+			inputs.Exposure = field.Default
+		case "reputation":
+			inputs.Reputation = field.Default
+		case "accountType":
+			inputs.AccountType = field.Default
+		case "saleStatus":
+			inputs.SaleStatus = field.Default
+		case "quantity":
+			inputs.Quantity = intFromText(field.Default)
+		case "ordersLast90d":
+			inputs.OrdersLast90d = intFromText(field.Default)
+		case "campaignActive":
+			inputs.CampaignActive = field.Default == "true"
+		case "freightEligible":
+			inputs.FreightEligible = field.Default == "true"
+		case "weightG":
+			inputs.WeightG = int64FromText(field.Default)
+		case "heightMm":
+			inputs.HeightMM = int64FromText(field.Default)
+		case "widthMm":
+			inputs.WidthMM = int64FromText(field.Default)
+		case "lengthMm":
+			inputs.LengthMM = int64FromText(field.Default)
+		}
+	}
+	if inputs.Quantity <= 0 {
+		inputs.Quantity = 1
+	}
+	return inputs
+}
+
+func intFromText(raw string) int {
+	value, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil {
+		return 0
+	}
+	return value
+}
+
+func int64FromText(raw string) int64 {
+	value, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return value
 }

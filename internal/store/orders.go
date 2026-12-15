@@ -1,0 +1,741 @@
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"ledger/internal/domain"
+)
+
+var (
+	ErrOrderNotDraft            = errors.New("Somente pedidos em rascunho podem ser editados.")
+	ErrOrderNotDraftConfirm     = errors.New("Somente pedidos em rascunho podem ser confirmados.")
+	ErrOrderNotConfirmedRevert  = errors.New("Somente pedidos confirmados podem voltar para rascunho.")
+	ErrOrderProductionStarted   = errors.New("Não é possível voltar para rascunho: a produção já saiu da etapa de entrada.")
+	ErrOrderProductionAction    = errors.New("Ação de produção inválida; use keep ou cancel.")
+	ErrOrderAlreadyCanceled     = errors.New("Este pedido já está cancelado.")
+	ErrOrderCompleteDraft       = errors.New("Somente pedidos confirmados podem ser concluídos.")
+	ErrOrderOnlyDraftDelete     = errors.New("Somente pedidos em rascunho podem ser excluídos.")
+	ErrOrderItemProductRequired = errors.New("Selecione um produto para cada item do pedido.")
+)
+
+type queryer interface {
+	Query(query string, args ...any) (*sql.Rows, error)
+	QueryRow(query string, args ...any) *sql.Row
+}
+
+const orderSelectColumns = `
+	id, code, status, COALESCE(client_id, 0), client_name, client_document, client_phone,
+	client_address_snapshot, sales_channel_id, items_subtotal, discount_amount,
+	customer_shipping_paid, shipping_cost_paid_by_seller, seller_shipping_subsidy_override,
+	seller_shipping_subsidy, total_paid_by_customer, total_production_cost, total_tax_amount,
+	total_fees_amount, net_profit, commission_rate_snapshot, fixed_fee_snapshot,
+	payment_gateway_rate_snapshot, anticipation_fee_snapshot, sales_channel_snapshot_json,
+	notes, order_date, confirmed_at, created_at, updated_at`
+
+const orderItemSelectColumns = `
+	id, order_id, COALESCE(product_id, 0), product_name, quantity, unit_price,
+	discount_allocated, production_cost_snapshot, tax_rate_snapshot, tax_amount,
+	das_amount, cbs_amount, ibs_amount, tax_snapshot_json, created_at, updated_at`
+
+func scanOrder(row rowScanner) (domain.Order, error) {
+	var order domain.Order
+	var status, addressJSON, channelSnapshotJSON string
+	var subsidyOverride int
+	err := row.Scan(
+		&order.ID, &order.Code, &status, &order.ClientID, &order.ClientName,
+		&order.ClientDocument, &order.ClientPhone, &addressJSON, &order.SalesChannelID,
+		&order.ItemsSubtotal, &order.DiscountAmount, &order.CustomerShippingPaid,
+		&order.ShippingCostPaidBySeller, &subsidyOverride, &order.SellerShippingSubsidy,
+		&order.TotalPaidByCustomer, &order.TotalProductionCost, &order.TotalTaxAmount,
+		&order.TotalFeesAmount, &order.NetProfit, &order.CommissionRateSnapshot,
+		&order.FixedFeeSnapshot, &order.PaymentGatewayRateSnapshot, &order.AnticipationFeeSnapshot,
+		&channelSnapshotJSON, &order.Notes, &order.OrderDate, &order.ConfirmedAt,
+		&order.CreatedAt, &order.UpdatedAt,
+	)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	order.Status = domain.OrderStatus(status)
+	order.SellerShippingSubsidyOverride = subsidyOverride != 0
+	if addressJSON != "" {
+		if err := json.Unmarshal([]byte(addressJSON), &order.ClientAddressSnapshot); err != nil {
+			return domain.Order{}, fmt.Errorf("snapshot de endereço do pedido: %w", err)
+		}
+	}
+	if channelSnapshotJSON != "" {
+		var snapshot domain.SalesChannelSnapshot
+		if err := json.Unmarshal([]byte(channelSnapshotJSON), &snapshot); err != nil {
+			return domain.Order{}, fmt.Errorf("snapshot do canal do pedido: %w", err)
+		}
+		order.SalesChannelSnapshot = &snapshot
+	}
+	order.Items = []domain.OrderItem{}
+	return order, nil
+}
+
+func scanOrderItem(row rowScanner) (domain.OrderItem, error) {
+	var item domain.OrderItem
+	var taxJSON string
+	err := row.Scan(
+		&item.ID, &item.OrderID, &item.ProductID, &item.ProductName, &item.Quantity,
+		&item.UnitPrice, &item.DiscountAllocated, &item.ProductionCostSnapshot,
+		&item.TaxRateSnapshot, &item.TaxAmount, &item.DasAmount, &item.CbsAmount,
+		&item.IbsAmount, &taxJSON, &item.CreatedAt, &item.UpdatedAt,
+	)
+	if err != nil {
+		return domain.OrderItem{}, err
+	}
+	if taxJSON != "" {
+		var snapshot domain.TaxSnapshot
+		if err := json.Unmarshal([]byte(taxJSON), &snapshot); err != nil {
+			return domain.OrderItem{}, fmt.Errorf("snapshot fiscal do item: %w", err)
+		}
+		item.TaxSnapshot = &snapshot
+	}
+	return item, nil
+}
+
+func loadOrderHeader(q queryer, id int64) (domain.Order, error) {
+	return scanOrder(q.QueryRow(`SELECT `+orderSelectColumns+` FROM orders WHERE id = ?`, id))
+}
+
+func loadOrderItems(q queryer, orderID int64) ([]domain.OrderItem, error) {
+	rows, err := q.Query(`SELECT `+orderItemSelectColumns+` FROM order_items WHERE order_id = ? ORDER BY id`, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]domain.OrderItem, 0)
+	for rows.Next() {
+		item, err := scanOrderItem(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func loadOrderWithItems(q queryer, id int64) (domain.Order, error) {
+	order, err := loadOrderHeader(q, id)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	items, err := loadOrderItems(q, id)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	order.Items = items
+	return order, nil
+}
+
+// ListOrders returns order headers, newest first, without items.
+func (s *Store) ListOrders() ([]domain.Order, error) {
+	rows, err := s.db.Query(`
+		SELECT ` + orderSelectColumns + `
+		FROM orders
+		ORDER BY COALESCE(NULLIF(order_date, ''), created_at) DESC, id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]domain.Order, 0)
+	for rows.Next() {
+		order, err := scanOrder(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, order)
+	}
+	return out, rows.Err()
+}
+
+// GetOrder loads one order. Drafts are recalculated live with current settings.
+func (s *Store) GetOrder(id int64) (domain.Order, error) {
+	order, err := loadOrderWithItems(s.db, id)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	if order.Status == domain.OrderStatusDraft {
+		if err := s.calculateOrder(&order); err != nil {
+			return domain.Order{}, err
+		}
+	}
+	return order, nil
+}
+
+// CalculateOrder calculates an order in memory without saving it.
+func (s *Store) CalculateOrder(order *domain.Order) error {
+	return s.calculateOrder(order)
+}
+
+func (s *Store) calculateOrder(order *domain.Order) error {
+	if order.ClientID > 0 {
+		client, err := s.GetClient(order.ClientID)
+		if err != nil {
+			return fmt.Errorf("cliente do pedido: %w", err)
+		}
+		order.ClientName = client.Name
+		order.ClientDocument = client.Document
+		order.ClientPhone = client.Phone
+		order.ClientAddressSnapshot = client.Address
+	} else {
+		order.ClientName = strings.TrimSpace(order.ClientName)
+		if order.ClientName == "" {
+			return errors.New(domain.ClientNameRequiredError)
+		}
+		order.ClientDocument = domain.NormalizeDigits(order.ClientDocument)
+		order.ClientPhone = domain.NormalizeDigits(order.ClientPhone)
+	}
+	if order.SalesChannelID <= 0 {
+		return errors.New(domain.OrderChannelRequiredError)
+	}
+	channel, err := s.GetSalesChannel(order.SalesChannelID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return errors.New(domain.OrderChannelRequiredError)
+		}
+		return err
+	}
+	var marketplace *domain.MarketplaceSnapshot
+	if channel.ChannelType == domain.SalesChannelMarketplace {
+		snapshot, err := s.GetActiveMarketplaceSnapshot(channel.MarketplaceID)
+		if err != nil {
+			return errors.New(domain.OrderMarketplaceMissingError)
+		}
+		marketplace = &snapshot
+	}
+	profile, err := s.GetFiscalProfile()
+	if err != nil {
+		return err
+	}
+	calcItems := make([]domain.OrderCalculationItem, 0, len(order.Items))
+	for i := range order.Items {
+		item := &order.Items[i]
+		if item.ProductID <= 0 {
+			return ErrOrderItemProductRequired
+		}
+		product, effective, productionCost, weight, err := s.productOrderCalculationData(item.ProductID, profile)
+		if err != nil {
+			return fmt.Errorf("produto do item %d: %w", i+1, err)
+		}
+		item.ProductName = product.Name
+		if item.UnitPrice == 0 && product.FinalPrice > 0 {
+			item.UnitPrice = product.FinalPrice
+		}
+		calcItems = append(calcItems, domain.OrderCalculationItem{
+			ProductID:      item.ProductID,
+			ProductName:    item.ProductName,
+			Quantity:       item.Quantity,
+			UnitPrice:      item.UnitPrice,
+			ProductionCost: productionCost,
+			WeightG:        weight,
+			Pricing:        effective,
+		})
+	}
+	result, err := (domain.OrderFinancialCalculatorService{}).Calculate(domain.OrderCalculationInput{
+		Items:                         calcItems,
+		Channel:                       channel,
+		Marketplace:                   marketplace,
+		DiscountAmount:                order.DiscountAmount,
+		CustomerShippingPaid:          order.CustomerShippingPaid,
+		ShippingCostPaidBySeller:      order.ShippingCostPaidBySeller,
+		SellerShippingSubsidyOverride: order.SellerShippingSubsidyOverride,
+		SellerShippingSubsidy:         order.SellerShippingSubsidy,
+	})
+	if err != nil {
+		return err
+	}
+	order.ItemsSubtotal = result.ItemsSubtotal
+	order.SellerShippingSubsidy = result.SellerShippingSubsidy
+	order.TotalPaidByCustomer = result.TotalPaidByCustomer
+	order.TotalProductionCost = result.TotalProductionCost
+	order.TotalTaxAmount = result.TotalTaxAmount
+	order.TotalFeesAmount = result.TotalFeesAmount
+	order.NetProfit = result.NetProfit
+	order.CommissionRateSnapshot = result.CommissionRateSnapshot
+	order.FixedFeeSnapshot = result.FixedFeeSnapshot
+	order.PaymentGatewayRateSnapshot = result.PaymentGatewayRateSnapshot
+	order.AnticipationFeeSnapshot = result.AnticipationFeeSnapshot
+	order.SalesChannelSnapshot = result.ChannelSnapshot
+	items := make([]domain.OrderItem, len(result.Items))
+	for i := range result.Items {
+		items[i] = result.Items[i]
+		if i < len(order.Items) {
+			items[i].ID = order.Items[i].ID
+			items[i].OrderID = order.Items[i].OrderID
+			items[i].ProductID = order.Items[i].ProductID
+			items[i].CreatedAt = order.Items[i].CreatedAt
+			items[i].UpdatedAt = order.Items[i].UpdatedAt
+		}
+	}
+	order.Items = items
+	return nil
+}
+
+func (s *Store) productOrderCalculationData(productID int64, profile domain.FiscalProfile) (domain.Product, domain.PricingSnapshot, domain.Cents, float64, error) {
+	product, err := s.GetProduct(productID)
+	if err != nil {
+		return domain.Product{}, domain.PricingSnapshot{}, 0, 0, err
+	}
+	effective := product.Pricing
+	effective.Regime = profile.Regime
+	effective.DasMonthlyMEI = profile.DasMonthlyMEI
+	effective.ProductiveHoursMonth = profile.ProductiveHoursMonth
+	effective.HybridEnabled = profile.HybridEnabled
+	effective.CBSRate = profile.CBSRate
+	effective.IBSRate = profile.IBSRate
+	effective.ReducedDasRate = profile.ReducedDasRate
+	effective.InputCreditPercent = profile.InputCreditPercent
+	effective.Marketplace = nil
+	if product.Pricing.FiscalRateID > 0 {
+		var name string
+		var rate domain.BasisPoints
+		err := s.db.QueryRow(`SELECT name, rate FROM fiscal_rates WHERE id = ?`, product.Pricing.FiscalRateID).Scan(&name, &rate)
+		if err == nil {
+			effective.FiscalRateID = product.Pricing.FiscalRateID
+			effective.FiscalRateName = name
+			effective.FiscalRate = rate
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return domain.Product{}, domain.PricingSnapshot{}, 0, 0, err
+		}
+	}
+	calcProduct := product
+	calcProduct.Pricing = effective
+	if calcProduct.FinalPrice <= 0 {
+		calcProduct.FinalPrice = 1
+	}
+	costs, err := s.CalculateProduct(&calcProduct)
+	if err != nil {
+		return domain.Product{}, domain.PricingSnapshot{}, 0, 0, err
+	}
+	if costs.Selected.Error != "" {
+		return domain.Product{}, domain.PricingSnapshot{}, 0, 0, errors.New(costs.Selected.Error)
+	}
+	productionCost := costs.ProductionCost
+	if effective.TaxesEnabled && effective.Regime == domain.RegimeSimples && effective.HybridEnabled {
+		productionCost = costs.NetProductionCost
+	}
+	var weight float64
+	for _, filament := range product.Filaments {
+		weight += filament.WeightG
+	}
+	return product, effective, productionCost, weight, nil
+}
+
+func (s *Store) saveOrderWrite(exec execer, order *domain.Order, status domain.OrderStatus, confirmedAt, now string) error {
+	addressJSON, err := json.Marshal(order.ClientAddressSnapshot)
+	if err != nil {
+		return err
+	}
+	channelSnapshotJSON := ""
+	if order.SalesChannelSnapshot != nil {
+		raw, err := json.Marshal(order.SalesChannelSnapshot)
+		if err != nil {
+			return err
+		}
+		channelSnapshotJSON = string(raw)
+	}
+	args := []any{
+		nullableID(order.ClientID), order.ClientName, order.ClientDocument, order.ClientPhone,
+		string(addressJSON), order.SalesChannelID, order.ItemsSubtotal, order.DiscountAmount,
+		order.CustomerShippingPaid, order.ShippingCostPaidBySeller,
+		boolInt(order.SellerShippingSubsidyOverride), order.SellerShippingSubsidy,
+		order.TotalPaidByCustomer, order.TotalProductionCost, order.TotalTaxAmount,
+		order.TotalFeesAmount, order.NetProfit, order.CommissionRateSnapshot,
+		order.FixedFeeSnapshot, order.PaymentGatewayRateSnapshot, order.AnticipationFeeSnapshot,
+		channelSnapshotJSON, order.Notes, order.OrderDate, confirmedAt, now,
+	}
+	if order.ID == 0 {
+		placeholder := fmt.Sprintf("pending-%d", time.Now().UnixNano())
+		args = append(args, placeholder, status, now)
+		res, err := exec.Exec(`
+			INSERT INTO orders (
+				client_id, client_name, client_document, client_phone, client_address_snapshot,
+				sales_channel_id, items_subtotal, discount_amount, customer_shipping_paid,
+				shipping_cost_paid_by_seller, seller_shipping_subsidy_override, seller_shipping_subsidy,
+				total_paid_by_customer, total_production_cost, total_tax_amount, total_fees_amount,
+				net_profit, commission_rate_snapshot, fixed_fee_snapshot, payment_gateway_rate_snapshot,
+				anticipation_fee_snapshot, sales_channel_snapshot_json, notes, order_date, confirmed_at,
+				updated_at, code, status, created_at
+			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args...)
+		if err != nil {
+			return err
+		}
+		order.ID, err = res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		order.Code = fmt.Sprintf("PED-%04d", order.ID)
+		if _, err := exec.Exec(`UPDATE orders SET code = ? WHERE id = ?`, order.Code, order.ID); err != nil {
+			return err
+		}
+		order.Status = status
+		order.ConfirmedAt = confirmedAt
+		order.CreatedAt = now
+		order.UpdatedAt = now
+		return nil
+	}
+	args = append(args, status, order.ID)
+	res, err := exec.Exec(`
+		UPDATE orders SET
+			client_id=?, client_name=?, client_document=?, client_phone=?, client_address_snapshot=?,
+			sales_channel_id=?, items_subtotal=?, discount_amount=?, customer_shipping_paid=?,
+			shipping_cost_paid_by_seller=?, seller_shipping_subsidy_override=?, seller_shipping_subsidy=?,
+			total_paid_by_customer=?, total_production_cost=?, total_tax_amount=?, total_fees_amount=?,
+			net_profit=?, commission_rate_snapshot=?, fixed_fee_snapshot=?, payment_gateway_rate_snapshot=?,
+			anticipation_fee_snapshot=?, sales_channel_snapshot_json=?, notes=?, order_date=?,
+			confirmed_at=?, updated_at=?, status=?
+		WHERE id=?`, args...)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+	order.Status = status
+	order.ConfirmedAt = confirmedAt
+	order.UpdatedAt = now
+	return nil
+}
+
+func (s *Store) replaceOrderItems(exec execer, order *domain.Order, now string) error {
+	if _, err := exec.Exec(`DELETE FROM order_items WHERE order_id = ?`, order.ID); err != nil {
+		return err
+	}
+	for i := range order.Items {
+		item := &order.Items[i]
+		var taxJSON string
+		if item.TaxSnapshot != nil {
+			raw, err := json.Marshal(item.TaxSnapshot)
+			if err != nil {
+				return err
+			}
+			taxJSON = string(raw)
+		}
+		var productID any
+		if item.ProductID > 0 {
+			productID = item.ProductID
+		}
+		res, err := exec.Exec(`
+			INSERT INTO order_items (
+				order_id, product_id, product_name, quantity, unit_price, discount_allocated,
+				production_cost_snapshot, tax_rate_snapshot, tax_amount, das_amount, cbs_amount,
+				ibs_amount, tax_snapshot_json, created_at, updated_at
+			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			order.ID, productID, item.ProductName, item.Quantity, item.UnitPrice,
+			item.DiscountAllocated, item.ProductionCostSnapshot, item.TaxRateSnapshot,
+			item.TaxAmount, item.DasAmount, item.CbsAmount, item.IbsAmount, taxJSON, now, now)
+		if err != nil {
+			return err
+		}
+		item.ID, err = res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		item.OrderID = order.ID
+		item.CreatedAt = now
+		item.UpdatedAt = now
+	}
+	return nil
+}
+
+// SaveOrder creates or updates a draft order, recalculating its totals.
+func (s *Store) SaveOrder(order *domain.Order) error {
+	if order.Status == "" {
+		order.Status = domain.OrderStatusDraft
+	}
+	if order.Status != domain.OrderStatusDraft {
+		return ErrOrderNotDraft
+	}
+	if order.ID > 0 {
+		var status, createdAt string
+		if err := s.db.QueryRow(`SELECT status, created_at FROM orders WHERE id = ?`, order.ID).Scan(&status, &createdAt); err != nil {
+			return err
+		}
+		if domain.OrderStatus(status) != domain.OrderStatusDraft {
+			return ErrOrderNotDraft
+		}
+		order.CreatedAt = createdAt
+	}
+	if err := s.calculateOrder(order); err != nil {
+		return err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	now := orderNow()
+	if err := s.saveOrderWrite(tx, order, domain.OrderStatusDraft, "", now); err != nil {
+		return err
+	}
+	if err := s.replaceOrderItems(tx, order, now); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// DeleteOrder removes a draft order and its items.
+func (s *Store) DeleteOrder(id int64) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var status string
+	if err := tx.QueryRow(`SELECT status FROM orders WHERE id = ?`, id).Scan(&status); err != nil {
+		return err
+	}
+	if domain.OrderStatus(status) != domain.OrderStatusDraft {
+		return ErrOrderOnlyDraftDelete
+	}
+	if _, err := tx.Exec(`DELETE FROM orders WHERE id = ?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ConfirmOrder finalizes the draft, freezes snapshots and creates the linked
+// production order with one ticket per item unit.
+func (s *Store) ConfirmOrder(id int64) (domain.Order, error) {
+	order, err := loadOrderWithItems(s.db, id)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	if order.Status != domain.OrderStatusDraft {
+		return domain.Order{}, ErrOrderNotDraftConfirm
+	}
+	if len(order.Items) == 0 {
+		return domain.Order{}, errors.New(domain.OrderItemsRequiredError)
+	}
+	if err := s.calculateOrder(&order); err != nil {
+		return domain.Order{}, err
+	}
+	now := orderNow()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return domain.Order{}, err
+	}
+	defer tx.Rollback()
+	var currentStatus string
+	if err := tx.QueryRow(`SELECT status FROM orders WHERE id = ?`, order.ID).Scan(&currentStatus); err != nil {
+		return domain.Order{}, err
+	}
+	if domain.OrderStatus(currentStatus) != domain.OrderStatusDraft {
+		return domain.Order{}, ErrOrderNotDraftConfirm
+	}
+	if err := s.saveOrderWrite(tx, &order, domain.OrderStatusConfirmed, now, now); err != nil {
+		return domain.Order{}, err
+	}
+	if err := s.replaceOrderItems(tx, &order, now); err != nil {
+		return domain.Order{}, err
+	}
+	entryColumnID, err := productionEntryColumnID(tx)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	title := fmt.Sprintf("#%s - %s", order.Code, order.ClientName)
+	res, err := tx.Exec(`INSERT INTO production_orders (title, sales_order_id, created_at, updated_at) VALUES (?, ?, ?, ?)`,
+		title, order.ID, now, now)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	productionOrderID, err := res.LastInsertId()
+	if err != nil {
+		return domain.Order{}, err
+	}
+	for i := range order.Items {
+		item := &order.Items[i]
+		if item.ProductID <= 0 {
+			return domain.Order{}, ErrOrderItemProductRequired
+		}
+		if _, _, _, _, err := loadProductionProduct(tx, item.ProductID); err != nil {
+			return domain.Order{}, err
+		}
+		for unit := int64(0); unit < item.Quantity; unit++ {
+			ticketRes, err := tx.Exec(`
+				INSERT INTO production_tickets (
+					order_id, product_id, product_ref_id, agreed_price, column_id,
+					created_at, updated_at, sales_order_item_id
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				productionOrderID, item.ProductID, item.ProductID, item.UnitPrice,
+				entryColumnID, now, now, item.ID)
+			if err != nil {
+				return domain.Order{}, err
+			}
+			ticketID, err := ticketRes.LastInsertId()
+			if err != nil {
+				return domain.Order{}, err
+			}
+			if _, err := tx.Exec(`INSERT INTO production_ticket_stage_history (ticket_id, column_id, entered_at) VALUES (?, ?, ?)`,
+				ticketID, entryColumnID, now); err != nil {
+				return domain.Order{}, err
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Order{}, err
+	}
+	return s.GetOrder(order.ID)
+}
+
+// RevertOrderToDraft reopens a confirmed order if production did not leave the
+// entry stage, removing unstarted tickets and soft-deleting the linked lane.
+func (s *Store) RevertOrderToDraft(id int64) (domain.Order, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return domain.Order{}, err
+	}
+	defer tx.Rollback()
+	var status string
+	if err := tx.QueryRow(`SELECT status FROM orders WHERE id = ?`, id).Scan(&status); err != nil {
+		return domain.Order{}, err
+	}
+	if domain.OrderStatus(status) != domain.OrderStatusConfirmed {
+		return domain.Order{}, ErrOrderNotConfirmedRevert
+	}
+	entryColumnID, err := productionEntryColumnID(tx)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	var productionOrderID int64
+	var completedAt, archivedAt sql.NullString
+	err = tx.QueryRow(`
+		SELECT id, completed_at, archived_at FROM production_orders
+		WHERE sales_order_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`, id).
+		Scan(&productionOrderID, &completedAt, &archivedAt)
+	if err == nil {
+		if completedAt.Valid || archivedAt.Valid {
+			return domain.Order{}, ErrOrderProductionStarted
+		}
+		var left int
+		if err := tx.QueryRow(`
+			SELECT COUNT(*) FROM production_tickets t
+			WHERE t.order_id = ? AND (
+				t.column_id <> ? OR EXISTS (
+					SELECT 1 FROM production_ticket_stage_history h
+					WHERE h.ticket_id = t.id AND h.column_id <> ?
+				)
+			)`, productionOrderID, entryColumnID, entryColumnID).Scan(&left); err != nil {
+			return domain.Order{}, err
+		}
+		if left > 0 {
+			return domain.Order{}, ErrOrderProductionStarted
+		}
+		now := orderNow()
+		if _, err := tx.Exec(`DELETE FROM production_ticket_stage_history WHERE ticket_id IN (SELECT id FROM production_tickets WHERE order_id = ?)`, productionOrderID); err != nil {
+			return domain.Order{}, err
+		}
+		if _, err := tx.Exec(`DELETE FROM production_tickets WHERE order_id = ?`, productionOrderID); err != nil {
+			return domain.Order{}, err
+		}
+		if _, err := tx.Exec(`UPDATE production_orders SET deleted_at = ?, updated_at = ? WHERE id = ?`, now, now, productionOrderID); err != nil {
+			return domain.Order{}, err
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return domain.Order{}, err
+	}
+	now := orderNow()
+	res, err := tx.Exec(`
+		UPDATE orders SET status = 'draft', confirmed_at = '', commission_rate_snapshot = 0,
+			fixed_fee_snapshot = 0, payment_gateway_rate_snapshot = 0, anticipation_fee_snapshot = 0,
+			sales_channel_snapshot_json = '', updated_at = ?
+		WHERE id = ? AND status = 'confirmed'`, now, id)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return domain.Order{}, err
+	}
+	if affected == 0 {
+		return domain.Order{}, ErrOrderNotConfirmedRevert
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Order{}, err
+	}
+	return s.GetOrder(id)
+}
+
+// CancelOrder cancels the order and optionally soft-deletes the linked active
+// production order according to productionAction ("keep" or "cancel").
+func (s *Store) CancelOrder(id int64, productionAction string) (domain.Order, error) {
+	if productionAction != "keep" && productionAction != "cancel" {
+		return domain.Order{}, ErrOrderProductionAction
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return domain.Order{}, err
+	}
+	defer tx.Rollback()
+	var status string
+	if err := tx.QueryRow(`SELECT status FROM orders WHERE id = ?`, id).Scan(&status); err != nil {
+		return domain.Order{}, err
+	}
+	if domain.OrderStatus(status) == domain.OrderStatusCanceled {
+		return domain.Order{}, ErrOrderAlreadyCanceled
+	}
+	now := orderNow()
+	if productionAction == "cancel" {
+		var productionOrderID int64
+		err := tx.QueryRow(`SELECT id FROM production_orders WHERE sales_order_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`, id).Scan(&productionOrderID)
+		if err == nil {
+			if _, err := tx.Exec(`UPDATE production_orders SET deleted_at = ?, updated_at = ? WHERE id = ?`, now, now, productionOrderID); err != nil {
+				return domain.Order{}, err
+			}
+			if _, err := tx.Exec(`UPDATE production_tickets SET product_id = NULL WHERE order_id = ?`, productionOrderID); err != nil {
+				return domain.Order{}, err
+			}
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return domain.Order{}, err
+		}
+	}
+	if _, err := tx.Exec(`UPDATE orders SET status = 'canceled', updated_at = ? WHERE id = ?`, now, id); err != nil {
+		return domain.Order{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Order{}, err
+	}
+	return s.GetOrder(id)
+}
+
+// CompleteOrder manually marks a confirmed order as completed.
+func (s *Store) CompleteOrder(id int64) (domain.Order, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return domain.Order{}, err
+	}
+	defer tx.Rollback()
+	var status string
+	if err := tx.QueryRow(`SELECT status FROM orders WHERE id = ?`, id).Scan(&status); err != nil {
+		return domain.Order{}, err
+	}
+	switch domain.OrderStatus(status) {
+	case domain.OrderStatusCompleted:
+		if err := tx.Commit(); err != nil {
+			return domain.Order{}, err
+		}
+		return s.GetOrder(id)
+	case domain.OrderStatusConfirmed:
+	default:
+		return domain.Order{}, ErrOrderCompleteDraft
+	}
+	now := orderNow()
+	if _, err := tx.Exec(`UPDATE orders SET status = 'completed', updated_at = ? WHERE id = ?`, now, id); err != nil {
+		return domain.Order{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Order{}, err
+	}
+	return s.GetOrder(id)
+}

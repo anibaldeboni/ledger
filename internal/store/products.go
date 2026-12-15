@@ -235,6 +235,17 @@ func (s *Store) DeleteProduct(id int64) error {
 	if linked {
 		return ErrProductionProductLinked
 	}
+	var orderLinked bool
+	if err := tx.QueryRow(`
+		SELECT EXISTS(
+			SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
+			WHERE oi.product_id = ? AND o.status IN ('draft', 'confirmed')
+		)`, id).Scan(&orderLinked); err != nil {
+		return err
+	}
+	if orderLinked {
+		return errors.New(ErrOrderProductLinked)
+	}
 	res, err := tx.Exec(`DELETE FROM products WHERE id=?`, id)
 	if err != nil {
 		return err

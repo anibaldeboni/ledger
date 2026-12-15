@@ -32,8 +32,9 @@ type ProductionFilamentUsage struct {
 type ProductionTicket struct {
 	ID                  int64                     `json:"id"`
 	OrderID             int64                     `json:"orderId"`
-	ProductID             int64                     `json:"productId"`
-	ProductName           string                    `json:"productName"`
+	SalesOrderItemID    int64                     `json:"salesOrderItemId"`
+	ProductID           int64                     `json:"productId"`
+	ProductName         string                    `json:"productName"`
 	ColumnID            int64                     `json:"columnId"`
 	AgreedPrice         Cents                     `json:"agreedPrice"`
 	EstimatedPrintHours float64                   `json:"estimatedPrintHours"`
@@ -45,13 +46,15 @@ type ProductionTicket struct {
 
 // ProductionOrder groups product tickets into one horizontal board lane.
 type ProductionOrder struct {
-	ID          int64              `json:"id"`
-	Title       string             `json:"title"`
-	CreatedAt   string             `json:"createdAt"`
-	UpdatedAt   string             `json:"updatedAt"`
-	CompletedAt string             `json:"completedAt"`
-	ArchivedAt  string             `json:"archivedAt"`
-	Tickets     []ProductionTicket `json:"tickets"`
+	ID             int64              `json:"id"`
+	SalesOrderID   int64              `json:"salesOrderId"`
+	SalesOrderCode string             `json:"salesOrderCode"`
+	Title          string             `json:"title"`
+	CreatedAt      string             `json:"createdAt"`
+	UpdatedAt      string             `json:"updatedAt"`
+	CompletedAt    string             `json:"completedAt"`
+	ArchivedAt     string             `json:"archivedAt"`
+	Tickets        []ProductionTicket `json:"tickets"`
 }
 
 // ProductionOrderProductUsage is one open order and how many executions of a
@@ -74,8 +77,8 @@ type ProductionStageDuration struct {
 // estimates, which are live until the order is archived and frozen afterwards.
 type ProductionTicketReport struct {
 	TicketID            int64                     `json:"ticketId"`
-	ProductID             int64                     `json:"productId"`
-	ProductName           string                    `json:"productName"`
+	ProductID           int64                     `json:"productId"`
+	ProductName         string                    `json:"productName"`
 	ColumnID            int64                     `json:"columnId"`
 	AgreedPrice         Cents                     `json:"agreedPrice"`
 	Cancelled           bool                      `json:"cancelled"`

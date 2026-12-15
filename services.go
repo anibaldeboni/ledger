@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -194,8 +193,8 @@ func (s *LedgerService) ReverseProduct(productID int64, competitorPrice domain.C
 		ProductName:          product.Name,
 		ProductFinalPrice:    product.FinalPrice,
 		ProductMarginPercent: product.MarginPercent,
-		Pricing:            product.Pricing,
-		CompetitorPrice:    competitorPrice,
+		Pricing:              product.Pricing,
+		CompetitorPrice:      competitorPrice,
 	})
 }
 
@@ -250,36 +249,7 @@ func (s *LedgerService) ImportMarketplaceVersion(marketplaceID int64, raw string
 
 // GetMarketplaceSnapshot returns the active version with default inputs.
 func (s *LedgerService) GetMarketplaceSnapshot(marketplaceID int64) (domain.MarketplaceSnapshot, error) {
-	marketplaces, err := s.store.ListMarketplaces()
-	if err != nil {
-		return domain.MarketplaceSnapshot{}, err
-	}
-	for _, marketplace := range marketplaces {
-		if marketplace.ID != marketplaceID {
-			continue
-		}
-		for _, summary := range marketplace.Versions {
-			if !summary.Active {
-				continue
-			}
-			version, err := s.store.GetMarketplaceVersion(summary.ID)
-			if err != nil {
-				return domain.MarketplaceSnapshot{}, err
-			}
-			return domain.MarketplaceSnapshot{
-				MarketplaceID:   marketplace.ID,
-				VersionID:       version.ID,
-				MarketplaceName: marketplace.Name,
-				VersionLabel:    version.Label,
-				EffectiveFrom:   version.EffectiveFrom,
-				Inputs:          marketplaceDefaultInputs(version.Inputs),
-				Fields:          version.Inputs,
-				Rules:           version.Rules,
-				WeightTables:    version.WeightTables,
-			}, nil
-		}
-	}
-	return domain.MarketplaceSnapshot{}, fmt.Errorf("marketplace %d não encontrado ou sem versão ativa", marketplaceID)
+	return s.store.GetActiveMarketplaceSnapshot(marketplaceID)
 }
 
 func marketplaceDefaultInputs(fields []domain.MarketplaceInputField) domain.MarketplaceInputs {

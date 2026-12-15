@@ -18,7 +18,7 @@ var (
 	ErrProductionOrderUnavailable      = errors.New("Este pedido não está disponível para produção.")
 	ErrProductionOrderAlreadyCompleted = errors.New("Este pedido já está concluído.")
 	ErrProductionTicketStarted         = errors.New("Este produto já está em produção neste pedido e não pode ser removido.")
-	ErrProductionProductLinked           = errors.New("Não é possível excluir este produto porque ele está vinculado a um pedido.")
+	ErrProductionProductLinked         = errors.New("Não é possível excluir este produto porque ele está vinculado a um pedido.")
 )
 
 func productionNow() string { return time.Now().UTC().Format(time.RFC3339) }
@@ -270,14 +270,15 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		orderBy = `o.archived_at DESC, o.id DESC`
 	}
 	query := fmt.Sprintf(`
-		SELECT o.id, o.title, o.created_at, o.updated_at, o.completed_at, o.archived_at,
-			t.id, t.product_ref_id, t.column_id, t.created_at, t.updated_at,
+		SELECT o.id, COALESCE(o.sales_order_id, 0), COALESCE(so.code, ''), o.title, o.created_at, o.updated_at, o.completed_at, o.archived_at,
+			t.id, COALESCE(t.sales_order_item_id, 0), t.product_ref_id, t.column_id, t.created_at, t.updated_at,
 			COALESCE(t.product_name_snapshot, q.name), t.agreed_price,
 			COALESCE(t.cancellation_note, ''),
 			COALESCE(sf.filament_id, qf.filament_id), COALESCE(sf.filament_name, f.name),
 			COALESCE(sf.print_time_hours, qf.print_time_hours), COALESCE(sf.weight_g, qf.weight_g),
 			pf.ticket_id IS NOT NULL
 		FROM production_orders o
+		LEFT JOIN orders so ON so.id = o.sales_order_id
 		LEFT JOIN production_tickets t ON t.order_id = o.id
 		LEFT JOIN production_ticket_filament_snapshots sf ON sf.ticket_id = t.id
 		LEFT JOIN products q ON q.id = t.product_id
@@ -301,7 +302,7 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		var orderID int64
 		var order domain.ProductionOrder
 		var completedAt, archivedAt sql.NullString
-		var ticketID, productID, columnID sql.NullInt64
+		var ticketID, salesOrderItemID, productID, columnID sql.NullInt64
 		var ticketCreatedAt, ticketUpdatedAt, productName sql.NullString
 		var agreedPrice sql.NullInt64
 		var cancellationNote sql.NullString
@@ -310,8 +311,8 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		var printTime, weight sql.NullFloat64
 		var printed int64
 		if err := rows.Scan(
-			&orderID, &order.Title, &order.CreatedAt, &order.UpdatedAt, &completedAt, &archivedAt,
-			&ticketID, &productID, &columnID, &ticketCreatedAt, &ticketUpdatedAt, &productName, &agreedPrice, &cancellationNote,
+			&orderID, &order.SalesOrderID, &order.SalesOrderCode, &order.Title, &order.CreatedAt, &order.UpdatedAt, &completedAt, &archivedAt,
+			&ticketID, &salesOrderItemID, &productID, &columnID, &ticketCreatedAt, &ticketUpdatedAt, &productName, &agreedPrice, &cancellationNote,
 			&filamentID, &filamentLabel, &printTime, &weight, &printed,
 		); err != nil {
 			return nil, err
@@ -333,8 +334,9 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 			ticket := domain.ProductionTicket{
 				ID:               ticketID.Int64,
 				OrderID:          orderID,
-				ProductID:          productID.Int64,
-				ProductName:        productName.String,
+				SalesOrderItemID: salesOrderItemID.Int64,
+				ProductID:        productID.Int64,
+				ProductName:      productName.String,
 				ColumnID:         columnID.Int64,
 				AgreedPrice:      domain.Cents(agreedPrice.Int64),
 				CancellationNote: cancellationNote.String,
@@ -377,6 +379,7 @@ func (s *Store) ListProductOrderUsage(productID int64) ([]domain.ProductionOrder
 	rows, err := s.db.Query(`
 		SELECT o.id, o.title, COUNT(t.id)
 		FROM production_orders o
+		LEFT JOIN orders so ON so.id = o.sales_order_id
 		LEFT JOIN production_tickets t ON t.order_id = o.id AND t.product_id = ?
 		WHERE o.deleted_at IS NULL AND o.archived_at IS NULL AND o.completed_at IS NULL
 		GROUP BY o.id, o.title, o.created_at
@@ -448,8 +451,8 @@ func (s *Store) AddProductionTicket(orderID, productID int64) (domain.Production
 	return domain.ProductionTicket{
 		ID:                  ticketID,
 		OrderID:             orderID,
-		ProductID:             productID,
-		ProductName:           productName,
+		ProductID:           productID,
+		ProductName:         productName,
 		ColumnID:            columnID,
 		AgreedPrice:         agreedPrice,
 		EstimatedPrintHours: printHours,
@@ -584,10 +587,11 @@ func (s *Store) MoveProductionTicket(ticketID, columnID int64, note string) erro
 	var orderID, currentColumnID int64
 	var currentNote string
 	var completedAt, archivedAt, deletedAt sql.NullString
+	var salesOrderID sql.NullInt64
 	if err := tx.QueryRow(`
-		SELECT t.order_id, t.column_id, COALESCE(t.cancellation_note, ''), o.completed_at, o.archived_at, o.deleted_at
+		SELECT t.order_id, t.column_id, COALESCE(t.cancellation_note, ''), o.completed_at, o.archived_at, o.deleted_at, o.sales_order_id
 		FROM production_tickets t JOIN production_orders o ON o.id = t.order_id
-		WHERE t.id = ?`, ticketID).Scan(&orderID, &currentColumnID, &currentNote, &completedAt, &archivedAt, &deletedAt); err != nil {
+		WHERE t.id = ?`, ticketID).Scan(&orderID, &currentColumnID, &currentNote, &completedAt, &archivedAt, &deletedAt, &salesOrderID); err != nil {
 		return err
 	}
 	if archivedAt.Valid || deletedAt.Valid {
@@ -607,6 +611,11 @@ func (s *Store) MoveProductionTicket(ticketID, columnID int64, note string) erro
 	if completedAt.Valid && completesOrder == 0 {
 		if _, err := tx.Exec(`UPDATE production_orders SET completed_at = NULL WHERE id = ?`, orderID); err != nil {
 			return err
+		}
+		if salesOrderID.Valid {
+			if _, err := tx.Exec(`UPDATE orders SET status = 'confirmed', updated_at = ? WHERE id = ? AND status = 'completed'`, now, salesOrderID.Int64); err != nil {
+				return err
+			}
 		}
 		rows, err := tx.Query(`
 			SELECT t.id, t.column_id FROM production_tickets t
@@ -800,6 +809,15 @@ func (s *Store) CompleteProductionOrder(id int64) error {
 		UPDATE production_ticket_stage_history SET exited_at = ?
 		WHERE exited_at IS NULL AND ticket_id IN (SELECT id FROM production_tickets WHERE order_id = ?)`, now, id); err != nil {
 		return err
+	}
+	var salesOrderID sql.NullInt64
+	if err := tx.QueryRow(`SELECT sales_order_id FROM production_orders WHERE id = ?`, id).Scan(&salesOrderID); err != nil {
+		return err
+	}
+	if salesOrderID.Valid {
+		if _, err := tx.Exec(`UPDATE orders SET status = 'completed', updated_at = ? WHERE id = ? AND status = 'confirmed'`, now, salesOrderID.Int64); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
