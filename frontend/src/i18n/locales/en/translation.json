@@ -906,7 +906,7 @@
       "completedBanner": "Order completed: read-only.",
       "canceledBanner": "Order canceled: read-only.",
       "sections": {
-        "client": "Client",
+        "client": "Client Name",
         "items": "Items",
         "channelAndValues": "Channel, shipping and discount",
         "summary": "Financial summary"
@@ -921,7 +921,7 @@
       "quickNamePlaceholder": "Final consumer",
       "quickHint": "Sale without a registered client; the name is recorded on the order.",
       "searchLabel": "Client name",
-      "searchPlaceholder": "Client name...",
+      "searchPlaceholder": "Type the client name here",
       "searching": "Searching…",
       "noResults": "No client found; a new client will be created when saving or confirming the order.",
       "newClient": "+ Register new client",

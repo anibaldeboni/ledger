@@ -286,6 +286,7 @@ assert.match(orderSummaryCard, /orders\.summary\.netProfit/);
 
 assert.match(orderClientPicker, /role="combobox"/);
 assert.match(orderClientPicker, /role="listbox"/);
+assert.doesNotMatch(orderClientPicker, /<FieldLabel\b/, "the client name input has no visible label above it");
 assert.doesNotMatch(
   orderClientPicker,
   /modeRegistered|modeQuick|newClient|quickName|editClient|changeClient/,
@@ -364,6 +365,16 @@ for (const [locale, catalog] of Object.entries(catalogs)) {
   assert.ok(catalog.production.salesOrderRef, `${locale} has the lane sales order reference`);
   assert.ok(catalog.production.ticketSalesOrderRef, `${locale} has the ticket sales order reference`);
 }
+assert.equal(
+  catalogs["pt-BR"].orders.form.sections.client,
+  "Nome do Cliente",
+  "the client card title matches the requested copy",
+);
+assert.equal(
+  catalogs["pt-BR"].orders.client.searchPlaceholder,
+  "Escreva o nome do cliente aqui",
+  "the client input placeholder matches the requested copy",
+);
 assert.equal(catalogs["pt-BR"].production.order, "Ordem de produção", "production UI uses Ordem de produção");
 assert.equal(catalogs.en.production.order, "Production order", "English production UI uses Production order");
 assert.equal(catalogs.es.production.order, "Orden de producción", "Spanish production UI uses Orden de producción");

@@ -906,7 +906,7 @@
       "completedBanner": "Pedido completado: solo consulta.",
       "canceledBanner": "Pedido cancelado: solo consulta.",
       "sections": {
-        "client": "Cliente",
+        "client": "Nombre del Cliente",
         "items": "Ítems",
         "channelAndValues": "Canal, envío y descuento",
         "summary": "Resumen financiero"
@@ -921,7 +921,7 @@
       "quickNamePlaceholder": "Consumidor final",
       "quickHint": "Venta sin cliente registrado; el nombre queda registrado en el pedido.",
       "searchLabel": "Nombre del cliente",
-      "searchPlaceholder": "Nombre del cliente...",
+      "searchPlaceholder": "Escribe el nombre del cliente aquí",
       "searching": "Buscando…",
       "noResults": "No se encontró ningún cliente; se creará un cliente nuevo al guardar o confirmar el pedido.",
       "newClient": "+ Registrar nuevo cliente",

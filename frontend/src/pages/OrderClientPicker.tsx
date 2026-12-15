@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { Client } from "../../bindings/ledger/internal/domain/models";
-import { Field, FieldDescription, FieldLabel } from "../components/ui/field";
+import { Field, FieldDescription } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { formatDocument, formatPhone } from "../lib/clients";
 
@@ -91,13 +91,13 @@ export function OrderClientPicker({
 
   return (
     <Field>
-      <FieldLabel htmlFor="order-client-search">{t("orders.client.searchLabel")}</FieldLabel>
       <div className="relative">
         <Input
           id="order-client-search"
           name="order-client-search"
           type="search"
           autoComplete="off"
+          aria-label={t("orders.client.searchLabel")}
           role="combobox"
           aria-expanded={open}
           aria-controls={listId}
