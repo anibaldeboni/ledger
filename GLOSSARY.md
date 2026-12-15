@@ -44,3 +44,10 @@ Linguagem do domínio do Ledger. Termos em pt-BR, como na interface.
 - **Item de tarifa** — linha do detalhamento auditável do cálculo: comissão, taxa fixa, adicional, teto, desconto, frete ou subsídio, com base, alíquota e valor.
 - **Degrau / zona morta** — ponto de preço em que a tarifa muda e o repasse líquido pode cair ao vender mais caro. O resolvedor sinaliza o degrau e o preço em que o repasse se recupera.
 - **Snapshot de marketplace** — cópia congelada da versão, das regras, das tabelas de peso e dos inputs usada por um produto salvo.
+
+- **Cliente** — pessoa que realizou a compra. Nome completo obrigatório, documento (CPF) e telefone armazenados só com dígitos, endereço estruturado opcional e observações. O documento não é único; a UI alerta duplicidade.
+- **Canal de venda** — entidade comercial do pedido: `MARKETPLACE` (vinculado a um marketplace versionado), `DIRECT_PIX_CASH` ou `DIRECT_CARD_LINK` (taxas próprias). Um canal pode ser o padrão para a calculadora.
+- **Pedido** — venda comercial (distinta do pedido/lote de produção) com código legível (`PED-0001`), status `draft`, `confirmed`, `completed` ou `canceled`, cliente e snapshot, canal de venda, itens, descontos, fretes, subsídio de frete, totais financeiros e snapshots congelados na confirmação. Só pedidos em rascunho editam valores estruturais.
+- **Item de pedido** — produto vendido com quantidade, preço unitário negociado, desconto rateado, custo de produção congelado e imposto próprio (alíquota, valor e snapshot fiscal). Quantidade maior que um gera um ticket de produção por unidade.
+- **Motor financeiro do pedido** — cálculo híbrido: impostos e custos por item, rateio proporcional de desconto, taxas do canal consolidadas no pedido, subsídio de frete e lucro líquido. O canal marketplace reutiliza o motor versionado como um pedido único (taxa fixa uma vez, peso consolidado).
+- **Snapshot do pedido** — cópia congelada na confirmação dos dados do cliente, canal, regras do marketplace, custo de produção e impostos de cada item; alterações posteriores não modificam pedidos confirmados.
