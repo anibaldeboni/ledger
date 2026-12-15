@@ -897,12 +897,13 @@
       "subtotal": "Subtotal",
       "add": "Add item",
       "remove": "Remove item {{index}}",
-      "chooseProduct": "Select a product…",
       "empty": "No items on the order. Add the first product.",
       "snapshotsNote": "Values frozen when the order was confirmed.",
       "discountAllocated": "Allocated discount",
       "productionCost": "Production cost",
-      "tax": "Tax"
+      "tax": "Tax",
+      "productSearchPlaceholder": "Type the product name…",
+      "noProductsFound": "No products found"
     },
     "channel": {
       "label": "Sales channel",

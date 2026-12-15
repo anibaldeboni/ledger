@@ -5,7 +5,6 @@ import { CurrencyInput } from "../components/currency-input";
 import { IconButton } from "../components/icon-button";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { NativeSelect } from "../components/ui/native-select";
 import {
   Table,
   TableBody,
@@ -18,6 +17,7 @@ import { TableSurface } from "../components/table-surface";
 import { brl } from "../lib/format";
 import type { Cents } from "../lib/money";
 import { itemsSubtotal, parseQuantity } from "../lib/orders";
+import { OrderProductPicker } from "./OrderProductPicker";
 
 export type OrderItemForm = {
   key: string;
@@ -79,22 +79,16 @@ export function OrderItemsEditor({
                 return (
                   <TableRow key={item.key}>
                     <TableCell className="whitespace-normal">
-                      <NativeSelect
+                      <OrderProductPicker
                         id={`order-item-product-${index}`}
-                        aria-label={`${t("orders.items.product")} ${index + 1}`}
-                        aria-invalid={item.productId === 0 || undefined}
-                        value={item.productId}
-                        onChange={(event) =>
-                          selectProduct(item, Number(event.target.value))
-                        }
-                      >
-                        <option value={0}>{t("orders.items.chooseProduct")}</option>
-                        {products.map((product) => (
-                          <option key={product.id} value={product.id}>
-                            {product.name} · {brl(product.finalPrice, locale)}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                        label={`${t("orders.items.product")} ${index + 1}`}
+                        productId={item.productId}
+                        productName={item.productName}
+                        products={products}
+                        locale={locale}
+                        invalid={item.productId === 0}
+                        onSelect={(productId) => selectProduct(item, productId)}
+                      />
                     </TableCell>
                     <TableCell>
                       <Input

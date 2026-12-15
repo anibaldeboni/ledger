@@ -897,12 +897,13 @@
       "subtotal": "Subtotal",
       "add": "Añadir ítem",
       "remove": "Eliminar ítem {{index}}",
-      "chooseProduct": "Selecciona un producto…",
       "empty": "No hay ítems en el pedido. Añade el primer producto.",
       "snapshotsNote": "Valores congelados en la confirmación del pedido.",
       "discountAllocated": "Descuento prorrateado",
       "productionCost": "Costo de producción",
-      "tax": "Impuesto"
+      "tax": "Impuesto",
+      "productSearchPlaceholder": "Escribe el nombre del producto…",
+      "noProductsFound": "No se encontraron productos"
     },
     "channel": {
       "label": "Canal de venta",

@@ -164,6 +164,19 @@ export type OrderListFilters = {
   to?: string;
 };
 
+/** Filters products by name (accent/case-insensitive), capped for the picker list. */
+export function filterOrderProducts<T extends { name: string }>(
+  products: T[],
+  query: string,
+  limit = 50,
+): T[] {
+  const needle = normalizeText(query.trim());
+  const matches = needle
+    ? products.filter((product) => normalizeText(product.name).includes(needle))
+    : products;
+  return limit > 0 ? matches.slice(0, limit) : matches;
+}
+
 /** Filters commercial orders by code/client/CPF/phone, status and date period. */
 export function filterOrders(orders: Order[], filters: OrderListFilters): Order[] {
   const query = normalizeText((filters.query ?? "").trim());

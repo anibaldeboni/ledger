@@ -17,6 +17,7 @@ import {
   discountAmountFromPercent,
   discountPercentFromAmount,
   effectiveDiscountAmount,
+  filterOrderProducts,
   filterOrders,
   formatOrderDate,
   itemsSubtotal,
@@ -72,6 +73,33 @@ const items = [
   { unitPrice: 1500, quantity: 1 },
 ];
 assert.equal(itemsSubtotal(items), 11500, "order items subtotal uses integer cents");
+const productOptions = [
+  { id: 1, name: "Café Articulado", finalPrice: 1000, marginPercent: 1000, updatedAt: "" },
+  { id: 2, name: "Suporte de Celular", finalPrice: 2000, marginPercent: 1000, updatedAt: "" },
+];
+assert.deepEqual(
+  filterOrderProducts(productOptions, "cafe").map((product) => product.id),
+  [1],
+  "product picker search ignores accents and case",
+);
+assert.deepEqual(
+  filterOrderProducts(productOptions, "CEL").map((product) => product.id),
+  [2],
+  "product picker search matches name substrings",
+);
+assert.deepEqual(filterOrderProducts(productOptions, "inexistente"), [], "product picker reports no match");
+const manyProducts = Array.from({ length: 60 }, (_, index) => ({
+  id: index + 1,
+  name: `Produto ${index + 1}`,
+  finalPrice: 0,
+  marginPercent: 0,
+  updatedAt: "",
+}));
+assert.equal(
+  filterOrderProducts(manyProducts, "").length,
+  50,
+  "product picker caps rendered options for large catalogs",
+);
 assert.equal(discountAmountFromPercent(10000, 1000), 1000, "10% discount uses basis-point math");
 assert.equal(discountPercentFromAmount(10000, 1000), 1000, "discount amount converts to basis points");
 assert.equal(discountPercentFromAmount(10000, 20000), 10000, "percent conversion clamps to 100%");
@@ -239,8 +267,10 @@ const [
   ordersPage,
   orderForm,
   orderClientPicker,
+  orderProductPicker,
   orderCancelDialog,
   orderSummaryCard,
+  orderItemsEditor,
   settingsPaymentMethods,
   settingsMarketplaces,
   productForm,
@@ -252,8 +282,10 @@ const [
   readFile(new URL("../../src/pages/Orders.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/OrderForm.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/OrderClientPicker.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/OrderProductPicker.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/OrderCancelDialog.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/OrderSummaryCard.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/OrderItemsEditor.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/SettingsPaymentMethods.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/SettingsMarketplaces.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/ProductForm.tsx", import.meta.url), "utf8"),
@@ -267,9 +299,10 @@ for (const [name, source] of [
   ["Orders", ordersPage],
   ["OrderForm", orderForm],
   ["OrderClientPicker", orderClientPicker],
+  ["OrderProductPicker", orderProductPicker],
   ["OrderCancelDialog", orderCancelDialog],
   ["SettingsPaymentMethods", settingsPaymentMethods],
-  ["OrderItemsEditor", await readFile(new URL("../../src/pages/OrderItemsEditor.tsx", import.meta.url), "utf8")],
+  ["OrderItemsEditor", orderItemsEditor],
   ["lib/orders", await readFile(new URL("../../src/lib/orders.ts", import.meta.url), "utf8")],
   ["lib/clients", await readFile(new URL("../../src/lib/clients.ts", import.meta.url), "utf8")],
 ]) {
@@ -350,6 +383,14 @@ assert.doesNotMatch(
 );
 assert.match(orderClientPicker, /formatDocument/);
 assert.match(orderClientPicker, /formatPhone/);
+assert.match(orderItemsEditor, /<OrderProductPicker/);
+assert.doesNotMatch(orderItemsEditor, /NativeSelect/);
+assert.match(orderProductPicker, /role="combobox"/);
+assert.match(orderProductPicker, /role="listbox"/);
+assert.match(orderProductPicker, /filterOrderProducts\(/);
+assert.match(orderProductPicker, /orders\.items\.productSearchPlaceholder/);
+assert.match(orderProductPicker, /orders\.items\.noProductsFound/);
+assert.match(orderProductPicker, /onChange=\{/);
 assert.match(orderCancelDialog, /unfinishedTicketsForSalesOrder\(/);
 assert.match(orderCancelDialog, /cancellableStages\(/);
 assert.match(orderCancelDialog, /MoveProductionTicket|unfinishedTicketsForSalesOrder/);
@@ -420,6 +461,8 @@ for (const [locale, catalog] of Object.entries(catalogs)) {
   assert.ok(catalog.orders.deleteConfirmDescription, `${locale} has the delete draft confirmation description`);
   assert.ok(catalog.orders.cancelDialog.moveTickets_one, `${locale} has the cancel ticket move option`);
   assert.ok(catalog.orders.channel.paymentMethodLabel, `${locale} has the payment method label`);
+  assert.ok(catalog.orders.items.productSearchPlaceholder, `${locale} has the product search placeholder`);
+  assert.ok(catalog.orders.items.noProductsFound, `${locale} has the empty product search message`);
   assert.ok(catalog.orders.summary.paymentFees, `${locale} has the payment method fee summary row`);
   assert.ok(catalog.orders.errors.paymentMethodRequired, `${locale} has the payment method required error`);
   assert.ok(catalog.settings.paymentMethods.title, `${locale} has the payment methods settings title`);
