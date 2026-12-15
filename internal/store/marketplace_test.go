@@ -130,6 +130,35 @@ func TestMarketplaceExportImportAndRestore(t *testing.T) {
 	}
 }
 
+func TestDeleteMarketplaceBlockedWhenUsedByOrder(t *testing.T) {
+	s := newTestStore(t)
+	market, err := s.CreateMarketplace("Loja Usada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	payment, err := s.GetDefaultPaymentMethod()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := orderNow()
+	if _, err := s.db.Exec(`
+		INSERT INTO orders (
+			code, status, sales_channel_type, marketplace_id, payment_method_id, created_at, updated_at
+		) VALUES ('PED-9001', 'draft', 'MARKETPLACE', ?, ?, ?, ?)`,
+		market.ID, payment.ID, now, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteMarketplace(market.ID); err == nil || !strings.Contains(err.Error(), "vinculado a um pedido") {
+		t.Fatalf("DeleteMarketplace while used = %v, want in-use error", err)
+	}
+	if _, err := s.db.Exec(`DELETE FROM orders WHERE code = 'PED-9001'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteMarketplace(market.ID); err != nil {
+		t.Fatalf("DeleteMarketplace after releasing order: %v", err)
+	}
+}
+
 func TestSeedRulesProduceDocumentedSteps(t *testing.T) {
 	s := newTestStore(t)
 	list, err := s.ListMarketplaces()

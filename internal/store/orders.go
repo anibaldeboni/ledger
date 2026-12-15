@@ -76,6 +76,13 @@ func scanOrder(row rowScanner) (domain.Order, error) {
 		if err := json.Unmarshal([]byte(channelSnapshotJSON), &snapshot); err != nil {
 			return domain.Order{}, fmt.Errorf("snapshot do canal do pedido: %w", err)
 		}
+		if snapshot.Channel.ChannelType != domain.SalesChannelMarketplace {
+			snapshot = domain.SalesChannelSnapshot{Channel: domain.SalesChannel{
+				Name:        domain.SalesChannelDirectName,
+				ChannelType: domain.SalesChannelDirect,
+				IsDefault:   true,
+			}}
+		}
 		order.SalesChannelSnapshot = &snapshot
 	}
 	order.Items = []domain.OrderItem{}

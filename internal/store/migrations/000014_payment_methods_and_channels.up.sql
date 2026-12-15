@@ -113,7 +113,11 @@ SELECT
 	o.net_profit, o.commission_rate_snapshot,
 	CASE WHEN sc.channel_type = 'MARKETPLACE' THEN o.fixed_fee_snapshot ELSE 0 END,
 	CASE WHEN sc.channel_type IN ('DIRECT_PIX_CASH', 'DIRECT_CARD_LINK') THEN o.fixed_fee_snapshot ELSE 0 END,
-	o.payment_gateway_rate_snapshot, o.anticipation_fee_snapshot, o.sales_channel_snapshot_json,
+	o.payment_gateway_rate_snapshot, o.anticipation_fee_snapshot,
+	CASE
+		WHEN sc.channel_type = 'MARKETPLACE' THEN o.sales_channel_snapshot_json
+		ELSE '{"channel":{"id":0,"name":"Venda direta","channelType":"DIRECT","marketplaceId":0,"isDefault":true}}'
+	END,
 	o.notes, o.order_date, o.confirmed_at, o.created_at, o.updated_at
 FROM orders o
 LEFT JOIN sales_channels sc ON sc.id = o.sales_channel_id;

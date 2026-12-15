@@ -313,6 +313,41 @@ func TestOrderCalculatorMarketplaceConsolidatedFeesAndSubsidyOverride(t *testing
 	}
 }
 
+func TestOrderCalculatorMarketplacePlusPaymentMethodFees(t *testing.T) {
+	snapshot := &MarketplaceSnapshot{
+		MarketplaceID: 10, VersionID: 20, MarketplaceName: "Marketplace",
+		Inputs: MarketplaceInputs{Quantity: 1},
+		Rules: []MarketplaceRule{
+			{ID: 1, GroupKey: "commission_base", Kind: "commission", Calc: "percent", RateBP: percent(10), Enabled: true},
+			{ID: 2, GroupKey: "fee_base", Kind: "fee", Calc: "fixed_per_unit", AmountCents: 400, PerUnit: true, Enabled: true},
+		},
+	}
+	in := OrderCalculationInput{
+		Items:          []OrderCalculationItem{{ProductName: "A", Quantity: 2, UnitPrice: 5000, ProductionCost: 1000, Pricing: PricingSnapshot{}}},
+		Channel:        testMarketplaceChannel(),
+		Marketplace:    snapshot,
+		PaymentMethod:  testCardMethod(percent(2.5), 200, 150),
+		DiscountAmount: 1000, CustomerShippingPaid: 1000,
+	}
+	res, err := (OrderFinancialCalculatorService{}).Calculate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.TotalPaidByCustomer != 10000 {
+		t.Fatalf("fee base = %d, want 10000", res.TotalPaidByCustomer)
+	}
+	if res.CommissionAmount != 1000 || res.FixedFeeAmount != 400 {
+		t.Fatalf("marketplace channel fees = %d/%d, want 1000/400", res.CommissionAmount, res.FixedFeeAmount)
+	}
+	if res.PaymentFeesAmount != 600 || res.PaymentFixedFeeSnapshot != 150 ||
+		res.PaymentGatewayRateSnapshot != percent(2.5) || res.AnticipationFeeSnapshot != 200 {
+		t.Fatalf("payment method fees/snapshots = %+v", res)
+	}
+	if res.TotalFeesAmount != 2000 || res.NetProfit != 6000 {
+		t.Fatalf("total fees/net profit = %d/%d, want 2000/6000", res.TotalFeesAmount, res.NetProfit)
+	}
+}
+
 func TestOrderCalculatorMarketplaceWeightTableUsesConsolidatedWeight(t *testing.T) {
 	snapshot := &MarketplaceSnapshot{
 		MarketplaceID: 10, VersionID: 20, MarketplaceName: "Marketplace",

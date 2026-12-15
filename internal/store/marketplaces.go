@@ -480,7 +480,9 @@ func (s *Store) DeleteMarketplaceVersion(id int64) error {
 	return nil
 }
 
-// DeleteMarketplace removes a custom marketplace.
+const ErrMarketplaceInUse = "Não é possível excluir este marketplace porque ele está vinculado a um pedido."
+
+// DeleteMarketplace removes a custom marketplace not referenced by any order.
 func (s *Store) DeleteMarketplace(id int64) error {
 	var builtin int
 	if err := s.db.QueryRow(`SELECT builtin FROM marketplaces WHERE id = ?`, id).Scan(&builtin); err != nil {
@@ -488,6 +490,13 @@ func (s *Store) DeleteMarketplace(id int64) error {
 	}
 	if builtin != 0 {
 		return errors.New("Marketplaces de fábrica não podem ser excluídos; use restaurar padrões.")
+	}
+	var used int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM orders WHERE marketplace_id = ?`, id).Scan(&used); err != nil {
+		return err
+	}
+	if used > 0 {
+		return errors.New(ErrMarketplaceInUse)
 	}
 	_, err := s.db.Exec(`DELETE FROM marketplaces WHERE id = ?`, id)
 	return err
