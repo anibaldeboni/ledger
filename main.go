@@ -41,8 +41,9 @@ func main() {
 	})
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "Ledger · Produtos 3D",
-		Width:            1400,
+		Title: "Ledger · Produtos 3D",
+		// 15rem sidebar + 64px main padding + 1280px (max-w-7xl) = 1584px.
+		Width:            1584,
 		Height:           900,
 		MinWidth:         900,
 		MinHeight:        600,
