@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"time"
 
@@ -53,20 +54,20 @@ func migrateLegacyChannelsAndProducts(db *sql.DB) error {
 		return err
 	}
 
-	hasLegacy, err := tableExists(db, "sales_channels")
+	legacyTable, err := legacySalesChannelsTableName(db)
 	if err != nil {
 		return err
 	}
-	if hasLegacy {
-		if err := migrateLegacyChannels(db); err != nil {
+	if legacyTable != "" {
+		if err := migrateLegacyChannels(db, legacyTable); err != nil {
 			return err
 		}
 	}
 	if err := migrateLegacyProductSnapshots(db); err != nil {
 		return err
 	}
-	if hasLegacy {
-		if _, err := db.Exec(`DROP TABLE IF EXISTS sales_channels`); err != nil {
+	if legacyTable != "" {
+		if _, err := db.Exec(`DROP TABLE IF EXISTS ` + legacyTable); err != nil {
 			return err
 		}
 	}
@@ -84,10 +85,82 @@ func tableExists(db *sql.DB, name string) (bool, error) {
 	return count > 0, nil
 }
 
-func migrateLegacyChannels(db *sql.DB) error {
+func tableHasColumn(db *sql.DB, table, column string) (bool, error) {
+	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int
+		var name, typ string
+		var notNull, pk int
+		var defaultValue any
+		if err := rows.Scan(&cid, &name, &typ, &notNull, &defaultValue, &pk); err != nil {
+			return false, err
+		}
+		if name == column {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
+}
+
+// legacySalesChannelsTableName identifies the old flat sales_channels schema.
+// The new Orders feature creates a new table with the same name, so the legacy
+// migration must only touch the table that still has commission_percent.
+func legacySalesChannelsTableName(db *sql.DB) (string, error) {
+	for _, table := range []string{"legacy_sales_channels", "sales_channels"} {
+		exists, err := tableExists(db, table)
+		if err != nil {
+			return "", err
+		}
+		if !exists {
+			continue
+		}
+		hasColumn, err := tableHasColumn(db, table, "commission_percent")
+		if err != nil {
+			return "", err
+		}
+		if hasColumn {
+			return table, nil
+		}
+	}
+	return "", nil
+}
+
+// preserveLegacySalesChannelsTable renames the legacy flat table before the
+// schema migration creates the new sales_channels entity, so upgrades from
+// databases older than 000011 do not collide with the new table name.
+func preserveLegacySalesChannelsTable(path string) error {
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && info.Size() == 0) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	db, err := sql.Open("sqlite", fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)", path))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	exists, err := tableExists(db, "sales_channels")
+	if err != nil || !exists {
+		return err
+	}
+	hasColumn, err := tableHasColumn(db, "sales_channels", "commission_percent")
+	if err != nil || !hasColumn {
+		return err
+	}
+	_, err = db.Exec(`ALTER TABLE sales_channels RENAME TO legacy_sales_channels`)
+	return err
+}
+
+func migrateLegacyChannels(db *sql.DB, table string) error {
 	rows, err := db.Query(`
 		SELECT id, name, commission_percent, fixed_fee, seller_freight, tiers_json
-		FROM sales_channels ORDER BY id`)
+		FROM ` + table + ` ORDER BY id`)
 	if err != nil {
 		return err
 	}

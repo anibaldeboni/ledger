@@ -1,0 +1,85 @@
+package domain
+
+// OrderStatus identifica o estágio do pedido comercial.
+type OrderStatus string
+
+const (
+	OrderStatusDraft     OrderStatus = "draft"
+	OrderStatusConfirmed OrderStatus = "confirmed"
+	OrderStatusCompleted OrderStatus = "completed"
+	OrderStatusCanceled  OrderStatus = "canceled"
+)
+
+// TaxSnapshot registra os parâmetros fiscais usados no cálculo de um item no
+// momento em que o pedido foi confirmado.
+type TaxSnapshot struct {
+	TaxesEnabled     bool         `json:"taxesEnabled"`
+	Regime           TaxRegime    `json:"regime"`
+	HybridEnabled    bool         `json:"hybridEnabled"`
+	FiscalRateID     int64        `json:"fiscalRateId"`
+	FiscalRateName   string       `json:"fiscalRateName"`
+	FiscalRate       BasisPoints  `json:"fiscalRate"`
+	CBSRate          BasisPoints  `json:"cbsRate"`
+	IBSRate          BasisPoints  `json:"ibsRate"`
+	ReducedDasRate   BasisPoints  `json:"reducedDasRate"`
+	EffectiveCBSRate BasisPoints  `json:"effectiveCbsRate"`
+	EffectiveIBSRate BasisPoints  `json:"effectiveIbsRate"`
+	NCM              string       `json:"ncm"`
+	NCMReduction     NCMReduction `json:"ncmReduction"`
+}
+
+// OrderItem é um produto vendido dentro de um pedido.
+type OrderItem struct {
+	ID                     int64        `json:"id"`
+	OrderID                int64        `json:"orderId"`
+	ProductID              int64        `json:"productId"`
+	ProductName            string       `json:"productName"`
+	Quantity               int64        `json:"quantity"`
+	UnitPrice              Cents        `json:"unitPrice"`
+	DiscountAllocated      Cents        `json:"discountAllocated"`
+	ProductionCostSnapshot Cents        `json:"productionCostSnapshot"`
+	TaxRateSnapshot        BasisPoints  `json:"taxRateSnapshot"`
+	TaxAmount              Cents        `json:"taxAmount"`
+	DasAmount              Cents        `json:"dasAmount"`
+	CbsAmount              Cents        `json:"cbsAmount"`
+	IbsAmount              Cents        `json:"ibsAmount"`
+	TaxSnapshot            *TaxSnapshot `json:"taxSnapshot,omitempty"`
+	CreatedAt              string       `json:"createdAt"`
+	UpdatedAt              string       `json:"updatedAt"`
+}
+
+// Order é um pedido comercial (venda) com cliente, canal, itens e totais
+// financeiros. Pedido de produção é uma entidade separada (ProductionOrder).
+type Order struct {
+	ID                            int64                 `json:"id"`
+	Code                          string                `json:"code"`
+	Status                        OrderStatus           `json:"status"`
+	ClientID                      int64                 `json:"clientId"`
+	ClientName                    string                `json:"clientName"`
+	ClientDocument                string                `json:"clientDocument"`
+	ClientPhone                   string                `json:"clientPhone"`
+	ClientAddressSnapshot         ClientAddress         `json:"clientAddressSnapshot"`
+	SalesChannelID                int64                 `json:"salesChannelId"`
+	ItemsSubtotal                 Cents                 `json:"itemsSubtotal"`
+	DiscountAmount                Cents                 `json:"discountAmount"`
+	CustomerShippingPaid          Cents                 `json:"customerShippingPaid"`
+	ShippingCostPaidBySeller      Cents                 `json:"shippingCostPaidBySeller"`
+	SellerShippingSubsidyOverride bool                  `json:"sellerShippingSubsidyOverride"`
+	SellerShippingSubsidy         Cents                 `json:"sellerShippingSubsidy"`
+	TotalPaidByCustomer           Cents                 `json:"totalPaidByCustomer"`
+	TotalProductionCost           Cents                 `json:"totalProductionCost"`
+	TotalTaxAmount                Cents                 `json:"totalTaxAmount"`
+	TotalFeesAmount               Cents                 `json:"totalFeesAmount"`
+	NetProfit                     Cents                 `json:"netProfit"`
+	CommissionRateSnapshot        BasisPoints           `json:"commissionRateSnapshot"`
+	FixedFeeSnapshot              Cents                 `json:"fixedFeeSnapshot"`
+	PaymentGatewayRateSnapshot    BasisPoints           `json:"paymentGatewayRateSnapshot"`
+	AnticipationFeeSnapshot       Cents                 `json:"anticipationFeeSnapshot"`
+	SalesChannelSnapshot          *SalesChannelSnapshot `json:"salesChannelSnapshot,omitempty"`
+	Notes                         string                `json:"notes"`
+	OrderDate                     string                `json:"orderDate"`
+	ConfirmedAt                   string                `json:"confirmedAt"`
+	CreatedAt                     string                `json:"createdAt"`
+	UpdatedAt                     string                `json:"updatedAt"`
+	Items                         []OrderItem           `json:"items"`
+}

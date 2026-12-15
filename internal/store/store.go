@@ -56,6 +56,20 @@ func open(path string, migrations fs.FS) (*Store, error) {
 	// WAL permite leitores concorrentes com um único escritor; NORMAL reduz o
 	// custo de fsync por transação. O busy_timeout serializa escritas concorrentes.
 	dsn := fmt.Sprintf("file:%s?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)", path)
+	if _, err := fs.Stat(migrations, "migrations/"+ordersMigrationName); err == nil {
+		version, err := currentMigrationVersion(path)
+		if err != nil {
+			return nil, err
+		}
+		if version < 13 {
+			if err := applyMigrations(dsn, withoutMigration{base: migrations, skipPrefix: ordersMigrationPrefix}); err != nil {
+				return nil, fmt.Errorf("migrar schema (pré-pedidos): %w", err)
+			}
+			if err := preserveLegacySalesChannelsTable(path); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if err := applyMigrations(dsn, migrations); err != nil {
 		return nil, fmt.Errorf("migrar schema: %w", err)
 	}

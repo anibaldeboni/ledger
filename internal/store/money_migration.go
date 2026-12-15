@@ -223,55 +223,59 @@ func fallbackPricingSnapshot(raw string) string {
 }
 
 func migrateChannelTiers(tx *sql.Tx) error {
-	var tableCount int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sales_channels'`).Scan(&tableCount); err != nil {
-		return err
-	}
-	if tableCount == 0 {
-		return nil
-	}
-	rows, err := tx.Query(`SELECT id, tiers_json FROM sales_channels WHERE tiers_json <> '' AND tiers_json <> '[]'`)
-	if err != nil {
-		return err
-	}
-	type update struct {
-		id  int64
-		raw string
-	}
-	var updates []update
-	for rows.Next() {
-		var id int64
-		var raw string
-		if err := rows.Scan(&id, &raw); err != nil {
-			rows.Close()
+	// The legacy flat table may have been renamed before migration 000013 so
+	// the new sales_channels entity can use the name during upgrades.
+	for _, table := range []string{"sales_channels", "legacy_sales_channels"} {
+		var hasTiers int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('` + table + `') WHERE name = 'tiers_json'`).Scan(&hasTiers); err != nil {
 			return err
 		}
-		var old []legacyTierV1
-		if err := json.Unmarshal([]byte(raw), &old); err != nil {
-			updates = append(updates, update{id: id, raw: "[]"})
+		if hasTiers == 0 {
 			continue
 		}
-		tiers, ok := convertLegacyTiers(old)
-		if !ok {
-			updates = append(updates, update{id: id, raw: "[]"})
-			continue
-		}
-		converted, err := json.Marshal(tiers)
+		rows, err := tx.Query(`SELECT id, tiers_json FROM ` + table + ` WHERE tiers_json <> '' AND tiers_json <> '[]'`)
 		if err != nil {
+			return err
+		}
+		type update struct {
+			id  int64
+			raw string
+		}
+		var updates []update
+		for rows.Next() {
+			var id int64
+			var raw string
+			if err := rows.Scan(&id, &raw); err != nil {
+				rows.Close()
+				return err
+			}
+			var old []legacyTierV1
+			if err := json.Unmarshal([]byte(raw), &old); err != nil {
+				updates = append(updates, update{id: id, raw: "[]"})
+				continue
+			}
+			tiers, ok := convertLegacyTiers(old)
+			if !ok {
+				updates = append(updates, update{id: id, raw: "[]"})
+				continue
+			}
+			converted, err := json.Marshal(tiers)
+			if err != nil {
+				rows.Close()
+				return err
+			}
+			updates = append(updates, update{id: id, raw: string(converted)})
+		}
+		if err := rows.Err(); err != nil {
 			rows.Close()
 			return err
 		}
-		updates = append(updates, update{id: id, raw: string(converted)})
-	}
-	if err := rows.Err(); err != nil {
 		rows.Close()
-		return err
-	}
-	rows.Close()
 
-	for _, item := range updates {
-		if _, err := tx.Exec(`UPDATE sales_channels SET tiers_json = ? WHERE id = ?`, item.raw, item.id); err != nil {
-			return err
+		for _, item := range updates {
+			if _, err := tx.Exec(`UPDATE `+table+` SET tiers_json = ? WHERE id = ?`, item.raw, item.id); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

@@ -263,12 +263,26 @@ func TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable(t *testing.T)
 		t.Fatalf("malformed snapshot fiscal payload was lost: %+v", snapshot)
 	}
 
-	dropped, err := tableExists(s.db, "sales_channels")
+	legacyTable, err := tableExists(s.db, "legacy_sales_channels")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dropped {
-		t.Fatal("sales_channels was not dropped")
+	if legacyTable {
+		t.Fatal("legacy_sales_channels was not dropped")
+	}
+	hasNewTable, err := tableExists(s.db, "sales_channels")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasNewTable {
+		t.Fatal("new sales_channels table was not created")
+	}
+	legacyColumn, err := tableHasColumn(s.db, "sales_channels", "commission_percent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if legacyColumn {
+		t.Fatal("sales_channels still has the legacy shape")
 	}
 	var marker string
 	if err := s.db.QueryRow(`SELECT value FROM schema_meta WHERE key = ?`, legacyMarketplaceMigrationKey).Scan(&marker); err != nil {
