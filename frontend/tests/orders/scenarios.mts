@@ -358,6 +358,8 @@ assert.match(orderForm, /orders\.errors\.selectClientSuggestion/);
 assert.match(orderForm, /LedgerService\.DeleteOrder\(/);
 assert.match(orderForm, /orders\.deleteDraft/);
 assert.match(orderForm, /orders\.deleteConfirmTitle/);
+assert.match(orderForm, /clearCalcError\(\);\s*clearActionError\(\);/);
+assert.doesNotMatch(orderForm, /set(?:Calc|Action)Error\(null\)/);
 assert.match(orderForm, /<OrderCancelDialog/);
 assert.doesNotMatch(orderForm, /<ClientFormDialog/);
 assert.doesNotMatch(

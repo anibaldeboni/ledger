@@ -205,8 +205,8 @@ export default function OrderForm({
     setNotes(loaded.notes || "");
     setOrderDate((loaded.orderDate || localISODate()).slice(0, 10));
     setCalcResult(loaded.status === "draft" ? null : loaded);
-    setCalcError(null);
-    setActionError(null);
+    clearCalcError();
+    clearActionError();
     setStatusMessage(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -8,7 +8,7 @@ const React = (await import("react")).default;
 const ReactDOM = (await import("react-dom/client")).default;
 const hooksPath = process.env.HOOKS_PATH;
 if (!hooksPath) throw new Error("HOOKS_PATH must point to the candidate hooks.ts");
-const { useAsync, useSubmission } = await import(hooksPath);
+const { useAsync, useActionError, useSubmission } = await import(hooksPath);
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -139,6 +139,30 @@ const afterFailure = await submissionState.run(async () => "retry succeeded");
 assert.equal(rejected, true);
 assert.equal(afterFailure, "retry succeeded");
 submissionRenderer.unmount();
+
+// Clearing an action error via the setter must never produce the literal "null".
+let actionErrorState: any;
+function ActionErrorView() {
+  const state = useActionError();
+  React.useEffect(() => {
+    actionErrorState = state;
+  });
+  return React.createElement("div", null, state[0] ?? "ok");
+}
+const actionErrorRoot = window.document.createElement("div");
+const actionErrorRenderer = ReactDOM.createRoot(actionErrorRoot);
+actionErrorRenderer.render(React.createElement(ActionErrorView));
+await flush(30);
+actionErrorState[1](new Error("failed"));
+await settle();
+assert.equal(actionErrorState[0], "failed");
+actionErrorState[1](null);
+await settle();
+assert.equal(actionErrorState[0], null, "setting a null error clears instead of showing 'null'");
+actionErrorState[2]();
+await settle();
+assert.equal(actionErrorState[0], null);
+actionErrorRenderer.unmount();
 
 // Keep the one-line product-delete error path covered without importing Wails IPC.
 const products = readFileSync(new URL("../../src/pages/Products.tsx", import.meta.url), "utf8");

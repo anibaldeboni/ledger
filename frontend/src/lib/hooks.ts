@@ -66,7 +66,9 @@ export function usePrefersDark(): boolean {
 // Estado de erro simples para ações (salvar/excluir/importar).
 export function useActionError(): [string | null, (e: unknown) => void, () => void] {
   const [error, setError] = useState<string | null>(null);
-  const set = useCallback((e: unknown) => setError(errText(e)), []);
+  const set = useCallback((e: unknown) => {
+    setError(e === null || e === undefined ? null : errText(e));
+  }, []);
   const clear = useCallback(() => setError(null), []);
   return [error, set, clear];
 }
