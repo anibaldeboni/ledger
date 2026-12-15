@@ -37,6 +37,34 @@ export interface ChannelCosts {
 }
 
 /**
+ * Client é um cliente cadastrado. Document e Phone são armazenados apenas com
+ * dígitos para busca e comparação.
+ */
+export interface Client {
+    "id": number;
+    "name": string;
+    "document": string;
+    "phone": string;
+    "address": ClientAddress;
+    "notes": string;
+    "createdAt": string;
+    "updatedAt": string;
+}
+
+/**
+ * ClientAddress é o endereço estruturado e opcional de um cliente.
+ */
+export interface ClientAddress {
+    "zipCode": string;
+    "street": string;
+    "number": string;
+    "complement": string;
+    "neighborhood": string;
+    "city": string;
+    "state": string;
+}
+
+/**
  * CostCategory é uma categoria de custo fixo reutilizável.
  */
 export interface CostCategory {
@@ -332,6 +360,81 @@ export enum NCMReduction {
 };
 
 /**
+ * Order é um pedido comercial (venda) com cliente, canal, itens e totais
+ * financeiros. Pedido de produção é uma entidade separada (ProductionOrder).
+ */
+export interface Order {
+    "id": number;
+    "code": string;
+    "status": OrderStatus;
+    "clientId": number;
+    "clientName": string;
+    "clientDocument": string;
+    "clientPhone": string;
+    "clientAddressSnapshot": ClientAddress;
+    "salesChannelId": number;
+    "itemsSubtotal": Cents;
+    "discountAmount": Cents;
+    "customerShippingPaid": Cents;
+    "shippingCostPaidBySeller": Cents;
+    "sellerShippingSubsidyOverride": boolean;
+    "sellerShippingSubsidy": Cents;
+    "totalPaidByCustomer": Cents;
+    "totalProductionCost": Cents;
+    "totalTaxAmount": Cents;
+    "totalFeesAmount": Cents;
+    "netProfit": Cents;
+    "commissionRateSnapshot": BasisPoints;
+    "fixedFeeSnapshot": Cents;
+    "paymentGatewayRateSnapshot": BasisPoints;
+    "anticipationFeeSnapshot": Cents;
+    "salesChannelSnapshot"?: SalesChannelSnapshot | null;
+    "notes": string;
+    "orderDate": string;
+    "confirmedAt": string;
+    "createdAt": string;
+    "updatedAt": string;
+    "items": OrderItem[] | null;
+}
+
+/**
+ * OrderItem é um produto vendido dentro de um pedido.
+ */
+export interface OrderItem {
+    "id": number;
+    "orderId": number;
+    "productId": number;
+    "productName": string;
+    "quantity": number;
+    "unitPrice": Cents;
+    "discountAllocated": Cents;
+    "productionCostSnapshot": Cents;
+    "taxRateSnapshot": BasisPoints;
+    "taxAmount": Cents;
+    "dasAmount": Cents;
+    "cbsAmount": Cents;
+    "ibsAmount": Cents;
+    "taxSnapshot"?: TaxSnapshot | null;
+    "createdAt": string;
+    "updatedAt": string;
+}
+
+/**
+ * OrderStatus identifica o estágio do pedido comercial.
+ */
+export enum OrderStatus {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    OrderStatusDraft = "draft",
+    OrderStatusConfirmed = "confirmed",
+    OrderStatusCompleted = "completed",
+    OrderStatusCanceled = "canceled",
+};
+
+/**
  * PricingSnapshot reúne os parâmetros fiscais e comerciais de um produto.
  */
 export interface PricingSnapshot {
@@ -487,6 +590,8 @@ export interface ProductionFilamentUsage {
  */
 export interface ProductionOrder {
     "id": number;
+    "salesOrderId": number;
+    "salesOrderCode": string;
     "title": string;
     "createdAt": string;
     "updatedAt": string;
@@ -551,6 +656,7 @@ export interface ProductionStageDuration {
 export interface ProductionTicket {
     "id": number;
     "orderId": number;
+    "salesOrderItemId": number;
     "productId": number;
     "productName": string;
     "columnId": number;
@@ -605,6 +711,47 @@ export interface ReverseResult {
 }
 
 /**
+ * SalesChannel é um canal comercial usado pelos pedidos. Para MARKETPLACE o
+ * cálculo vem do marketplace versionado vinculado; os canais diretos usam os
+ * campos de taxa próprios.
+ */
+export interface SalesChannel {
+    "id": number;
+    "name": string;
+    "channelType": SalesChannelType;
+    "marketplaceId": number;
+    "fixedFeePerOrder": Cents;
+    "paymentGatewayRate": BasisPoints;
+    "anticipationFee": Cents;
+    "isDefault": boolean;
+    "createdAt": string;
+    "updatedAt": string;
+}
+
+/**
+ * SalesChannelSnapshot congela o canal e, quando aplicável, o marketplace e as
+ * regras usadas no cálculo de um pedido confirmado.
+ */
+export interface SalesChannelSnapshot {
+    "channel": SalesChannel;
+    "marketplace"?: MarketplaceSnapshot | null;
+}
+
+/**
+ * SalesChannelType identifica o tipo comercial de um canal de venda.
+ */
+export enum SalesChannelType {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    SalesChannelMarketplace = "MARKETPLACE",
+    SalesChannelDirectPixCash = "DIRECT_PIX_CASH",
+    SalesChannelDirectCardLink = "DIRECT_CARD_LINK",
+};
+
+/**
  * Tariff é uma bandeira tarifária de energia.
  */
 export interface Tariff {
@@ -629,3 +776,23 @@ export enum TaxRegime {
     RegimeMEI = "MEI",
     RegimeSimples = "SIMPLES",
 };
+
+/**
+ * TaxSnapshot registra os parâmetros fiscais usados no cálculo de um item no
+ * momento em que o pedido foi confirmado.
+ */
+export interface TaxSnapshot {
+    "taxesEnabled": boolean;
+    "regime": TaxRegime;
+    "hybridEnabled": boolean;
+    "fiscalRateId": number;
+    "fiscalRateName": string;
+    "fiscalRate": BasisPoints;
+    "cbsRate": BasisPoints;
+    "ibsRate": BasisPoints;
+    "reducedDasRate": BasisPoints;
+    "effectiveCbsRate": BasisPoints;
+    "effectiveIbsRate": BasisPoints;
+    "ncm": string;
+    "ncmReduction": NCMReduction;
+}

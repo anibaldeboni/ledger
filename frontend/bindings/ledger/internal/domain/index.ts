@@ -3,6 +3,8 @@
 
 export {
     NCMReduction,
+    OrderStatus,
+    SalesChannelType,
     TaxRegime
 } from "./models.js";
 
@@ -10,6 +12,8 @@ export type {
     BasisPoints,
     Cents,
     ChannelCosts,
+    Client,
+    ClientAddress,
     CostCategory,
     Costs,
     Filament,
@@ -26,6 +30,8 @@ export type {
     MarketplaceWarning,
     MarketplaceWeightRow,
     MarketplaceWeightTable,
+    Order,
+    OrderItem,
     PricingSnapshot,
     Printer,
     ProductEditor,
@@ -45,5 +51,8 @@ export type {
     ProductionTicket,
     ProductionTicketReport,
     ReverseResult,
-    Tariff
+    SalesChannel,
+    SalesChannelSnapshot,
+    Tariff,
+    TaxSnapshot
 } from "./models.js";

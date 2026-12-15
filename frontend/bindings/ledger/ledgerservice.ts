@@ -28,6 +28,10 @@ export function ArchiveProductionOrder(id: number): $CancellablePromise<void> {
     return $Call.ByID(897863831, id);
 }
 
+export function CalculateOrder(order: domain$0.Order): $CancellablePromise<domain$0.Order> {
+    return $Call.ByID(4026551572, order);
+}
+
 /**
  * CalculateProduct calcula o produto sem salvá-lo (botão Calcular do formulário).
  */
@@ -35,8 +39,20 @@ export function CalculateProduct(form: domain$0.ProductEditor): $CancellableProm
     return $Call.ByID(256780083, form);
 }
 
+export function CancelOrder(id: number, productionAction: string): $CancellablePromise<domain$0.Order> {
+    return $Call.ByID(4272690106, id, productionAction);
+}
+
+export function CompleteOrder(id: number): $CancellablePromise<domain$0.Order> {
+    return $Call.ByID(2980701345, id);
+}
+
 export function CompleteProductionOrder(id: number): $CancellablePromise<void> {
     return $Call.ByID(4263290744, id);
+}
+
+export function ConfirmOrder(id: number): $CancellablePromise<domain$0.Order> {
+    return $Call.ByID(3559661504, id);
 }
 
 export function CreateMarketplace(name: string): $CancellablePromise<domain$0.Marketplace> {
@@ -45,6 +61,10 @@ export function CreateMarketplace(name: string): $CancellablePromise<domain$0.Ma
 
 export function CreateProductionOrder(title: string): $CancellablePromise<domain$0.ProductionOrder> {
     return $Call.ByID(1366387657, title);
+}
+
+export function DeleteClient(id: number): $CancellablePromise<void> {
+    return $Call.ByID(1155882244, id);
 }
 
 export function DeleteCostCategory(id: number): $CancellablePromise<void> {
@@ -67,6 +87,10 @@ export function DeleteMarketplaceVersion(id: number): $CancellablePromise<void> 
     return $Call.ByID(2244438826, id);
 }
 
+export function DeleteOrder(id: number): $CancellablePromise<void> {
+    return $Call.ByID(3760331477, id);
+}
+
 export function DeletePrinter(id: number): $CancellablePromise<void> {
     return $Call.ByID(108845925, id);
 }
@@ -83,6 +107,10 @@ export function DeleteProductionOrder(id: number): $CancellablePromise<void> {
     return $Call.ByID(2215982908, id);
 }
 
+export function DeleteSalesChannel(id: number): $CancellablePromise<void> {
+    return $Call.ByID(1498600472, id);
+}
+
 export function DeleteTariff(id: number): $CancellablePromise<void> {
     return $Call.ByID(2535301505, id);
 }
@@ -95,8 +123,20 @@ export function ExportMarketplaceVersion(id: number): $CancellablePromise<string
     return $Call.ByID(806351739, id);
 }
 
+export function FindClientsByDocument(document: string): $CancellablePromise<domain$0.Client[] | null> {
+    return $Call.ByID(960527477, document);
+}
+
 export function GenerateProductionReport(startAt: string, endAt: string): $CancellablePromise<domain$0.ProductionReport> {
     return $Call.ByID(3840284466, startAt, endAt);
+}
+
+export function GetClient(id: number): $CancellablePromise<domain$0.Client> {
+    return $Call.ByID(3226978851, id);
+}
+
+export function GetDefaultSalesChannel(): $CancellablePromise<domain$0.SalesChannel> {
+    return $Call.ByID(801593722);
 }
 
 export function GetFiscalProfile(): $CancellablePromise<domain$0.FiscalProfile> {
@@ -114,8 +154,16 @@ export function GetMarketplaceVersion(id: number): $CancellablePromise<domain$0.
     return $Call.ByID(4060674625, id);
 }
 
+export function GetOrder(id: number): $CancellablePromise<domain$0.Order> {
+    return $Call.ByID(274233356, id);
+}
+
 export function GetProduct(id: number): $CancellablePromise<domain$0.ProductEditor> {
     return $Call.ByID(1431151627, id);
+}
+
+export function GetSalesChannel(id: number): $CancellablePromise<domain$0.SalesChannel> {
+    return $Call.ByID(3708059607, id);
 }
 
 export function GetSpoolmanURL(): $CancellablePromise<string> {
@@ -138,6 +186,10 @@ export function ListArchivedProductionOrders(): $CancellablePromise<domain$0.Pro
     return $Call.ByID(286632644);
 }
 
+export function ListClients(): $CancellablePromise<domain$0.Client[] | null> {
+    return $Call.ByID(1169364164);
+}
+
 export function ListCostCategories(): $CancellablePromise<domain$0.CostCategory[] | null> {
     return $Call.ByID(427601101);
 }
@@ -152,6 +204,10 @@ export function ListFiscalRates(): $CancellablePromise<domain$0.FiscalRate[] | n
 
 export function ListMarketplaces(): $CancellablePromise<domain$0.Marketplace[] | null> {
     return $Call.ByID(3858570632);
+}
+
+export function ListOrders(): $CancellablePromise<domain$0.Order[] | null> {
+    return $Call.ByID(1973445601);
 }
 
 export function ListPrinters(): $CancellablePromise<domain$0.Printer[] | null> {
@@ -182,6 +238,10 @@ export function ListProducts(): $CancellablePromise<domain$0.ProductSummary[] | 
     return $Call.ByID(463979812);
 }
 
+export function ListSalesChannels(): $CancellablePromise<domain$0.SalesChannel[] | null> {
+    return $Call.ByID(1456598288);
+}
+
 export function ListTariffs(): $CancellablePromise<domain$0.Tariff[] | null> {
     return $Call.ByID(1260516471);
 }
@@ -209,6 +269,14 @@ export function ReverseProduct(productID: number, competitorPrice: domain$0.Cent
     return $Call.ByID(21402341, productID, competitorPrice);
 }
 
+export function RevertOrderToDraft(id: number): $CancellablePromise<domain$0.Order> {
+    return $Call.ByID(2381051054, id);
+}
+
+export function SaveClient(client: domain$0.Client): $CancellablePromise<domain$0.Client> {
+    return $Call.ByID(90434302, client);
+}
+
 export function SaveCostCategory(c: domain$0.CostCategory): $CancellablePromise<domain$0.CostCategory> {
     return $Call.ByID(1353452496, c);
 }
@@ -229,6 +297,10 @@ export function SaveMarketplaceVersion(version: domain$0.MarketplaceVersion): $C
     return $Call.ByID(744264812, version);
 }
 
+export function SaveOrder(order: domain$0.Order): $CancellablePromise<domain$0.Order> {
+    return $Call.ByID(2828380663, order);
+}
+
 export function SavePrinter(p: domain$0.Printer): $CancellablePromise<domain$0.Printer> {
     return $Call.ByID(1997871711, p);
 }
@@ -241,8 +313,16 @@ export function SaveProductionColumn(column: domain$0.ProductionColumn): $Cancel
     return $Call.ByID(359791368, column);
 }
 
+export function SaveSalesChannel(channel: domain$0.SalesChannel): $CancellablePromise<domain$0.SalesChannel> {
+    return $Call.ByID(2007257286, channel);
+}
+
 export function SaveTariff(t: domain$0.Tariff): $CancellablePromise<domain$0.Tariff> {
     return $Call.ByID(564528823, t);
+}
+
+export function SearchClients(query: string, limit: number): $CancellablePromise<domain$0.Client[] | null> {
+    return $Call.ByID(771644656, query, limit);
 }
 
 export function SetProductionFilamentPrinted(ticketID: number, filamentID: number, printed: boolean): $CancellablePromise<void> {
