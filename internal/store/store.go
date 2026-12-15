@@ -62,7 +62,7 @@ func open(path string, migrations fs.FS) (*Store, error) {
 			return nil, err
 		}
 		if version < 13 {
-			if err := applyMigrations(dsn, withoutMigration{base: migrations, skipPrefix: ordersMigrationPrefix}); err != nil {
+			if err := applyMigrations(dsn, withoutMigration{base: migrations, skipPrefixes: preOrdersSkipPrefixes}); err != nil {
 				return nil, fmt.Errorf("migrar schema (pré-pedidos): %w", err)
 			}
 			if err := preserveLegacySalesChannelsTable(path); err != nil {

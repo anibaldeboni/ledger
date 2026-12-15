@@ -59,7 +59,10 @@ type Order struct {
 	ClientDocument                string                `json:"clientDocument"`
 	ClientPhone                   string                `json:"clientPhone"`
 	ClientAddressSnapshot         ClientAddress         `json:"clientAddressSnapshot"`
-	SalesChannelID                int64                 `json:"salesChannelId"`
+	SalesChannelType              SalesChannelType      `json:"salesChannelType"`
+	MarketplaceID                 int64                 `json:"marketplaceId"`
+	PaymentMethodID               int64                 `json:"paymentMethodId"`
+	PaymentMethodName             string                `json:"paymentMethodName"`
 	ItemsSubtotal                 Cents                 `json:"itemsSubtotal"`
 	DiscountAmount                Cents                 `json:"discountAmount"`
 	CustomerShippingPaid          Cents                 `json:"customerShippingPaid"`
@@ -73,6 +76,7 @@ type Order struct {
 	NetProfit                     Cents                 `json:"netProfit"`
 	CommissionRateSnapshot        BasisPoints           `json:"commissionRateSnapshot"`
 	FixedFeeSnapshot              Cents                 `json:"fixedFeeSnapshot"`
+	PaymentFixedFeeSnapshot       Cents                 `json:"paymentFixedFeeSnapshot"`
 	PaymentGatewayRateSnapshot    BasisPoints           `json:"paymentGatewayRateSnapshot"`
 	AnticipationFeeSnapshot       Cents                 `json:"anticipationFeeSnapshot"`
 	SalesChannelSnapshot          *SalesChannelSnapshot `json:"salesChannelSnapshot,omitempty"`

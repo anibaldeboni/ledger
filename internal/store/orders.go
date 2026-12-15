@@ -30,12 +30,13 @@ type queryer interface {
 
 const orderSelectColumns = `
 	id, code, status, COALESCE(client_id, 0), client_name, client_document, client_phone,
-	client_address_snapshot, sales_channel_id, items_subtotal, discount_amount,
+	client_address_snapshot, sales_channel_type, COALESCE(marketplace_id, 0), payment_method_id,
+	payment_method_name_snapshot, items_subtotal, discount_amount,
 	customer_shipping_paid, shipping_cost_paid_by_seller, seller_shipping_subsidy_override,
 	seller_shipping_subsidy, total_paid_by_customer, total_production_cost, total_tax_amount,
 	total_fees_amount, net_profit, commission_rate_snapshot, fixed_fee_snapshot,
-	payment_gateway_rate_snapshot, anticipation_fee_snapshot, sales_channel_snapshot_json,
-	notes, order_date, confirmed_at, created_at, updated_at`
+	payment_fixed_fee_snapshot, payment_gateway_rate_snapshot, anticipation_fee_snapshot,
+	sales_channel_snapshot_json, notes, order_date, confirmed_at, created_at, updated_at`
 
 const orderItemSelectColumns = `
 	id, order_id, COALESCE(product_id, 0), product_name, quantity, unit_price,
@@ -44,16 +45,18 @@ const orderItemSelectColumns = `
 
 func scanOrder(row rowScanner) (domain.Order, error) {
 	var order domain.Order
-	var status, addressJSON, channelSnapshotJSON string
+	var status, addressJSON, channelSnapshotJSON, channelType string
 	var subsidyOverride int
 	err := row.Scan(
 		&order.ID, &order.Code, &status, &order.ClientID, &order.ClientName,
-		&order.ClientDocument, &order.ClientPhone, &addressJSON, &order.SalesChannelID,
+		&order.ClientDocument, &order.ClientPhone, &addressJSON, &channelType,
+		&order.MarketplaceID, &order.PaymentMethodID, &order.PaymentMethodName,
 		&order.ItemsSubtotal, &order.DiscountAmount, &order.CustomerShippingPaid,
 		&order.ShippingCostPaidBySeller, &subsidyOverride, &order.SellerShippingSubsidy,
 		&order.TotalPaidByCustomer, &order.TotalProductionCost, &order.TotalTaxAmount,
 		&order.TotalFeesAmount, &order.NetProfit, &order.CommissionRateSnapshot,
-		&order.FixedFeeSnapshot, &order.PaymentGatewayRateSnapshot, &order.AnticipationFeeSnapshot,
+		&order.FixedFeeSnapshot, &order.PaymentFixedFeeSnapshot,
+		&order.PaymentGatewayRateSnapshot, &order.AnticipationFeeSnapshot,
 		&channelSnapshotJSON, &order.Notes, &order.OrderDate, &order.ConfirmedAt,
 		&order.CreatedAt, &order.UpdatedAt,
 	)
@@ -61,6 +64,7 @@ func scanOrder(row rowScanner) (domain.Order, error) {
 		return domain.Order{}, err
 	}
 	order.Status = domain.OrderStatus(status)
+	order.SalesChannelType = domain.SalesChannelType(channelType)
 	order.SellerShippingSubsidyOverride = subsidyOverride != 0
 	if addressJSON != "" {
 		if err := json.Unmarshal([]byte(addressJSON), &order.ClientAddressSnapshot); err != nil {
@@ -192,23 +196,47 @@ func (s *Store) calculateOrder(order *domain.Order) error {
 		order.ClientDocument = domain.NormalizeDigits(order.ClientDocument)
 		order.ClientPhone = domain.NormalizeDigits(order.ClientPhone)
 	}
-	if order.SalesChannelID <= 0 {
+	if order.SalesChannelType == "" {
 		return errors.New(domain.OrderChannelRequiredError)
 	}
-	channel, err := s.GetSalesChannel(order.SalesChannelID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+	channel := domain.SalesChannel{}
+	var marketplace *domain.MarketplaceSnapshot
+	switch order.SalesChannelType {
+	case domain.SalesChannelDirect:
+		order.MarketplaceID = 0
+		channel = domain.SalesChannel{
+			ID:          0,
+			Name:        domain.SalesChannelDirectName,
+			ChannelType: domain.SalesChannelDirect,
+			IsDefault:   true,
+		}
+	case domain.SalesChannelMarketplace:
+		if order.MarketplaceID <= 0 {
 			return errors.New(domain.OrderChannelRequiredError)
 		}
-		return err
-	}
-	var marketplace *domain.MarketplaceSnapshot
-	if channel.ChannelType == domain.SalesChannelMarketplace {
-		snapshot, err := s.GetActiveMarketplaceSnapshot(channel.MarketplaceID)
+		snapshot, err := s.GetActiveMarketplaceSnapshot(order.MarketplaceID)
 		if err != nil {
 			return errors.New(domain.OrderMarketplaceMissingError)
 		}
 		marketplace = &snapshot
+		channel = domain.SalesChannel{
+			ID:            order.MarketplaceID,
+			Name:          snapshot.MarketplaceName,
+			ChannelType:   domain.SalesChannelMarketplace,
+			MarketplaceID: order.MarketplaceID,
+		}
+	default:
+		return errors.New(domain.OrderChannelInvalidError)
+	}
+	if order.PaymentMethodID <= 0 {
+		return errors.New(domain.OrderPaymentMethodRequiredError)
+	}
+	paymentMethod, err := s.GetPaymentMethod(order.PaymentMethodID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return errors.New(domain.OrderPaymentMethodRequiredError)
+		}
+		return err
 	}
 	profile, err := s.GetFiscalProfile()
 	if err != nil {
@@ -242,6 +270,7 @@ func (s *Store) calculateOrder(order *domain.Order) error {
 		Items:                         calcItems,
 		Channel:                       channel,
 		Marketplace:                   marketplace,
+		PaymentMethod:                 paymentMethod,
 		DiscountAmount:                order.DiscountAmount,
 		CustomerShippingPaid:          order.CustomerShippingPaid,
 		ShippingCostPaidBySeller:      order.ShippingCostPaidBySeller,
@@ -258,8 +287,10 @@ func (s *Store) calculateOrder(order *domain.Order) error {
 	order.TotalTaxAmount = result.TotalTaxAmount
 	order.TotalFeesAmount = result.TotalFeesAmount
 	order.NetProfit = result.NetProfit
+	order.PaymentMethodName = paymentMethod.Name
 	order.CommissionRateSnapshot = result.CommissionRateSnapshot
 	order.FixedFeeSnapshot = result.FixedFeeSnapshot
+	order.PaymentFixedFeeSnapshot = result.PaymentFixedFeeSnapshot
 	order.PaymentGatewayRateSnapshot = result.PaymentGatewayRateSnapshot
 	order.AnticipationFeeSnapshot = result.AnticipationFeeSnapshot
 	order.SalesChannelSnapshot = result.ChannelSnapshot
@@ -343,12 +374,14 @@ func (s *Store) saveOrderWrite(exec execer, order *domain.Order, status domain.O
 	}
 	args := []any{
 		nullableID(order.ClientID), order.ClientName, order.ClientDocument, order.ClientPhone,
-		string(addressJSON), order.SalesChannelID, order.ItemsSubtotal, order.DiscountAmount,
+		string(addressJSON), string(order.SalesChannelType), nullableID(order.MarketplaceID),
+		order.PaymentMethodID, order.PaymentMethodName, order.ItemsSubtotal, order.DiscountAmount,
 		order.CustomerShippingPaid, order.ShippingCostPaidBySeller,
 		boolInt(order.SellerShippingSubsidyOverride), order.SellerShippingSubsidy,
 		order.TotalPaidByCustomer, order.TotalProductionCost, order.TotalTaxAmount,
 		order.TotalFeesAmount, order.NetProfit, order.CommissionRateSnapshot,
-		order.FixedFeeSnapshot, order.PaymentGatewayRateSnapshot, order.AnticipationFeeSnapshot,
+		order.FixedFeeSnapshot, order.PaymentFixedFeeSnapshot,
+		order.PaymentGatewayRateSnapshot, order.AnticipationFeeSnapshot,
 		channelSnapshotJSON, order.Notes, order.OrderDate, confirmedAt, now,
 	}
 	if order.ID == 0 {
@@ -357,13 +390,14 @@ func (s *Store) saveOrderWrite(exec execer, order *domain.Order, status domain.O
 		res, err := exec.Exec(`
 			INSERT INTO orders (
 				client_id, client_name, client_document, client_phone, client_address_snapshot,
-				sales_channel_id, items_subtotal, discount_amount, customer_shipping_paid,
+				sales_channel_type, marketplace_id, payment_method_id, payment_method_name_snapshot,
+				items_subtotal, discount_amount, customer_shipping_paid,
 				shipping_cost_paid_by_seller, seller_shipping_subsidy_override, seller_shipping_subsidy,
 				total_paid_by_customer, total_production_cost, total_tax_amount, total_fees_amount,
-				net_profit, commission_rate_snapshot, fixed_fee_snapshot, payment_gateway_rate_snapshot,
-				anticipation_fee_snapshot, sales_channel_snapshot_json, notes, order_date, confirmed_at,
-				updated_at, code, status, created_at
-			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args...)
+				net_profit, commission_rate_snapshot, fixed_fee_snapshot, payment_fixed_fee_snapshot,
+				payment_gateway_rate_snapshot, anticipation_fee_snapshot, sales_channel_snapshot_json,
+				notes, order_date, confirmed_at, updated_at, code, status, created_at
+			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args...)
 		if err != nil {
 			return err
 		}
@@ -385,12 +419,13 @@ func (s *Store) saveOrderWrite(exec execer, order *domain.Order, status domain.O
 	res, err := exec.Exec(`
 		UPDATE orders SET
 			client_id=?, client_name=?, client_document=?, client_phone=?, client_address_snapshot=?,
-			sales_channel_id=?, items_subtotal=?, discount_amount=?, customer_shipping_paid=?,
+			sales_channel_type=?, marketplace_id=?, payment_method_id=?, payment_method_name_snapshot=?,
+			items_subtotal=?, discount_amount=?, customer_shipping_paid=?,
 			shipping_cost_paid_by_seller=?, seller_shipping_subsidy_override=?, seller_shipping_subsidy=?,
 			total_paid_by_customer=?, total_production_cost=?, total_tax_amount=?, total_fees_amount=?,
-			net_profit=?, commission_rate_snapshot=?, fixed_fee_snapshot=?, payment_gateway_rate_snapshot=?,
-			anticipation_fee_snapshot=?, sales_channel_snapshot_json=?, notes=?, order_date=?,
-			confirmed_at=?, updated_at=?, status=?
+			net_profit=?, commission_rate_snapshot=?, fixed_fee_snapshot=?, payment_fixed_fee_snapshot=?,
+			payment_gateway_rate_snapshot=?, anticipation_fee_snapshot=?, sales_channel_snapshot_json=?,
+			notes=?, order_date=?, confirmed_at=?, updated_at=?, status=?
 		WHERE id=?`, args...)
 	if err != nil {
 		return err
@@ -648,7 +683,8 @@ func (s *Store) RevertOrderToDraft(id int64) (domain.Order, error) {
 	now := orderNow()
 	res, err := tx.Exec(`
 		UPDATE orders SET status = 'draft', confirmed_at = '', commission_rate_snapshot = 0,
-			fixed_fee_snapshot = 0, payment_gateway_rate_snapshot = 0, anticipation_fee_snapshot = 0,
+			fixed_fee_snapshot = 0, payment_fixed_fee_snapshot = 0, payment_gateway_rate_snapshot = 0,
+			anticipation_fee_snapshot = 0, payment_method_name_snapshot = '',
 			sales_channel_snapshot_json = '', updated_at = ?
 		WHERE id = ? AND status = 'confirmed'`, now, id)
 	if err != nil {

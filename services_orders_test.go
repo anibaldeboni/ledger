@@ -7,7 +7,7 @@ import (
 	"ledger/internal/domain"
 )
 
-func TestOrdersServiceStageOneFlow(t *testing.T) {
+func TestOrdersServiceFlow(t *testing.T) {
 	service := newTestProductService(t)
 	printer, tariff, filament := seedProductService(t, service)
 	product, err := service.SaveProduct(domain.ProductEditor{
@@ -27,19 +27,38 @@ func TestOrdersServiceStageOneFlow(t *testing.T) {
 	if client.Document != "12345678900" || client.Phone != "11999990000" {
 		t.Fatalf("service client normalization = %+v", client)
 	}
+	marketplaces, err := service.ListMarketplaces()
+	if err != nil {
+		t.Fatal(err)
+	}
 	channels, err := service.ListSalesChannels()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(channels) != 2 {
-		t.Fatalf("seeded channels = %+v", channels)
+	if len(channels) != 1+len(marketplaces) {
+		t.Fatalf("sales channels = %+v, want direct + %d marketplaces", channels, len(marketplaces))
 	}
 	defaultChannel, err := service.GetDefaultSalesChannel()
-	if err != nil || defaultChannel.Name != "Pix / Dinheiro" {
+	if err != nil || defaultChannel.ChannelType != domain.SalesChannelDirect || defaultChannel.Name != domain.SalesChannelDirectName {
 		t.Fatalf("default channel = %+v, err=%v", defaultChannel, err)
 	}
+	paymentMethods, err := service.ListPaymentMethods()
+	if err != nil || len(paymentMethods) != 3 {
+		t.Fatalf("seeded payment methods = %+v, err=%v", paymentMethods, err)
+	}
+	defaultPayment, err := service.GetDefaultPaymentMethod()
+	if err != nil || defaultPayment.Name != "Pix" {
+		t.Fatalf("default payment method = %+v, err=%v", defaultPayment, err)
+	}
+	customPayment, err := service.SavePaymentMethod(domain.PaymentMethod{Name: "Boleto", FixedFeePerOrder: 200})
+	if err != nil || customPayment.ID == 0 {
+		t.Fatalf("save payment method = %+v, err=%v", customPayment, err)
+	}
+	if err := service.DeletePaymentMethod(customPayment.ID); err != nil {
+		t.Fatalf("delete unused payment method = %v", err)
+	}
 	order, err := service.SaveOrder(domain.Order{
-		ClientID: client.ID, SalesChannelID: defaultChannel.ID,
+		ClientID: client.ID, SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: defaultPayment.ID,
 		DiscountAmount: 500,
 		Items:          []domain.OrderItem{{ProductID: product.ID, Quantity: 2, UnitPrice: 5000}},
 	})

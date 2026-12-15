@@ -16,6 +16,7 @@ const (
 	OrderChannelRequiredError       = "Selecione um canal de venda."
 	OrderChannelInvalidError        = "Canal de venda inválido."
 	OrderMarketplaceMissingError    = "O canal de marketplace não tem uma versão ativa."
+	OrderPaymentMethodRequiredError = "Selecione um meio de pagamento."
 )
 
 // OrderCalculationItem são as entradas de cálculo de um item do pedido.
@@ -34,6 +35,7 @@ type OrderCalculationInput struct {
 	Items                         []OrderCalculationItem
 	Channel                       SalesChannel
 	Marketplace                   *MarketplaceSnapshot
+	PaymentMethod                 PaymentMethod
 	DiscountAmount                Cents
 	CustomerShippingPaid          Cents
 	ShippingCostPaidBySeller      Cents
@@ -58,6 +60,8 @@ type OrderCalculationResult struct {
 	FixedFeeAmount                Cents
 	CommissionRateSnapshot        BasisPoints
 	FixedFeeSnapshot              Cents
+	PaymentFeesAmount             Cents
+	PaymentFixedFeeSnapshot       Cents
 	PaymentGatewayRateSnapshot    BasisPoints
 	AnticipationFeeSnapshot       Cents
 	ChannelSnapshot               *SalesChannelSnapshot
@@ -100,9 +104,12 @@ func (OrderFinancialCalculatorService) Calculate(in OrderCalculationInput) (Orde
 		if in.Marketplace == nil {
 			return OrderCalculationResult{}, errors.New(OrderMarketplaceMissingError)
 		}
-	case SalesChannelDirectPixCash, SalesChannelDirectCardLink:
+	case SalesChannelDirect:
 	default:
 		return OrderCalculationResult{}, errors.New(OrderChannelInvalidError)
+	}
+	if in.PaymentMethod.ID <= 0 {
+		return OrderCalculationResult{}, errors.New(OrderPaymentMethodRequiredError)
 	}
 
 	itemSubtotals := make([]Cents, len(in.Items))
@@ -163,31 +170,21 @@ func (OrderFinancialCalculatorService) Calculate(in OrderCalculationInput) (Orde
 	}
 
 	feeBase := result.TotalPaidByCustomer
-	var fixedFee Cents
+	var channelCommission, channelFixed Cents
 	result.SellerShippingSubsidy = 0
-	switch in.Channel.ChannelType {
-	case SalesChannelDirectPixCash:
-		fixedFee = in.Channel.FixedFeePerOrder
-		result.FixedFeeSnapshot = fixedFee
+	channel := in.Channel
+	switch channel.ChannelType {
+	case SalesChannelDirect:
+		channel.ID = 0
+		channel.MarketplaceID = 0
+		channel.IsDefault = true
+		if channel.Name == "" {
+			channel.Name = SalesChannelDirectName
+		}
 		if in.SellerShippingSubsidyOverride {
 			result.SellerShippingSubsidy = in.SellerShippingSubsidy
 		}
-		result.TotalFeesAmount = Cents(satAdd(int64(fixedFee), int64(result.SellerShippingSubsidy)))
-		result.ChannelSnapshot = &SalesChannelSnapshot{Channel: in.Channel}
-	case SalesChannelDirectCardLink:
-		gatewayFee := ApplyBP(feeBase, in.Channel.PaymentGatewayRate)
-		fixedFee = in.Channel.FixedFeePerOrder
-		result.FixedFeeSnapshot = fixedFee
-		result.PaymentGatewayRateSnapshot = in.Channel.PaymentGatewayRate
-		result.AnticipationFeeSnapshot = in.Channel.AnticipationFee
-		if in.SellerShippingSubsidyOverride {
-			result.SellerShippingSubsidy = in.SellerShippingSubsidy
-		}
-		result.TotalFeesAmount = Cents(satAdd(
-			satAdd(satAdd(int64(gatewayFee), int64(in.Channel.AnticipationFee)), int64(fixedFee)),
-			int64(result.SellerShippingSubsidy),
-		))
-		result.ChannelSnapshot = &SalesChannelSnapshot{Channel: in.Channel}
+		result.ChannelSnapshot = &SalesChannelSnapshot{Channel: channel}
 	case SalesChannelMarketplace:
 		snapshot := *in.Marketplace
 		inputs := snapshot.Inputs
@@ -195,10 +192,11 @@ func (OrderFinancialCalculatorService) Calculate(in OrderCalculationInput) (Orde
 		inputs.WeightG = consolidatedWeightG(in.Items)
 		marketplaceResult := EvaluateMarketplace(snapshot, inputs, feeBase)
 		commission, marketplaceFixedFee, autoSubsidy := marketplaceFeeParts(marketplaceResult.Items)
-		fixedFee = marketplaceFixedFee
+		channelCommission = commission
+		channelFixed = marketplaceFixedFee
 		result.CommissionAmount = commission
-		result.FixedFeeAmount = fixedFee
-		result.FixedFeeSnapshot = fixedFee
+		result.FixedFeeAmount = channelFixed
+		result.FixedFeeSnapshot = channelFixed
 		if feeBase > 0 {
 			result.CommissionRateSnapshot = BasisPoints(MulDiv(int64(commission), BasisPointsScale, int64(feeBase)))
 		}
@@ -207,10 +205,33 @@ func (OrderFinancialCalculatorService) Calculate(in OrderCalculationInput) (Orde
 		} else {
 			result.SellerShippingSubsidy = autoSubsidy
 		}
-		result.TotalFeesAmount = Cents(satAdd(satAdd(int64(commission), int64(fixedFee)), int64(result.SellerShippingSubsidy)))
+		if channel.MarketplaceID == 0 {
+			channel.MarketplaceID = snapshot.MarketplaceID
+		}
+		if channel.Name == "" {
+			channel.Name = snapshot.MarketplaceName
+		}
 		snapshot.Inputs = inputs
-		result.ChannelSnapshot = &SalesChannelSnapshot{Channel: in.Channel, Marketplace: &snapshot}
+		result.ChannelSnapshot = &SalesChannelSnapshot{Channel: channel, Marketplace: &snapshot}
 	}
+
+	paymentFixed := in.PaymentMethod.FixedFeePerOrder
+	paymentGateway := ApplyBP(feeBase, in.PaymentMethod.PaymentGatewayRate)
+	paymentAnticipation := in.PaymentMethod.AnticipationFee
+	paymentFees := Cents(satAdd(
+		satAdd(int64(paymentFixed), int64(paymentGateway)),
+		int64(paymentAnticipation),
+	))
+	result.PaymentFixedFeeSnapshot = paymentFixed
+	result.PaymentGatewayRateSnapshot = in.PaymentMethod.PaymentGatewayRate
+	result.AnticipationFeeSnapshot = paymentAnticipation
+	result.PaymentFeesAmount = paymentFees
+
+	channelFees := Cents(satAdd(int64(channelCommission), int64(channelFixed)))
+	result.TotalFeesAmount = Cents(satAdd(
+		satAdd(int64(channelFees), int64(paymentFees)),
+		int64(result.SellerShippingSubsidy),
+	))
 
 	result.NetProfit = Cents(satSub(
 		satSub(satSub(satSub(int64(result.TotalPaidByCustomer), int64(result.TotalProductionCost)), int64(result.TotalTaxAmount)), int64(result.TotalFeesAmount)),

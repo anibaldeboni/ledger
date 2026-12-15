@@ -48,16 +48,16 @@ func saveOrderAndGet(t *testing.T, s *Store, order domain.Order) domain.Order {
 	return loaded
 }
 
-func defaultSalesChannel(t *testing.T, s *Store) domain.SalesChannel {
+func defaultPaymentMethod(t *testing.T, s *Store) domain.PaymentMethod {
 	t.Helper()
-	channel, err := s.GetDefaultSalesChannel()
+	method, err := s.GetDefaultPaymentMethod()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if channel.Name != "Pix / Dinheiro" || channel.ChannelType != domain.SalesChannelDirectPixCash {
-		t.Fatalf("unexpected seeded default channel: %+v", channel)
+	if method.Name != "Pix" {
+		t.Fatalf("unexpected seeded default payment method: %+v", method)
 	}
-	return channel
+	return method
 }
 
 func TestClientStoreNormalizesSearchesAndOrdersByRecentUse(t *testing.T) {
@@ -112,12 +112,12 @@ func TestClientStoreNormalizesSearchesAndOrdersByRecentUse(t *testing.T) {
 	}
 
 	product := seedOrderStore(t, s)
-	channel := defaultSalesChannel(t, s)
-	older := domain.Order{ClientID: alice.ID, SalesChannelID: channel.ID, Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 1, UnitPrice: 2000}}}
+	payment := defaultPaymentMethod(t, s)
+	older := domain.Order{ClientID: alice.ID, SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: payment.ID, Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 1, UnitPrice: 2000}}}
 	if err := s.SaveOrder(&older); err != nil {
 		t.Fatal(err)
 	}
-	newer := domain.Order{ClientID: bob.ID, SalesChannelID: channel.ID, Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 1, UnitPrice: 2000}}}
+	newer := domain.Order{ClientID: bob.ID, SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: payment.ID, Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 1, UnitPrice: 2000}}}
 	if err := s.SaveOrder(&newer); err != nil {
 		t.Fatal(err)
 	}
@@ -147,86 +147,131 @@ func TestClientStoreNormalizesSearchesAndOrdersByRecentUse(t *testing.T) {
 	}
 }
 
-func TestSalesChannelStoreDefaultUniquenessAndValidation(t *testing.T) {
+func TestSalesChannelStoreDerivesDirectAndMarketplaces(t *testing.T) {
 	s := newTestStore(t)
 	channels, err := s.ListSalesChannels()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(channels) != 2 {
-		t.Fatalf("seeded channels = %+v", channels)
-	}
-	def := defaultSalesChannel(t, s)
 	marketplaces, err := s.ListMarketplaces()
 	if err != nil || len(marketplaces) == 0 {
 		t.Fatalf("marketplaces = %+v, err=%v", marketplaces, err)
 	}
-	marketplaceChannel := domain.SalesChannel{
-		Name: "Shopee Loja", ChannelType: domain.SalesChannelMarketplace,
-		MarketplaceID: marketplaces[0].ID, IsDefault: true, FixedFeePerOrder: 999,
+	if len(channels) != 1+len(marketplaces) {
+		t.Fatalf("channels = %+v, want direct + %d marketplaces", channels, len(marketplaces))
 	}
-	if err := s.SaveSalesChannel(&marketplaceChannel); err != nil {
-		t.Fatal(err)
-	}
-	if marketplaceChannel.MarketplaceID == 0 || marketplaceChannel.FixedFeePerOrder != 0 {
-		t.Fatalf("marketplace channel normalization = %+v", marketplaceChannel)
-	}
-	oldDefault, err := s.GetSalesChannel(def.ID)
+	direct, err := s.GetDefaultSalesChannel()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if oldDefault.IsDefault {
-		t.Fatal("saving a new default did not clear the previous default")
+	if direct.ID != 0 || direct.Name != domain.SalesChannelDirectName || direct.ChannelType != domain.SalesChannelDirect || !direct.IsDefault {
+		t.Fatalf("unexpected direct channel: %+v", direct)
 	}
-	// Saving the old channel as default clears the new one.
-	oldDefault.IsDefault = true
-	if err := s.SaveSalesChannel(&oldDefault); err != nil {
+	if channels[0].ChannelType != domain.SalesChannelDirect || !channels[0].IsDefault {
+		t.Fatalf("direct channel is not first/default: %+v", channels)
+	}
+	for _, channel := range channels[1:] {
+		if channel.ChannelType != domain.SalesChannelMarketplace || channel.MarketplaceID == 0 || channel.ID != channel.MarketplaceID {
+			t.Fatalf("marketplace channel was not derived from catalog: %+v", channel)
+		}
+	}
+	exists, err := tableExists(s.db, "sales_channels")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exists {
+		t.Fatal("legacy sales_channels table should be removed")
+	}
+}
+
+func TestPaymentMethodStoreDefaultUniquenessValidationAndDeleteGuard(t *testing.T) {
+	s := newTestStore(t)
+	methods, err := s.ListPaymentMethods()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(methods) != 3 {
+		t.Fatalf("seeded payment methods = %+v", methods)
+	}
+	names := map[string]bool{}
+	for _, method := range methods {
+		names[method.Name] = true
+	}
+	for _, want := range []string{"Pix", "Dinheiro", "Cartão"} {
+		if !names[want] {
+			t.Fatalf("seeded payment methods missing %q: %+v", want, methods)
+		}
+	}
+	def := defaultPaymentMethod(t, s)
+	if !def.IsDefault {
+		t.Fatalf("default payment method flag = %+v", def)
+	}
+	invalidName := domain.PaymentMethod{Name: "  "}
+	if err := s.SavePaymentMethod(&invalidName); err == nil {
+		t.Fatal("empty payment method name accepted")
+	}
+	negative := domain.PaymentMethod{Name: "Neg", FixedFeePerOrder: -1}
+	if err := s.SavePaymentMethod(&negative); err == nil {
+		t.Fatal("negative payment method fee accepted")
+	}
+	tooHigh := domain.PaymentMethod{Name: "High", PaymentGatewayRate: domain.BasisPoints(domain.BasisPointsScale + 1)}
+	if err := s.SavePaymentMethod(&tooHigh); err == nil {
+		t.Fatal("payment gateway rate above 100% accepted")
+	}
+	custom := domain.PaymentMethod{
+		Name: "Usado", FixedFeePerOrder: 300, PaymentGatewayRate: 1000,
+		AnticipationFee: 50, IsDefault: true,
+	}
+	if err := s.SavePaymentMethod(&custom); err != nil {
 		t.Fatal(err)
 	}
 	var defaults int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sales_channels WHERE is_default = 1`).Scan(&defaults); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM payment_methods WHERE is_default = 1`).Scan(&defaults); err != nil {
 		t.Fatal(err)
 	}
 	if defaults != 1 {
 		t.Fatalf("default count = %d, want 1", defaults)
 	}
-
-	invalidType := domain.SalesChannel{Name: "Bad", ChannelType: "OTHER"}
-	if err := s.SaveSalesChannel(&invalidType); err == nil {
-		t.Fatal("invalid channel type accepted")
-	}
-	missingMarketplace := domain.SalesChannel{Name: "No MP", ChannelType: domain.SalesChannelMarketplace}
-	if err := s.SaveSalesChannel(&missingMarketplace); err == nil {
-		t.Fatal("marketplace channel without marketplace accepted")
-	}
-	negative := domain.SalesChannel{Name: "Neg", ChannelType: domain.SalesChannelDirectCardLink, FixedFeePerOrder: -1}
-	if err := s.SaveSalesChannel(&negative); err == nil {
-		t.Fatal("negative fee accepted")
-	}
-	channel := domain.SalesChannel{Name: "Usado", ChannelType: domain.SalesChannelDirectPixCash}
-	if err := s.SaveSalesChannel(&channel); err != nil {
+	oldDefault, err := s.GetPaymentMethod(def.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
+	if oldDefault.IsDefault {
+		t.Fatal("saving a new default payment method did not clear the previous default")
+	}
+	oldDefault.IsDefault = true
+	if err := s.SavePaymentMethod(&oldDefault); err != nil {
+		t.Fatal(err)
+	}
+
 	product := seedOrderStore(t, s)
-	order := domain.Order{ClientName: "Cliente", SalesChannelID: channel.ID, Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 1, UnitPrice: 1000}}}
+	order := domain.Order{
+		ClientName: "Cliente", SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: custom.ID,
+		Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 1, UnitPrice: 1000}},
+	}
 	if err := s.SaveOrder(&order); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteSalesChannel(channel.ID); err == nil || !strings.Contains(err.Error(), "pedido") {
-		t.Fatalf("deleting used channel error = %v", err)
+	if order.PaymentMethodName != "Usado" || order.TotalFeesAmount != 450 ||
+		order.PaymentFixedFeeSnapshot != 300 || order.PaymentGatewayRateSnapshot != 1000 ||
+		order.AnticipationFeeSnapshot != 50 || order.FixedFeeSnapshot != 0 {
+		t.Fatalf("payment method order snapshot = %+v", order)
+	}
+	if err := s.DeletePaymentMethod(custom.ID); err == nil || !strings.Contains(err.Error(), "pedido") {
+		t.Fatalf("deleting used payment method error = %v", err)
 	}
 }
 
 func TestOrderDraftRecalculatesConfirmsFreezesAndGeneratesProductionTickets(t *testing.T) {
 	s := newTestStore(t)
 	product := seedOrderStore(t, s)
-	channel := defaultSalesChannel(t, s)
+	payment := defaultPaymentMethod(t, s)
 	client := domain.Client{Name: "Cliente Original", Document: "111.222.333-44", Phone: "11999990000"}
 	if err := s.SaveClient(&client); err != nil {
 		t.Fatal(err)
 	}
 	order := domain.Order{
-		ClientID: client.ID, SalesChannelID: channel.ID,
+		ClientID: client.ID, SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: payment.ID,
 		DiscountAmount: 1000, CustomerShippingPaid: 1000, ShippingCostPaidBySeller: 500,
 		Notes: "primeiro pedido", OrderDate: "2026-12-15",
 		Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 2, UnitPrice: 5000}},
@@ -282,7 +327,7 @@ func TestOrderDraftRecalculatesConfirmsFreezesAndGeneratesProductionTickets(t *t
 	if confirmed.TotalProductionCost != 4000 || confirmed.NetProfit != 5500 {
 		t.Fatalf("confirmed totals = %+v", confirmed)
 	}
-	if confirmed.SalesChannelSnapshot == nil || confirmed.SalesChannelSnapshot.Channel.ID != channel.ID {
+	if confirmed.SalesChannelSnapshot == nil || confirmed.SalesChannelSnapshot.Channel.ChannelType != domain.SalesChannelDirect {
 		t.Fatalf("confirmed channel snapshot missing: %+v", confirmed.SalesChannelSnapshot)
 	}
 
@@ -331,10 +376,10 @@ func TestOrderDraftRecalculatesConfirmsFreezesAndGeneratesProductionTickets(t *t
 func TestOrderRevertBlocksAfterProductionLeavesEntryStage(t *testing.T) {
 	s := newTestStore(t)
 	product := seedOrderStore(t, s)
-	channel := defaultSalesChannel(t, s)
+	payment := defaultPaymentMethod(t, s)
 
 	order := saveOrderAndGet(t, s, domain.Order{
-		ClientName: "Revert", SalesChannelID: channel.ID,
+		ClientName: "Revert", SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: payment.ID,
 		Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 1, UnitPrice: 5000}},
 	})
 	confirmed, err := s.ConfirmOrder(order.ID)
@@ -364,7 +409,7 @@ func TestOrderRevertBlocksAfterProductionLeavesEntryStage(t *testing.T) {
 	// A fresh order still in entry can be reverted; tickets are removed and the
 	// production lane is soft-deleted.
 	second := saveOrderAndGet(t, s, domain.Order{
-		ClientName: "Revert OK", SalesChannelID: channel.ID,
+		ClientName: "Revert OK", SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: payment.ID,
 		Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 2, UnitPrice: 5000}},
 	})
 	if _, err := s.ConfirmOrder(second.ID); err != nil {
@@ -402,10 +447,10 @@ func TestOrderRevertBlocksAfterProductionLeavesEntryStage(t *testing.T) {
 func TestOrderCancelKeepAndCancelProduction(t *testing.T) {
 	s := newTestStore(t)
 	product := seedOrderStore(t, s)
-	channel := defaultSalesChannel(t, s)
+	payment := defaultPaymentMethod(t, s)
 	makeOrder := func(name string) domain.Order {
 		order := saveOrderAndGet(t, s, domain.Order{
-			ClientName: name, SalesChannelID: channel.ID,
+			ClientName: name, SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: payment.ID,
 			Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 1, UnitPrice: 5000}},
 		})
 		if _, err := s.ConfirmOrder(order.ID); err != nil {
@@ -455,9 +500,9 @@ func TestOrderCancelKeepAndCancelProduction(t *testing.T) {
 func TestOrderCompletionSyncsWithProductionAndAllowsManualCompletion(t *testing.T) {
 	s := newTestStore(t)
 	product := seedOrderStore(t, s)
-	channel := defaultSalesChannel(t, s)
+	payment := defaultPaymentMethod(t, s)
 	order := saveOrderAndGet(t, s, domain.Order{
-		ClientName: "Sync", SalesChannelID: channel.ID,
+		ClientName: "Sync", SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: payment.ID,
 		Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 1, UnitPrice: 5000}},
 	})
 	if _, err := s.ConfirmOrder(order.ID); err != nil {
@@ -508,9 +553,9 @@ func TestOrderCompletionSyncsWithProductionAndAllowsManualCompletion(t *testing.
 func TestProductDeletionGuardSeesOpenOrdersAndReleasesOnCancelProduction(t *testing.T) {
 	s := newTestStore(t)
 	product := seedOrderStore(t, s)
-	channel := defaultSalesChannel(t, s)
+	payment := defaultPaymentMethod(t, s)
 	order := saveOrderAndGet(t, s, domain.Order{
-		ClientName: "Delete guard", SalesChannelID: channel.ID,
+		ClientName: "Delete guard", SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: payment.ID,
 		Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 1, UnitPrice: 5000}},
 	})
 	if err := s.DeleteProduct(product.ID); err == nil || !strings.Contains(err.Error(), "pedido") {
@@ -552,12 +597,10 @@ func TestOrderMarketplaceChannelUsesActiveVersionAndFreezesSnapshot(t *testing.T
 	if err := s.SaveMarketplaceVersion(&version); err != nil {
 		t.Fatal(err)
 	}
-	channel := domain.SalesChannel{Name: "Marketplace Teste", ChannelType: domain.SalesChannelMarketplace, MarketplaceID: marketplace.ID}
-	if err := s.SaveSalesChannel(&channel); err != nil {
-		t.Fatal(err)
-	}
+	payment := defaultPaymentMethod(t, s)
 	order := saveOrderAndGet(t, s, domain.Order{
-		ClientName: "Marketplace", SalesChannelID: channel.ID,
+		ClientName: "Marketplace", SalesChannelType: domain.SalesChannelMarketplace,
+		MarketplaceID: marketplace.ID, PaymentMethodID: payment.ID,
 		DiscountAmount: 1000, CustomerShippingPaid: 1000,
 		Items: []domain.OrderItem{{ProductID: product.ID, Quantity: 2, UnitPrice: 5000}},
 	})

@@ -2,19 +2,23 @@ package domain
 
 import "testing"
 
-func testPixChannel(fixed Cents) SalesChannel {
-	return SalesChannel{ID: 1, Name: "Pix", ChannelType: SalesChannelDirectPixCash, FixedFeePerOrder: fixed}
+func testDirectChannel() SalesChannel {
+	return SalesChannel{ID: 0, Name: SalesChannelDirectName, ChannelType: SalesChannelDirect, IsDefault: true}
 }
 
-func testCardChannel(gateway BasisPoints, anticipation, fixed Cents) SalesChannel {
-	return SalesChannel{
-		ID: 2, Name: "Cartão", ChannelType: SalesChannelDirectCardLink,
+func testMarketplaceChannel() SalesChannel {
+	return SalesChannel{ID: 10, Name: "Marketplace", ChannelType: SalesChannelMarketplace, MarketplaceID: 10}
+}
+
+func testPixMethod(fixed Cents) PaymentMethod {
+	return PaymentMethod{ID: 1, Name: "Pix", FixedFeePerOrder: fixed}
+}
+
+func testCardMethod(gateway BasisPoints, anticipation, fixed Cents) PaymentMethod {
+	return PaymentMethod{
+		ID: 2, Name: "Cartão",
 		PaymentGatewayRate: gateway, AnticipationFee: anticipation, FixedFeePerOrder: fixed,
 	}
-}
-
-func testMarketplaceChannel(commission BasisPoints, fixed Cents) SalesChannel {
-	return SalesChannel{ID: 3, Name: "Marketplace", ChannelType: SalesChannelMarketplace, MarketplaceID: 10}
 }
 
 func simplesPricing(rate BasisPoints) PricingSnapshot {
@@ -28,7 +32,8 @@ func TestOrderCalculatorAllocatesDiscountProportionallyAndRemainderOnLastItem(t 
 			{ProductName: "B", Quantity: 1, UnitPrice: 200, ProductionCost: 80, Pricing: PricingSnapshot{}},
 			{ProductName: "C", Quantity: 1, UnitPrice: 300, ProductionCost: 120, Pricing: PricingSnapshot{}},
 		},
-		Channel:        testPixChannel(0),
+		Channel:        testDirectChannel(),
+		PaymentMethod:  testPixMethod(0),
 		DiscountAmount: 100,
 	}
 	res, err := (OrderFinancialCalculatorService{}).Calculate(in)
@@ -56,7 +61,8 @@ func TestOrderCalculatorDiscountRemainderRespectsItemCapacity(t *testing.T) {
 			{ProductName: "B", Quantity: 1, UnitPrice: 1, Pricing: PricingSnapshot{}},
 			{ProductName: "C", Quantity: 1, UnitPrice: 1, Pricing: PricingSnapshot{}},
 		},
-		Channel:        testPixChannel(0),
+		Channel:        testDirectChannel(),
+		PaymentMethod:  testPixMethod(0),
 		DiscountAmount: 2,
 	}
 	res, err := (OrderFinancialCalculatorService{}).Calculate(in)
@@ -80,8 +86,9 @@ func TestOrderCalculatorDiscountRemainderRespectsItemCapacity(t *testing.T) {
 
 func TestOrderCalculatorRejectsInvalidInputs(t *testing.T) {
 	base := OrderCalculationInput{
-		Items:   []OrderCalculationItem{{ProductName: "A", Quantity: 1, UnitPrice: 100, Pricing: PricingSnapshot{}}},
-		Channel: testPixChannel(0),
+		Items:         []OrderCalculationItem{{ProductName: "A", Quantity: 1, UnitPrice: 100, Pricing: PricingSnapshot{}}},
+		Channel:       testDirectChannel(),
+		PaymentMethod: testPixMethod(0),
 	}
 	tests := []struct {
 		name   string
@@ -97,8 +104,9 @@ func TestOrderCalculatorRejectsInvalidInputs(t *testing.T) {
 		{"negative subsidy", func(in *OrderCalculationInput) { in.SellerShippingSubsidy = -1 }},
 		{"missing channel", func(in *OrderCalculationInput) { in.Channel = SalesChannel{} }},
 		{"invalid channel type", func(in *OrderCalculationInput) { in.Channel.ChannelType = "OTHER" }},
+		{"missing payment method", func(in *OrderCalculationInput) { in.PaymentMethod = PaymentMethod{} }},
 		{"missing marketplace snapshot", func(in *OrderCalculationInput) {
-			in.Channel = testMarketplaceChannel(1000, 0)
+			in.Channel = testMarketplaceChannel()
 			in.Marketplace = nil
 		}},
 	}
@@ -117,8 +125,9 @@ func TestOrderCalculatorRejectsInvalidInputs(t *testing.T) {
 func TestOrderCalculatorMEITaxIsZero(t *testing.T) {
 	pricing := PricingSnapshot{TaxesEnabled: true, Regime: RegimeMEI, DasMonthlyMEI: 7600, ProductiveHoursMonth: 160}
 	in := OrderCalculationInput{
-		Items:   []OrderCalculationItem{{ProductName: "A", Quantity: 2, UnitPrice: 5000, ProductionCost: 1000, Pricing: pricing}},
-		Channel: testPixChannel(0),
+		Items:         []OrderCalculationItem{{ProductName: "A", Quantity: 2, UnitPrice: 5000, ProductionCost: 1000, Pricing: pricing}},
+		Channel:       testDirectChannel(),
+		PaymentMethod: testPixMethod(0),
 	}
 	res, err := (OrderFinancialCalculatorService{}).Calculate(in)
 	if err != nil {
@@ -132,7 +141,8 @@ func TestOrderCalculatorMEITaxIsZero(t *testing.T) {
 func TestOrderCalculatorSimplesTraditionalTaxUsesNetItemBase(t *testing.T) {
 	in := OrderCalculationInput{
 		Items:          []OrderCalculationItem{{ProductName: "A", Quantity: 1, UnitPrice: 10000, ProductionCost: 1000, Pricing: simplesPricing(percent(4.5))}},
-		Channel:        testPixChannel(0),
+		Channel:        testDirectChannel(),
+		PaymentMethod:  testPixMethod(0),
 		DiscountAmount: 1000,
 	}
 	res, err := (OrderFinancialCalculatorService{}).Calculate(in)
@@ -154,8 +164,9 @@ func TestOrderCalculatorSimplesHybridTaxReusesDASCBSIBSWithNCMReduction(t *testi
 		NCM: "39269090", NCMReduction: NCMReduced60,
 	}
 	in := OrderCalculationInput{
-		Items:   []OrderCalculationItem{{ProductName: "A", Quantity: 1, UnitPrice: 10000, Pricing: pricing}},
-		Channel: testPixChannel(0),
+		Items:         []OrderCalculationItem{{ProductName: "A", Quantity: 1, UnitPrice: 10000, Pricing: pricing}},
+		Channel:       testDirectChannel(),
+		PaymentMethod: testPixMethod(0),
 	}
 	res, err := (OrderFinancialCalculatorService{}).Calculate(in)
 	if err != nil {
@@ -177,8 +188,9 @@ func TestOrderCalculatorSimplesHybridTaxReusesDASCBSIBSWithNCMReduction(t *testi
 func TestOrderCalculatorTaxesDisabledMeansZeroTaxEvenOnSimples(t *testing.T) {
 	pricing := PricingSnapshot{TaxesEnabled: false, Regime: RegimeSimples, FiscalRate: percent(4.5)}
 	in := OrderCalculationInput{
-		Items:   []OrderCalculationItem{{ProductName: "A", Quantity: 1, UnitPrice: 10000, Pricing: pricing}},
-		Channel: testPixChannel(0),
+		Items:         []OrderCalculationItem{{ProductName: "A", Quantity: 1, UnitPrice: 10000, Pricing: pricing}},
+		Channel:       testDirectChannel(),
+		PaymentMethod: testPixMethod(0),
 	}
 	res, err := (OrderFinancialCalculatorService{}).Calculate(in)
 	if err != nil {
@@ -189,32 +201,32 @@ func TestOrderCalculatorTaxesDisabledMeansZeroTaxEvenOnSimples(t *testing.T) {
 	}
 }
 
-func TestOrderCalculatorDirectChannelsFees(t *testing.T) {
+func TestOrderCalculatorChannelAndPaymentMethodFees(t *testing.T) {
 	items := []OrderCalculationItem{{ProductName: "A", Quantity: 2, UnitPrice: 10000, ProductionCost: 1000, Pricing: PricingSnapshot{}}}
 	base := OrderCalculationInput{
-		Items: items, DiscountAmount: 1000, CustomerShippingPaid: 2000,
+		Items: items, Channel: testDirectChannel(), DiscountAmount: 1000, CustomerShippingPaid: 2000,
 	}
 
 	pixIn := base
-	pixIn.Channel = testPixChannel(350)
+	pixIn.PaymentMethod = testPixMethod(350)
 	pix, err := (OrderFinancialCalculatorService{}).Calculate(pixIn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pix.TotalPaidByCustomer != 21000 || pix.TotalFeesAmount != 350 || pix.FixedFeeSnapshot != 350 {
+	if pix.TotalPaidByCustomer != 21000 || pix.TotalFeesAmount != 350 || pix.PaymentFixedFeeSnapshot != 350 || pix.FixedFeeSnapshot != 0 {
 		t.Fatalf("pix result = %+v", pix)
 	}
 
 	cardIn := base
-	cardIn.Channel = testCardChannel(percent(2.5), 200, 150)
+	cardIn.PaymentMethod = testCardMethod(percent(2.5), 200, 150)
 	card, err := (OrderFinancialCalculatorService{}).Calculate(cardIn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if card.TotalFeesAmount != 875 {
+	if card.TotalFeesAmount != 875 || card.PaymentFeesAmount != 875 {
 		t.Fatalf("card fees = %d, want 875", card.TotalFeesAmount)
 	}
-	if card.PaymentGatewayRateSnapshot != percent(2.5) || card.AnticipationFeeSnapshot != 200 || card.FixedFeeSnapshot != 150 {
+	if card.PaymentGatewayRateSnapshot != percent(2.5) || card.AnticipationFeeSnapshot != 200 || card.PaymentFixedFeeSnapshot != 150 {
 		t.Fatalf("card snapshots = %+v", card)
 	}
 }
@@ -224,7 +236,8 @@ func TestOrderCalculatorNetProfitSubtractsAllComponents(t *testing.T) {
 		Items: []OrderCalculationItem{{
 			ProductName: "A", Quantity: 2, UnitPrice: 10000, ProductionCost: 2000, Pricing: simplesPricing(percent(5)),
 		}},
-		Channel:                  testPixChannel(300),
+		Channel:                  testDirectChannel(),
+		PaymentMethod:            testPixMethod(300),
 		DiscountAmount:           1000,
 		CustomerShippingPaid:     1500,
 		ShippingCostPaidBySeller: 400,
@@ -262,8 +275,8 @@ func TestOrderCalculatorMarketplaceConsolidatedFeesAndSubsidyOverride(t *testing
 		{ProductName: "B", Quantity: 1, UnitPrice: 10000, WeightG: 30, Pricing: PricingSnapshot{}},
 	}
 	base := OrderCalculationInput{
-		Items: items, Channel: testMarketplaceChannel(0, 0), Marketplace: snapshot,
-		DiscountAmount: 1000, CustomerShippingPaid: 1000,
+		Items: items, Channel: testMarketplaceChannel(), Marketplace: snapshot,
+		PaymentMethod: testPixMethod(0), DiscountAmount: 1000, CustomerShippingPaid: 1000,
 	}
 	res, err := (OrderFinancialCalculatorService{}).Calculate(base)
 	if err != nil {
@@ -320,7 +333,8 @@ func TestOrderCalculatorMarketplaceWeightTableUsesConsolidatedWeight(t *testing.
 			{ProductName: "A", Quantity: 2, UnitPrice: 5000, WeightG: 80, Pricing: PricingSnapshot{}},
 			{ProductName: "B", Quantity: 1, UnitPrice: 5000, WeightG: 30, Pricing: PricingSnapshot{}},
 		},
-		Channel: testMarketplaceChannel(0, 0), Marketplace: snapshot,
+		Channel: testMarketplaceChannel(), Marketplace: snapshot,
+		PaymentMethod: testPixMethod(0),
 	}
 	res, err := (OrderFinancialCalculatorService{}).Calculate(in)
 	if err != nil {

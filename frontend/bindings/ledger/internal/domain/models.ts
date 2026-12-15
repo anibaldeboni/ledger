@@ -372,7 +372,10 @@ export interface Order {
     "clientDocument": string;
     "clientPhone": string;
     "clientAddressSnapshot": ClientAddress;
-    "salesChannelId": number;
+    "salesChannelType": SalesChannelType;
+    "marketplaceId": number;
+    "paymentMethodId": number;
+    "paymentMethodName": string;
     "itemsSubtotal": Cents;
     "discountAmount": Cents;
     "customerShippingPaid": Cents;
@@ -386,6 +389,7 @@ export interface Order {
     "netProfit": Cents;
     "commissionRateSnapshot": BasisPoints;
     "fixedFeeSnapshot": Cents;
+    "paymentFixedFeeSnapshot": Cents;
     "paymentGatewayRateSnapshot": BasisPoints;
     "anticipationFeeSnapshot": Cents;
     "salesChannelSnapshot"?: SalesChannelSnapshot | null;
@@ -433,6 +437,22 @@ export enum OrderStatus {
     OrderStatusCompleted = "completed",
     OrderStatusCanceled = "canceled",
 };
+
+/**
+ * PaymentMethod é uma forma de pagamento configurável pelo usuário (Pix,
+ * Dinheiro, Cartão…). Suas taxas entram no total do pedido além das taxas do
+ * canal/marketplace.
+ */
+export interface PaymentMethod {
+    "id": number;
+    "name": string;
+    "fixedFeePerOrder": Cents;
+    "paymentGatewayRate": BasisPoints;
+    "anticipationFee": Cents;
+    "isDefault": boolean;
+    "createdAt": string;
+    "updatedAt": string;
+}
 
 /**
  * PricingSnapshot reúne os parâmetros fiscais e comerciais de um produto.
@@ -711,21 +731,15 @@ export interface ReverseResult {
 }
 
 /**
- * SalesChannel é um canal comercial usado pelos pedidos. Para MARKETPLACE o
- * cálculo vem do marketplace versionado vinculado; os canais diretos usam os
- * campos de taxa próprios.
+ * SalesChannel é a visão de um canal de venda derivada da configuração:
+ * "Venda direta" (id 0, padrão) ou um marketplace cadastrado (id = marketplace).
  */
 export interface SalesChannel {
     "id": number;
     "name": string;
     "channelType": SalesChannelType;
     "marketplaceId": number;
-    "fixedFeePerOrder": Cents;
-    "paymentGatewayRate": BasisPoints;
-    "anticipationFee": Cents;
     "isDefault": boolean;
-    "createdAt": string;
-    "updatedAt": string;
 }
 
 /**
@@ -738,7 +752,8 @@ export interface SalesChannelSnapshot {
 }
 
 /**
- * SalesChannelType identifica o tipo comercial de um canal de venda.
+ * SalesChannelType identifica a origem comercial de um pedido: venda direta ou
+ * um marketplace configurado. Meios de pagamento são uma entidade separada.
  */
 export enum SalesChannelType {
     /**
@@ -746,9 +761,8 @@ export enum SalesChannelType {
      */
     $zero = "",
 
+    SalesChannelDirect = "DIRECT",
     SalesChannelMarketplace = "MARKETPLACE",
-    SalesChannelDirectPixCash = "DIRECT_PIX_CASH",
-    SalesChannelDirectCardLink = "DIRECT_CARD_LINK",
 };
 
 /**

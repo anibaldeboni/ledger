@@ -32,6 +32,7 @@ export type {
     MarketplaceWeightTable,
     Order,
     OrderItem,
+    PaymentMethod,
     PricingSnapshot,
     Printer,
     ProductEditor,

@@ -12,13 +12,11 @@ import (
 func orderNow() string { return time.Now().UTC().Format(time.RFC3339) }
 
 const (
-	ErrSalesChannelNameRequired = "O nome do canal de venda é obrigatório."
-	ErrSalesChannelMarketplace  = "Selecione o marketplace do canal de venda."
-	ErrSalesChannelKind         = "Tipo de canal de venda inválido."
-	ErrSalesChannelRates        = "As taxas do canal de venda não podem ser negativas."
-	ErrSalesChannelRateTooHigh  = "A taxa do canal de venda deve ficar entre 0% e 100%."
-	ErrSalesChannelInUse        = "Não é possível excluir este canal porque ele está vinculado a um pedido."
-	ErrOrderProductLinked       = "Não é possível excluir este produto porque ele está vinculado a um pedido."
+	ErrPaymentMethodNameRequired = "O nome do meio de pagamento é obrigatório."
+	ErrPaymentMethodRates        = "As taxas do meio de pagamento não podem ser negativas."
+	ErrPaymentMethodRateTooHigh  = "A taxa do meio de pagamento deve ficar entre 0% e 100%."
+	ErrPaymentMethodInUse        = "Não é possível excluir este meio de pagamento porque ele está vinculado a um pedido."
+	ErrOrderProductLinked        = "Não é possível excluir este produto porque ele está vinculado a um pedido."
 )
 
 const clientSelectColumns = `
@@ -27,6 +25,13 @@ const clientSelectColumns = `
 
 type rowScanner interface {
 	Scan(dest ...any) error
+}
+
+func nullableID(id int64) any {
+	if id == 0 {
+		return nil
+	}
+	return id
 }
 
 func scanClient(row rowScanner) (domain.Client, error) {

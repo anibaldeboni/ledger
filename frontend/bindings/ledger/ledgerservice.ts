@@ -91,6 +91,10 @@ export function DeleteOrder(id: number): $CancellablePromise<void> {
     return $Call.ByID(3760331477, id);
 }
 
+export function DeletePaymentMethod(id: number): $CancellablePromise<void> {
+    return $Call.ByID(249697422, id);
+}
+
 export function DeletePrinter(id: number): $CancellablePromise<void> {
     return $Call.ByID(108845925, id);
 }
@@ -105,10 +109,6 @@ export function DeleteProductionColumn(id: number): $CancellablePromise<void> {
 
 export function DeleteProductionOrder(id: number): $CancellablePromise<void> {
     return $Call.ByID(2215982908, id);
-}
-
-export function DeleteSalesChannel(id: number): $CancellablePromise<void> {
-    return $Call.ByID(1498600472, id);
 }
 
 export function DeleteTariff(id: number): $CancellablePromise<void> {
@@ -135,6 +135,10 @@ export function GetClient(id: number): $CancellablePromise<domain$0.Client> {
     return $Call.ByID(3226978851, id);
 }
 
+export function GetDefaultPaymentMethod(): $CancellablePromise<domain$0.PaymentMethod> {
+    return $Call.ByID(262854904);
+}
+
 export function GetDefaultSalesChannel(): $CancellablePromise<domain$0.SalesChannel> {
     return $Call.ByID(801593722);
 }
@@ -158,12 +162,12 @@ export function GetOrder(id: number): $CancellablePromise<domain$0.Order> {
     return $Call.ByID(274233356, id);
 }
 
-export function GetProduct(id: number): $CancellablePromise<domain$0.ProductEditor> {
-    return $Call.ByID(1431151627, id);
+export function GetPaymentMethod(id: number): $CancellablePromise<domain$0.PaymentMethod> {
+    return $Call.ByID(11261863, id);
 }
 
-export function GetSalesChannel(id: number): $CancellablePromise<domain$0.SalesChannel> {
-    return $Call.ByID(3708059607, id);
+export function GetProduct(id: number): $CancellablePromise<domain$0.ProductEditor> {
+    return $Call.ByID(1431151627, id);
 }
 
 export function GetSpoolmanURL(): $CancellablePromise<string> {
@@ -208,6 +212,10 @@ export function ListMarketplaces(): $CancellablePromise<domain$0.Marketplace[] |
 
 export function ListOrders(): $CancellablePromise<domain$0.Order[] | null> {
     return $Call.ByID(1973445601);
+}
+
+export function ListPaymentMethods(): $CancellablePromise<domain$0.PaymentMethod[] | null> {
+    return $Call.ByID(485035104);
 }
 
 export function ListPrinters(): $CancellablePromise<domain$0.Printer[] | null> {
@@ -301,6 +309,10 @@ export function SaveOrder(order: domain$0.Order): $CancellablePromise<domain$0.O
     return $Call.ByID(2828380663, order);
 }
 
+export function SavePaymentMethod(method: domain$0.PaymentMethod): $CancellablePromise<domain$0.PaymentMethod> {
+    return $Call.ByID(2954809524, method);
+}
+
 export function SavePrinter(p: domain$0.Printer): $CancellablePromise<domain$0.Printer> {
     return $Call.ByID(1997871711, p);
 }
@@ -311,10 +323,6 @@ export function SaveProduct(form: domain$0.ProductEditor): $CancellablePromise<d
 
 export function SaveProductionColumn(column: domain$0.ProductionColumn): $CancellablePromise<domain$0.ProductionColumn> {
     return $Call.ByID(359791368, column);
-}
-
-export function SaveSalesChannel(channel: domain$0.SalesChannel): $CancellablePromise<domain$0.SalesChannel> {
-    return $Call.ByID(2007257286, channel);
 }
 
 export function SaveTariff(t: domain$0.Tariff): $CancellablePromise<domain$0.Tariff> {

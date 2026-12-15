@@ -14,23 +14,31 @@ import (
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 )
 
-const (
-	ordersMigrationName   = "000013_orders_clients_sales_channels.up.sql"
-	ordersMigrationPrefix = "000013_orders_clients_sales_channels."
-)
+const ordersMigrationName = "000013_orders_clients_sales_channels.up.sql"
+
+var preOrdersSkipPrefixes = []string{
+	"000013_orders_clients_sales_channels.",
+	"000014_payment_methods_and_channels.",
+}
 
 //go:embed migrations/*.sql
 var migrationFiles embed.FS
 
-// withoutMigration hides one migration file while the schema up to the
+// withoutMigration hides order-related migrations while the schema up to the
 // previous version is applied before the legacy channel table is preserved.
 type withoutMigration struct {
-	base       fs.FS
-	skipPrefix string
+	base         fs.FS
+	skipPrefixes []string
 }
 
 func (f withoutMigration) skipped(name string) bool {
-	return name == "migrations/"+f.skipPrefix || strings.HasPrefix(name, "migrations/"+f.skipPrefix)
+	for _, prefix := range f.skipPrefixes {
+		full := "migrations/" + prefix
+		if name == full || strings.HasPrefix(name, full) {
+			return true
+		}
+	}
+	return false
 }
 
 func (f withoutMigration) Open(name string) (fs.File, error) {
@@ -54,7 +62,7 @@ func (f withoutMigration) ReadDir(name string) ([]fs.DirEntry, error) {
 	}
 	out := make([]fs.DirEntry, 0, len(entries))
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), f.skipPrefix) {
+		if f.skipped("migrations/" + entry.Name()) {
 			continue
 		}
 		out = append(out, entry)

@@ -270,19 +270,26 @@ func TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable(t *testing.T)
 	if legacyTable {
 		t.Fatal("legacy_sales_channels was not dropped")
 	}
-	hasNewTable, err := tableExists(s.db, "sales_channels")
+	removedSalesChannels, err := tableExists(s.db, "sales_channels")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !hasNewTable {
-		t.Fatal("new sales_channels table was not created")
+	if removedSalesChannels {
+		t.Fatal("sales_channels table should be removed by migration 000014")
 	}
-	legacyColumn, err := tableHasColumn(s.db, "sales_channels", "commission_percent")
+	hasPaymentMethods, err := tableExists(s.db, "payment_methods")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if legacyColumn {
-		t.Fatal("sales_channels still has the legacy shape")
+	if !hasPaymentMethods {
+		t.Fatal("payment_methods table was not created")
+	}
+	var methodCount int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM payment_methods`).Scan(&methodCount); err != nil {
+		t.Fatal(err)
+	}
+	if methodCount != 3 {
+		t.Fatalf("seeded payment methods = %d, want 3", methodCount)
 	}
 	var marker string
 	if err := s.db.QueryRow(`SELECT value FROM schema_meta WHERE key = ?`, legacyMarketplaceMigrationKey).Scan(&marker); err != nil {

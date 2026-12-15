@@ -1,28 +1,24 @@
 package domain
 
-// SalesChannelType identifica o tipo comercial de um canal de venda.
+// SalesChannelType identifica a origem comercial de um pedido: venda direta ou
+// um marketplace configurado. Meios de pagamento são uma entidade separada.
 type SalesChannelType string
 
 const (
-	SalesChannelMarketplace    SalesChannelType = "MARKETPLACE"
-	SalesChannelDirectPixCash  SalesChannelType = "DIRECT_PIX_CASH"
-	SalesChannelDirectCardLink SalesChannelType = "DIRECT_CARD_LINK"
+	SalesChannelDirect      SalesChannelType = "DIRECT"
+	SalesChannelMarketplace SalesChannelType = "MARKETPLACE"
 )
 
-// SalesChannel é um canal comercial usado pelos pedidos. Para MARKETPLACE o
-// cálculo vem do marketplace versionado vinculado; os canais diretos usam os
-// campos de taxa próprios.
+const SalesChannelDirectName = "Venda direta"
+
+// SalesChannel é a visão de um canal de venda derivada da configuração:
+// "Venda direta" (id 0, padrão) ou um marketplace cadastrado (id = marketplace).
 type SalesChannel struct {
-	ID                 int64            `json:"id"`
-	Name               string           `json:"name"`
-	ChannelType        SalesChannelType `json:"channelType"`
-	MarketplaceID      int64            `json:"marketplaceId"`
-	FixedFeePerOrder   Cents            `json:"fixedFeePerOrder"`
-	PaymentGatewayRate BasisPoints      `json:"paymentGatewayRate"`
-	AnticipationFee    Cents            `json:"anticipationFee"`
-	IsDefault          bool             `json:"isDefault"`
-	CreatedAt          string           `json:"createdAt"`
-	UpdatedAt          string           `json:"updatedAt"`
+	ID            int64            `json:"id"`
+	Name          string           `json:"name"`
+	ChannelType   SalesChannelType `json:"channelType"`
+	MarketplaceID int64            `json:"marketplaceId"`
+	IsDefault     bool             `json:"isDefault"`
 }
 
 // SalesChannelSnapshot congela o canal e, quando aplicável, o marketplace e as

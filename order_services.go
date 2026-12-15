@@ -37,23 +37,33 @@ func (s *LedgerService) ListSalesChannels() ([]domain.SalesChannel, error) {
 	return s.store.ListSalesChannels()
 }
 
-func (s *LedgerService) GetSalesChannel(id int64) (domain.SalesChannel, error) {
-	return s.store.GetSalesChannel(id)
-}
-
 func (s *LedgerService) GetDefaultSalesChannel() (domain.SalesChannel, error) {
 	return s.store.GetDefaultSalesChannel()
 }
 
-func (s *LedgerService) SaveSalesChannel(channel domain.SalesChannel) (domain.SalesChannel, error) {
-	if err := s.store.SaveSalesChannel(&channel); err != nil {
-		return domain.SalesChannel{}, err
-	}
-	return channel, nil
+// --- Meios de pagamento -----------------------------------------------------
+
+func (s *LedgerService) ListPaymentMethods() ([]domain.PaymentMethod, error) {
+	return s.store.ListPaymentMethods()
 }
 
-func (s *LedgerService) DeleteSalesChannel(id int64) error {
-	return s.store.DeleteSalesChannel(id)
+func (s *LedgerService) GetPaymentMethod(id int64) (domain.PaymentMethod, error) {
+	return s.store.GetPaymentMethod(id)
+}
+
+func (s *LedgerService) GetDefaultPaymentMethod() (domain.PaymentMethod, error) {
+	return s.store.GetDefaultPaymentMethod()
+}
+
+func (s *LedgerService) SavePaymentMethod(method domain.PaymentMethod) (domain.PaymentMethod, error) {
+	if err := s.store.SavePaymentMethod(&method); err != nil {
+		return domain.PaymentMethod{}, err
+	}
+	return method, nil
+}
+
+func (s *LedgerService) DeletePaymentMethod(id int64) error {
+	return s.store.DeletePaymentMethod(id)
 }
 
 // --- Pedidos ----------------------------------------------------------------
