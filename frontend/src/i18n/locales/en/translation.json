@@ -893,7 +893,7 @@
     "items": {
       "product": "Product",
       "quantity": "Quantity",
-      "unitPrice": "Unit price (R$)",
+      "unitPrice": "Unit price",
       "subtotal": "Subtotal",
       "add": "Add item",
       "remove": "Remove item {{index}}",
