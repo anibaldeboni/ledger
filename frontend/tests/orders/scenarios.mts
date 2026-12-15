@@ -20,6 +20,9 @@ import {
   itemsSubtotal,
   netMarginBasisPoints,
   parseQuantity,
+  parseSalesChannelValue,
+  paymentMethodFees,
+  salesChannelValue,
   unfinishedTicketsForSalesOrder,
 } from "../../src/lib/orders.ts";
 
@@ -68,8 +71,32 @@ assert.equal(effectiveDiscountAmount(10000, "percent", 999, 1000), 1000, "percen
 assert.equal(effectiveDiscountAmount(10000, "amount", 999, 1000), 999, "amount mode keeps the entered cents");
 assert.equal(netMarginBasisPoints(2500, 10000), 2500, "net margin derives from net profit and customer total");
 assert.equal(netMarginBasisPoints(100, 0), null, "margin is omitted when total paid is zero");
-assert.equal(channelFeesExcludingSubsidy(1200, 200), 1000, "channel fee breakdown separates the subsidy");
-assert.equal(channelFeesExcludingSubsidy(100, 200), 0, "channel fee breakdown never goes negative");
+assert.equal(
+  paymentMethodFees(10000, 300, 1000, 50),
+  1350,
+  "payment method fees add fixed fee, gateway rate and anticipation",
+);
+assert.equal(paymentMethodFees(0, 300, 1000, 50), 350, "payment method fees handle a zero fee base");
+assert.equal(
+  channelFeesExcludingSubsidy(1200, 200, 300),
+  700,
+  "channel fee breakdown separates subsidy and payment method fees",
+);
+assert.equal(channelFeesExcludingSubsidy(100, 200, 300), 0, "channel fee breakdown never goes negative");
+assert.equal(salesChannelValue("DIRECT", 0), "DIRECT");
+assert.equal(salesChannelValue("MARKETPLACE", 7), "MARKETPLACE:7");
+assert.deepEqual(parseSalesChannelValue("MARKETPLACE:7"), {
+  salesChannelType: "MARKETPLACE",
+  marketplaceId: 7,
+});
+assert.deepEqual(parseSalesChannelValue("DIRECT"), {
+  salesChannelType: "DIRECT",
+  marketplaceId: 0,
+});
+assert.deepEqual(parseSalesChannelValue("bad"), {
+  salesChannelType: "DIRECT",
+  marketplaceId: 0,
+});
 assert.equal(asOrderStatus("confirmed"), "confirmed");
 assert.equal(asOrderStatus("unexpected"), "draft");
 assert.match(formatOrderDate("2026-12-15", "pt-BR"), /15\/12\/2026/);
@@ -83,7 +110,10 @@ const makeOrder = (overrides = {}) => ({
   clientDocument: "12345678900",
   clientPhone: "11999990000",
   clientAddressSnapshot: emptyClientAddress(),
-  salesChannelId: 1,
+  salesChannelType: "DIRECT",
+  marketplaceId: 0,
+  paymentMethodId: 1,
+  paymentMethodName: "Pix",
   itemsSubtotal: 0,
   discountAmount: 0,
   customerShippingPaid: 0,
@@ -97,6 +127,7 @@ const makeOrder = (overrides = {}) => ({
   netProfit: 0,
   commissionRateSnapshot: 0,
   fixedFeeSnapshot: 0,
+  paymentFixedFeeSnapshot: 0,
   paymentGatewayRateSnapshot: 0,
   anticipationFeeSnapshot: 0,
   notes: "",
@@ -202,7 +233,7 @@ const [
   orderClientPicker,
   orderCancelDialog,
   orderSummaryCard,
-  settingsChannels,
+  settingsPaymentMethods,
   productForm,
   productionLane,
   appSource,
@@ -214,7 +245,7 @@ const [
   readFile(new URL("../../src/pages/OrderClientPicker.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/OrderCancelDialog.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/OrderSummaryCard.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../../src/pages/SettingsSalesChannels.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/SettingsPaymentMethods.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/ProductForm.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/ProductionLane.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/App.tsx", import.meta.url), "utf8"),
@@ -227,7 +258,7 @@ for (const [name, source] of [
   ["OrderForm", orderForm],
   ["OrderClientPicker", orderClientPicker],
   ["OrderCancelDialog", orderCancelDialog],
-  ["SettingsSalesChannels", settingsChannels],
+  ["SettingsPaymentMethods", settingsPaymentMethods],
   ["OrderItemsEditor", await readFile(new URL("../../src/pages/OrderItemsEditor.tsx", import.meta.url), "utf8")],
   ["lib/orders", await readFile(new URL("../../src/lib/orders.ts", import.meta.url), "utf8")],
   ["lib/clients", await readFile(new URL("../../src/lib/clients.ts", import.meta.url), "utf8")],
@@ -261,7 +292,13 @@ assert.match(orderForm, /LedgerService\.RevertOrderToDraft\(/);
 assert.match(orderForm, /LedgerService\.CancelOrder\(/);
 assert.match(orderForm, /LedgerService\.CompleteOrder\(/);
 assert.match(orderForm, /LedgerService\.SearchClients\(query,\s*15\)/);
-assert.match(orderForm, /GetDefaultSalesChannel\(\)/);
+assert.match(orderForm, /LedgerService\.ListSalesChannels\(\)/);
+assert.match(orderForm, /LedgerService\.ListPaymentMethods\(\)/);
+assert.match(orderForm, /LedgerService\.GetDefaultPaymentMethod\(\)/);
+assert.match(orderForm, /orders\.channel\.paymentMethodLabel/);
+assert.match(orderForm, /paymentMethodId/);
+assert.match(orderForm, /salesChannelType/);
+assert.doesNotMatch(orderForm, /salesChannelId/);
 assert.match(orderForm, /LedgerService\.MoveProductionTicket\(/);
 assert.match(orderForm, /LedgerService\.SaveClient\(/);
 assert.match(orderForm, /resolveClientId\(/);
@@ -281,6 +318,8 @@ assert.match(orderForm, /orders\.items\.discountAllocated/);
 assert.match(orderForm, /orders\.items\.productionCost/);
 assert.match(orderSummaryCard, /orders\.summary\.itemsSubtotal/);
 assert.match(orderSummaryCard, /orders\.summary\.channelFees/);
+assert.match(orderSummaryCard, /orders\.summary\.paymentFees/);
+assert.match(orderSummaryCard, /paymentMethodFees\(/);
 assert.match(orderSummaryCard, /orders\.summary\.margin/);
 assert.match(orderSummaryCard, /orders\.summary\.netProfit/);
 
@@ -300,14 +339,13 @@ assert.match(orderCancelDialog, /orders\.cancelDialog\.productionAction/);
 assert.match(orderCancelDialog, /orders\.cancelDialog\.actionKeep/);
 assert.match(orderCancelDialog, /orders\.cancelDialog\.actionCancel/);
 
-assert.match(settingsChannels, /LedgerService\.SaveSalesChannel\(/);
-assert.match(settingsChannels, /LedgerService\.DeleteSalesChannel\(/);
-assert.match(settingsChannels, /isDefault/);
-assert.match(settingsChannels, /marketplaceEngineHint/);
-assert.match(settingsChannels, /directEngineHint/);
-assert.match(settingsChannels, /paymentGatewayRate/);
-assert.match(settingsChannels, /fixedFeePerOrder/);
-assert.match(settingsChannels, /anticipationFee/);
+assert.match(settingsPaymentMethods, /LedgerService\.SavePaymentMethod\(/);
+assert.match(settingsPaymentMethods, /LedgerService\.DeletePaymentMethod\(/);
+assert.match(settingsPaymentMethods, /isDefault/);
+assert.match(settingsPaymentMethods, /paymentGatewayRate/);
+assert.match(settingsPaymentMethods, /fixedFeePerOrder/);
+assert.match(settingsPaymentMethods, /anticipationFee/);
+assert.doesNotMatch(settingsPaymentMethods, /channelType|marketplaceEngineHint/);
 
 assert.match(appSource, /nav\.orders/);
 assert.match(appSource, /nav\.clients/);
@@ -317,12 +355,11 @@ assert.match(appSource, /<Clients/);
 assert.match(productForm, /LedgerService\.ListSalesChannels\(\)/);
 assert.match(productForm, /LedgerService\.GetDefaultSalesChannel\(\)/);
 assert.match(productForm, /selectSalesChannel/);
-assert.match(productForm, /directChannelFeeSummary/);
+assert.doesNotMatch(productForm, /directChannelFeeSummary/);
 assert.match(productForm, /LedgerService\.CalculateProduct\(/);
 assert.match(productForm, /LedgerService\.GetMarketplaceSnapshot\(/);
 assert.match(productForm, /productForm\.fields\.salesChannel/);
-assert.match(productForm, /productForm\.channel\.fixedFee/);
-assert.match(productForm, /productForm\.channel\.gatewayRate/);
+assert.match(productForm, /productForm\.channel\.simulationHint/);
 
 assert.match(productionLane, /order\.salesOrderCode/);
 assert.match(productionLane, /order\.salesOrderId/);
@@ -358,10 +395,13 @@ for (const [locale, catalog] of Object.entries(catalogs)) {
   );
   assert.ok(catalog.orders.errors.revertProductionStarted, `${locale} has the revert block message`);
   assert.ok(catalog.orders.cancelDialog.moveTickets_one, `${locale} has the cancel ticket move option`);
-  assert.ok(catalog.settings.channels.marketplaceEngineHint, `${locale} explains the marketplace engine`);
-  assert.ok(catalog.settings.channels.isDefault, `${locale} has the default channel label`);
+  assert.ok(catalog.orders.channel.paymentMethodLabel, `${locale} has the payment method label`);
+  assert.ok(catalog.orders.summary.paymentFees, `${locale} has the payment method fee summary row`);
+  assert.ok(catalog.orders.errors.paymentMethodRequired, `${locale} has the payment method required error`);
+  assert.ok(catalog.settings.paymentMethods.title, `${locale} has the payment methods settings title`);
+  assert.ok(catalog.settings.paymentMethods.isDefault, `${locale} has the default payment method label`);
+  assert.ok(catalog.settings.hub.paymentMethodsNone, `${locale} has the payment methods hub summary`);
   assert.ok(catalog.productForm.fields.salesChannel, `${locale} has the simulation channel label`);
-  assert.ok(catalog.productForm.channel.noFees, `${locale} has the direct channel fee label`);
   assert.ok(catalog.production.salesOrderRef, `${locale} has the lane sales order reference`);
   assert.ok(catalog.production.ticketSalesOrderRef, `${locale} has the ticket sales order reference`);
 }
@@ -379,4 +419,4 @@ assert.equal(catalogs["pt-BR"].production.order, "Ordem de produção", "product
 assert.equal(catalogs.en.production.order, "Production order", "English production UI uses Production order");
 assert.equal(catalogs.es.production.order, "Orden de producción", "Spanish production UI uses Orden de producción");
 
-console.log("Orders, clients and sales channels frontend scenarios passed");
+console.log("Orders, clients, payment methods and sales channels frontend scenarios passed");
