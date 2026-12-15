@@ -1,6 +1,6 @@
 # Commercial orders, clients and typed sales channels (stage 1)
 
-Status: accepted (backend/domain/SQLite).
+Status: accepted (backend/domain/SQLite); sales-channel types superseded by ADR 0010.
 
 ## Context
 

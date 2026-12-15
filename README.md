@@ -35,7 +35,7 @@ cd frontend && npm run test:i18n
 
 Abra **Pedidos** na navegação para listar e filtrar pedidos comerciais (`PED-0001`) por status, cliente/código e período. O formulário calcula os valores ao vivo no rascunho (desconto em reais ou percentual, frete, subsídio, impostos por item e taxas do canal) e congela os snapshots ao confirmar. Pedidos confirmados podem ser estornados para rascunho enquanto a produção ainda estiver na etapa de entrada, concluídos manualmente ou cancelados com escolha da ação na ordem de produção e opção de mover tickets não concluídos para uma etapa que conta como cancelado.
 
-**Clientes** cadastra nome, CPF, telefone, endereço estruturado opcional e observações, com normalização de dígitos, exibição formatada e aviso de CPF duplicado. Em **Configurações → Canais de venda**, configure canais `MARKETPLACE` vinculados ao motor versionado do marketplace e canais diretos (`Pix / Dinheiro`, `Cartão / Link`) com taxas próprias, além do canal padrão usado como sugestão nos pedidos e na calculadora unitária.
+**Clientes** cadastra nome, CPF, telefone, endereço estruturado opcional e observações, com normalização de dígitos, exibição formatada e aviso de CPF duplicado. O canal de venda é sempre **Venda direta** ou um marketplace cadastrado em **Configurações → Marketplaces**. Em **Configurações → Meios de pagamento**, cadastre formas como Pix, Dinheiro e Cartão com taxa fixa por pedido, taxa do meio de pagamento (%) e antecipação, além do meio padrão; essas taxas entram no total do pedido somadas às taxas do canal/marketplace.
 
 ## Ordens de produção
 
