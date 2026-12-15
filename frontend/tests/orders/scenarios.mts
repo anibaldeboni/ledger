@@ -97,8 +97,13 @@ const manyProducts = Array.from({ length: 60 }, (_, index) => ({
 }));
 assert.equal(
   filterOrderProducts(manyProducts, "").length,
+  60,
+  "product picker lists every product when unfiltered",
+);
+assert.equal(
+  filterOrderProducts(manyProducts, "", 50).length,
   50,
-  "product picker caps rendered options for large catalogs",
+  "product picker supports an optional list cap",
 );
 assert.equal(discountAmountFromPercent(10000, 1000), 1000, "10% discount uses basis-point math");
 assert.equal(discountPercentFromAmount(10000, 1000), 1000, "discount amount converts to basis points");
@@ -387,10 +392,14 @@ assert.match(orderItemsEditor, /<OrderProductPicker/);
 assert.doesNotMatch(orderItemsEditor, /NativeSelect/);
 assert.match(orderProductPicker, /role="combobox"/);
 assert.match(orderProductPicker, /role="listbox"/);
+assert.match(orderProductPicker, /<Popover/);
+assert.match(orderProductPicker, /<PopoverContent/);
 assert.match(orderProductPicker, /filterOrderProducts\(/);
 assert.match(orderProductPicker, /orders\.items\.productSearchPlaceholder/);
 assert.match(orderProductPicker, /orders\.items\.noProductsFound/);
 assert.match(orderProductPicker, /onChange=\{/);
+assert.match(orderProductPicker, /onFocus=/);
+assert.match(orderProductPicker, /ChevronDown/);
 assert.match(orderCancelDialog, /unfinishedTicketsForSalesOrder\(/);
 assert.match(orderCancelDialog, /cancellableStages\(/);
 assert.match(orderCancelDialog, /MoveProductionTicket|unfinishedTicketsForSalesOrder/);

@@ -164,11 +164,11 @@ export type OrderListFilters = {
   to?: string;
 };
 
-/** Filters products by name (accent/case-insensitive), capped for the picker list. */
+/** Filters products by name (accent/case-insensitive), with an optional list cap. */
 export function filterOrderProducts<T extends { name: string }>(
   products: T[],
   query: string,
-  limit = 50,
+  limit = 0,
 ): T[] {
   const needle = normalizeText(query.trim());
   const matches = needle
