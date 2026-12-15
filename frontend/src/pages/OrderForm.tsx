@@ -10,7 +10,6 @@ import {
   type ProductSummary,
   type SalesChannel,
 } from "../../bindings/ledger/internal/domain/models";
-import { ClientFormDialog } from "../components/client-form-dialog";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
@@ -42,7 +41,12 @@ import {
   TableRow,
 } from "../components/ui/table";
 import { Textarea } from "../components/ui/textarea";
-import { formatAddress, formatDocument, formatPhone } from "../lib/clients";
+import {
+  emptyClientAddress,
+  formatAddress,
+  formatDocument,
+  formatPhone,
+} from "../lib/clients";
 import { brl, pct } from "../lib/format";
 import type { BasisPoints, Cents } from "../lib/money";
 import {
@@ -70,6 +74,14 @@ import {
 import { OrderCancelDialog, type CancelOrderMove } from "./OrderCancelDialog";
 import { OrderItemsEditor, type OrderItemForm } from "./OrderItemsEditor";
 import { OrderSummaryCard } from "./OrderSummaryCard";
+
+function normalizeClientName(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
 
 function localizedOrderError(t: (key: string) => string, e: unknown): string {
   const message = errText(e);
@@ -132,13 +144,9 @@ export default function OrderForm({
   const marketplaceById = new Map(marketplaces.map((item) => [item.id, item]));
 
   const [order, setOrder] = useState<Order | null>(null);
-  const [clientMode, setClientMode] = useState<"registered" | "quick">("registered");
   const [clientId, setClientId] = useState(0);
-  const [clientQuery, setClientQuery] = useState("");
+  const [clientName, setClientName] = useState("");
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
-  const [quickName, setQuickName] = useState("");
-  const [clientDialogOpen, setClientDialogOpen] = useState(false);
-  const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [salesChannelId, setSalesChannelId] = useState(0);
   const [items, setItems] = useState<OrderItemForm[]>([]);
   const [discountMode, setDiscountMode] = useState<"amount" | "percent">("amount");
@@ -163,11 +171,9 @@ export default function OrderForm({
 
   const hydrateFromOrder = useCallback((loaded: Order) => {
     setOrder(loaded);
-    setClientMode(loaded.clientId > 0 ? "registered" : "quick");
     setClientId(loaded.clientId || 0);
-    setClientQuery(loaded.clientId > 0 ? loaded.clientName : "");
+    setClientName(loaded.clientName || "");
     setSelectedClient(null);
-    setQuickName(loaded.clientId > 0 ? "" : loaded.clientName || "");
     setSalesChannelId(loaded.salesChannelId || 0);
     const loadedItems = loaded.items ?? [];
     setItems(
@@ -227,12 +233,8 @@ export default function OrderForm({
     discountAmount,
     discountPercent,
   );
-  const resolvedClientName =
-    clientMode === "quick"
-      ? quickName.trim()
-      : (selectedClient?.name ??
-        (order?.clientId === clientId ? order.clientName : clientQuery.trim()));
-  const hasClient = clientMode === "quick" ? quickName.trim().length > 0 : clientId > 0;
+  const resolvedClientName = clientName.trim();
+  const hasClient = resolvedClientName.length > 0;
   const itemsReady =
     items.length > 0 &&
     items.every(
@@ -264,30 +266,16 @@ export default function OrderForm({
     [],
   );
 
-  function buildPayload(): Order {
+  function buildPayload(resolvedClientId?: number): Order {
     return {
       id: order?.id ?? 0,
       code: order?.code ?? "",
       status: OrderStatus.OrderStatusDraft,
-      clientId: clientMode === "registered" ? clientId : 0,
+      clientId: resolvedClientId ?? clientId,
       clientName: resolvedClientName,
-      clientDocument:
-        clientMode === "registered"
-          ? (selectedClient?.document ?? order?.clientDocument ?? "")
-          : "",
-      clientPhone:
-        clientMode === "registered"
-          ? (selectedClient?.phone ?? order?.clientPhone ?? "")
-          : "",
-      clientAddressSnapshot: {
-        zipCode: "",
-        street: "",
-        number: "",
-        complement: "",
-        neighborhood: "",
-        city: "",
-        state: "",
-      },
+      clientDocument: selectedClient?.document ?? "",
+      clientPhone: selectedClient?.phone ?? "",
+      clientAddressSnapshot: emptyClientAddress(),
       salesChannelId,
       itemsSubtotal: 0,
       discountAmount: discount,
@@ -364,11 +352,9 @@ export default function OrderForm({
   }, [
     readOnly,
     calcReady,
-    clientMode,
     clientId,
-    quickName,
+    clientName,
     selectedClient,
-    clientQuery,
     salesChannelId,
     items,
     discountMode,
@@ -378,8 +364,6 @@ export default function OrderForm({
     shippingCostPaidBySeller,
     subsidyOverride,
     sellerShippingSubsidy,
-    order?.clientDocument,
-    order?.clientPhone,
   ]);
 
   function addItem() {
@@ -418,40 +402,46 @@ export default function OrderForm({
     setDiscountMode(next);
   }
 
-  function openNewClient() {
-    setEditingClient(null);
-    setClientDialogOpen(true);
-  }
-
-  async function openEditClient() {
-    if (clientId <= 0) return;
-    if (selectedClient?.id === clientId) {
-      setEditingClient(selectedClient);
-      setClientDialogOpen(true);
-      return;
+  async function resolveClientId(): Promise<number> {
+    const name = resolvedClientName;
+    if (!name) throw new Error(t("orders.errors.clientRequired"));
+    if (
+      clientId > 0 &&
+      selectedClient?.id === clientId &&
+      normalizeClientName(selectedClient.name) === normalizeClientName(name)
+    ) {
+      return clientId;
     }
-    try {
-      const loaded = await LedgerService.GetClient(clientId);
-      setEditingClient(loaded);
-      setClientDialogOpen(true);
-    } catch (e) {
-      setActionError(localizedOrderError(t, e));
+    if (
+      clientId > 0 &&
+      !selectedClient &&
+      order?.clientId === clientId &&
+      normalizeClientName(order.clientName) === normalizeClientName(name)
+    ) {
+      return clientId;
     }
-  }
-
-  function handleClientSaved(saved: Client) {
-    setSelectedClient(saved);
-    setClientId(saved.id);
-    setClientMode("registered");
-    setClientQuery(saved.name);
-    setQuickName("");
-  }
-
-  function changeClientMode(mode: "registered" | "quick") {
-    setClientMode(mode);
-    if (mode === "quick" && !quickName.trim()) {
-      setQuickName(t("orders.client.quickNamePlaceholder"));
+    const found = (await LedgerService.SearchClients(name, 15)) ?? [];
+    const exact = found.find(
+      (client) => normalizeClientName(client.name) === normalizeClientName(name),
+    );
+    if (exact) {
+      setClientId(exact.id);
+      setSelectedClient(exact);
+      return exact.id;
     }
+    const created = await LedgerService.SaveClient({
+      id: 0,
+      name,
+      document: "",
+      phone: "",
+      address: emptyClientAddress(),
+      notes: "",
+      createdAt: "",
+      updatedAt: "",
+    });
+    setClientId(created.id);
+    setSelectedClient(created);
+    return created.id;
   }
 
   async function saveDraft(): Promise<Order | undefined> {
@@ -459,7 +449,8 @@ export default function OrderForm({
       clearActionError();
       clearCalcError();
       try {
-        const result = await LedgerService.SaveOrder(buildPayload());
+        const resolvedClientId = await resolveClientId();
+        const result = await LedgerService.SaveOrder(buildPayload(resolvedClientId));
         setOrder(result);
         setCalcResult(result);
         setStatusMessage(t("orders.savedDraft"));
@@ -477,7 +468,8 @@ export default function OrderForm({
       clearActionError();
       clearCalcError();
       try {
-        const saved = await LedgerService.SaveOrder(buildPayload());
+        const resolvedClientId = await resolveClientId();
+        const saved = await LedgerService.SaveOrder(buildPayload(resolvedClientId));
         const confirmed = await LedgerService.ConfirmOrder(saved.id);
         setOrder(confirmed);
         setCalcResult(confirmed);
@@ -670,37 +662,18 @@ export default function OrderForm({
                 </dl>
               ) : (
                 <OrderClientPicker
-                  mode={clientMode}
-                  onModeChange={changeClientMode}
                   disabled={busy}
-                  clientId={clientId}
-                  clientQuery={clientQuery}
-                  onQueryChange={setClientQuery}
-                  onClearClient={() => {
-                    setSelectedClient(null);
+                  clientName={clientName}
+                  onNameChange={(value) => {
+                    setClientName(value);
                     setClientId(0);
-                    setClientQuery("");
+                    setSelectedClient(null);
                   }}
                   onSelectClient={(client) => {
                     setSelectedClient(client);
                     setClientId(client.id);
-                    setClientQuery(client.name);
+                    setClientName(client.name);
                   }}
-                  selectedClient={selectedClient}
-                  snapshot={
-                    order
-                      ? {
-                          name: order.clientName,
-                          document: order.clientDocument,
-                          phone: order.clientPhone,
-                          address: order.clientAddressSnapshot,
-                        }
-                      : null
-                  }
-                  quickName={quickName}
-                  onQuickNameChange={setQuickName}
-                  onNewClient={openNewClient}
-                  onEditClient={() => void openEditClient()}
                   searchClients={searchClients}
                 />
               )}
@@ -1062,13 +1035,6 @@ export default function OrderForm({
           </Card>
         </aside>
       </div>
-
-      <ClientFormDialog
-        open={clientDialogOpen}
-        client={editingClient}
-        onClose={() => setClientDialogOpen(false)}
-        onSaved={handleClientSaved}
-      />
 
       <ConfirmDialog
         open={pendingAction !== null}

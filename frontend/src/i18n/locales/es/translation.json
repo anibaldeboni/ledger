@@ -920,14 +920,14 @@
       "quickNameLabel": "Nombre del cliente",
       "quickNamePlaceholder": "Consumidor final",
       "quickHint": "Venta sin cliente registrado; el nombre queda registrado en el pedido.",
-      "searchLabel": "Buscar cliente",
-      "searchPlaceholder": "Nombre, CPF o teléfono...",
+      "searchLabel": "Nombre del cliente",
+      "searchPlaceholder": "Nombre del cliente...",
       "searching": "Buscando…",
-      "noResults": "No se encontraron clientes.",
+      "noResults": "No se encontró ningún cliente; se creará un cliente nuevo al guardar o confirmar el pedido.",
       "newClient": "+ Registrar nuevo cliente",
       "editClient": "Editar cliente",
       "changeClient": "Cambiar",
-      "searchHint": "Busca por nombre, CPF o teléfono; hasta 15 clientes ordenados por uso más reciente."
+      "searchHint": "Escribe el nombre del cliente. Selecciona una sugerencia o sigue escribiendo: si el cliente no existe, se creará automáticamente al guardar o confirmar el pedido."
     },
     "items": {
       "product": "Producto",

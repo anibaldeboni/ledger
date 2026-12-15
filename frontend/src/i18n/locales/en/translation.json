@@ -920,14 +920,14 @@
       "quickNameLabel": "Client name",
       "quickNamePlaceholder": "Final consumer",
       "quickHint": "Sale without a registered client; the name is recorded on the order.",
-      "searchLabel": "Search clients",
-      "searchPlaceholder": "Name, CPF or phone...",
+      "searchLabel": "Client name",
+      "searchPlaceholder": "Client name...",
       "searching": "Searching…",
-      "noResults": "No clients found.",
+      "noResults": "No client found; a new client will be created when saving or confirming the order.",
       "newClient": "+ Register new client",
       "editClient": "Edit client",
       "changeClient": "Change",
-      "searchHint": "Search by name, CPF or phone; up to 15 clients ordered by most recent use."
+      "searchHint": "Type the client name. Pick a suggestion or keep typing: if the client does not exist, it will be created automatically when saving or confirming the order."
     },
     "items": {
       "product": "Product",

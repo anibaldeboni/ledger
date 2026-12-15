@@ -263,8 +263,14 @@ assert.match(orderForm, /LedgerService\.CompleteOrder\(/);
 assert.match(orderForm, /LedgerService\.SearchClients\(query,\s*15\)/);
 assert.match(orderForm, /GetDefaultSalesChannel\(\)/);
 assert.match(orderForm, /LedgerService\.MoveProductionTicket\(/);
-assert.match(orderForm, /<ClientFormDialog/);
+assert.match(orderForm, /LedgerService\.SaveClient\(/);
+assert.match(orderForm, /resolveClientId\(/);
 assert.match(orderForm, /<OrderCancelDialog/);
+assert.doesNotMatch(orderForm, /<ClientFormDialog/);
+assert.doesNotMatch(
+  orderForm,
+  /clientMode|quickName|orders\.client\.modeRegistered|orders\.client\.modeQuick|orders\.client\.newClient/,
+);
 assert.match(orderForm, /readOnly\s*=\s*status\s*!==\s*"draft"/);
 assert.match(orderForm, /discountAmount/);
 assert.match(orderForm, /discountMode/);
@@ -280,7 +286,10 @@ assert.match(orderSummaryCard, /orders\.summary\.netProfit/);
 
 assert.match(orderClientPicker, /role="combobox"/);
 assert.match(orderClientPicker, /role="listbox"/);
-assert.match(orderClientPicker, /orders\.client\.newClient/);
+assert.doesNotMatch(
+  orderClientPicker,
+  /modeRegistered|modeQuick|newClient|quickName|editClient|changeClient/,
+);
 assert.match(orderClientPicker, /formatDocument/);
 assert.match(orderClientPicker, /formatPhone/);
 assert.match(orderCancelDialog, /unfinishedTicketsForSalesOrder\(/);
@@ -340,6 +349,12 @@ for (const [locale, catalog] of Object.entries(catalogs)) {
   assert.ok(catalog.clients.form.nameRequired, `${locale} has the client name error`);
   assert.ok(catalog.clients.duplicateWarning, `${locale} has the duplicate CPF warning`);
   assert.ok(catalog.orders.form.confirmedBanner, `${locale} has the confirmed read-only banner`);
+  assert.ok(
+    catalog.orders.client.searchHint.includes("automatic") ||
+      catalog.orders.client.searchHint.includes("automáticamente") ||
+      catalog.orders.client.searchHint.includes("automaticamente"),
+    `${locale} explains automatic client creation`,
+  );
   assert.ok(catalog.orders.errors.revertProductionStarted, `${locale} has the revert block message`);
   assert.ok(catalog.orders.cancelDialog.moveTickets_one, `${locale} has the cancel ticket move option`);
   assert.ok(catalog.settings.channels.marketplaceEngineHint, `${locale} explains the marketplace engine`);
