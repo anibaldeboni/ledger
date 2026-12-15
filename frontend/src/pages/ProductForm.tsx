@@ -76,7 +76,7 @@ import type { BasisPoints, Cents } from "../lib/money";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import { isValidPrintDuration } from "../lib/print-time";
 import { fixedCostValue } from "../lib/product-fixed-cost";
-import { ArrowLeft, Calculator, ChevronDown, CircleAlert, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, CircleAlert, Package, Plus, Trash2 } from "lucide-react";
 
 /** Um "plate": filamento + tempo + peso. */
 type PlateForm = { filamentId: number; time: string; weight: string };
@@ -720,7 +720,7 @@ export default function ProductForm({
         <PageHeader
           title={
             <span className="flex items-center gap-2.5">
-              <Calculator aria-hidden="true" className="size-6 text-muted-foreground" />
+              <Package aria-hidden="true" className="size-6 text-muted-foreground" />
               {productId ? t("productForm.title.edit") : t("productForm.title.new")}
             </span>
           }

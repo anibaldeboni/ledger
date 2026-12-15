@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Calculator, Factory, Moon, Scale, Settings as SettingsIcon, Sun } from "lucide-react";
+import { Factory, Moon, Package, Scale, Settings as SettingsIcon, Sun } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import appIcon from "../../assets/app.png";
 import { languageOptions } from "./i18n";
@@ -87,7 +87,7 @@ export default function App() {
         <div className="flex min-w-0 gap-2 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-y-auto md:py-1">
           <NavItem
             current={view.page === "products" || view.page === "form"}
-            icon={Calculator}
+            icon={Package}
             label={t("nav.products")}
             onClick={() => setView({ page: "products" })}
           />

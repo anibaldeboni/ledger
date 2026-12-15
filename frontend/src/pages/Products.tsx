@@ -4,10 +4,10 @@ import {
   ArrowDown,
   ArrowUp,
   BetweenHorizontalStart,
-  Calculator,
   ChevronLeft,
   ChevronRight,
   Minus,
+  Package,
   Pencil,
   Plus,
   Search,
@@ -233,7 +233,7 @@ export default function Products({
 
       {list.length === 0 ? (
         <EmptyState
-          icon={Calculator}
+          icon={Package}
           title={t("products.emptyTitle")}
           description={t("products.empty")}
         />
