@@ -1065,6 +1065,7 @@
       "confirm": "Cancel order",
       "movedTickets_one": "{{count}} ticket moved to {{stage}}.",
       "movedTickets_other": "{{count}} tickets moved to {{stage}}."
-    }
+    },
+    "openLabel": "Open order {{code}}"
   }
 }

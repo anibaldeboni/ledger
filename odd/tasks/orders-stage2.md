@@ -39,3 +39,6 @@ Branch: feat/orders-stage2. Delivery: auto-chain per work-unit commit. Test runn
 
 - L3 (2026-12-15, user): "O título do card deve ser 'Nome do Cliente', não deve haver label acima do input. O placeholder do input deve ser 'Escreva o nome do cliente aqui'."
 - L3 evidence (2026-12-15): updated the client card title to "Nome do Cliente" (en "Client Name", es "Nombre del Cliente"), removed the visible `FieldLabel` above the client input while keeping an `aria-label`, set the input placeholder to "Escreva o nome do cliente aqui" in pt-BR (translated in en/es) and locked these in orders scenario tests.
+
+- L4 (2026-12-15, user): "Na listagem de pedidos clicar na linha já deve abrir o pedido diretamente, por equanto não há ncessidade do ícone de tres pontos"
+- L4 evidence (2026-12-15): removed the row overflow menu/actions column and draft delete dialog from `Orders.tsx`; each order row is clickable (mouse + Enter/Space keyboard with localized `orders.openLabel` aria-label) and calls `onOpen(order.id)`; `Orders.tsx` no longer references `RowActions`/`DeleteOrder`. Frontend scenario tests updated; `npm run test:i18n`, `npm run test:orders`, `tsc` and `npm run build` green.

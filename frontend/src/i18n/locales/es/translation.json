@@ -1065,6 +1065,7 @@
       "confirm": "Cancelar pedido",
       "movedTickets_one": "{{count}} ticket movido a {{stage}}.",
       "movedTickets_other": "{{count}} tickets movidos a {{stage}}."
-    }
+    },
+    "openLabel": "Abrir pedido {{code}}"
   }
 }

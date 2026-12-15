@@ -1,15 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Eye, Pencil, Plus, Search, ShoppingCart, Trash2 } from "lucide-react";
+import { Plus, Search, ShoppingCart } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
-import type { Order } from "../../bindings/ledger/internal/domain/models";
-import { ConfirmDialog } from "../components/confirm-dialog";
 import { EmptyState } from "../components/empty-state";
 import { ErrorBanner } from "../components/error-banner";
 import { OrderStatusBadge } from "../components/order-status-badge";
 import { ListToolbar, Page } from "../components/page";
 import { PageHeader } from "../components/page-header";
-import { RowActions } from "../components/row-actions";
 import { StatePanel } from "../components/state-panel";
 import { TableSurface } from "../components/table-surface";
 import { Button } from "../components/ui/button";
@@ -26,7 +23,7 @@ import {
   TableRow,
 } from "../components/ui/table";
 import { brl } from "../lib/format";
-import { useActionError, useAsync, useSubmission } from "../lib/hooks";
+import { useAsync } from "../lib/hooks";
 import {
   filterOrders,
   formatOrderDate,
@@ -48,27 +45,9 @@ export default function Orders({
   const [status, setStatus] = useState("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<Order | null>(null);
-  const [actionError, setActionError, clearActionError] = useActionError();
-  const { busy, run } = useSubmission();
 
   const list = orders.data ?? [];
   const filtered = filterOrders(list, { query, status, from, to });
-
-  async function remove() {
-    const order = pendingDelete;
-    if (!order) return;
-    setPendingDelete(null);
-    await run(async () => {
-      clearActionError();
-      try {
-        await LedgerService.DeleteOrder(order.id);
-        orders.reload();
-      } catch (e) {
-        setActionError(e);
-      }
-    });
-  }
 
   return (
     <Page>
@@ -135,7 +114,6 @@ export default function Orders({
       </ListToolbar>
 
       {orders.error ? <ErrorBanner>{orders.error}</ErrorBanner> : null}
-      {actionError ? <ErrorBanner>{actionError}</ErrorBanner> : null}
 
       {orders.loading && !orders.data ? (
         <StatePanel message={t("orders.loading")} busy />
@@ -153,7 +131,7 @@ export default function Orders({
         />
       ) : (
         <TableSurface className="overflow-hidden">
-          <Table className="min-w-[52rem]">
+          <Table className="min-w-[48rem]">
             <TableCaption className="sr-only">{t("orders.title")}</TableCaption>
             <TableHeader>
               <TableRow>
@@ -163,12 +141,25 @@ export default function Orders({
                 <TableHead className="w-32">{t("orders.table.date")}</TableHead>
                 <TableHead className="w-36 text-right">{t("orders.table.total")}</TableHead>
                 <TableHead className="w-36 text-right">{t("orders.table.profit")}</TableHead>
-                <TableHead className="w-14" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.map((order) => (
-                <TableRow key={order.id}>
+                <TableRow
+                  key={order.id}
+                  className="cursor-pointer focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
+                  tabIndex={0}
+                  aria-label={t("orders.openLabel", {
+                    code: order.code || `#${order.id}`,
+                  })}
+                  onClick={() => onOpen(order.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onOpen(order.id);
+                    }
+                  }}
+                >
                   <TableCell className="font-medium tabular-nums">
                     {order.code || `#${order.id}`}
                   </TableCell>
@@ -191,33 +182,6 @@ export default function Orders({
                   >
                     {brl(order.netProfit, locale)}
                   </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end">
-                      <RowActions
-                        label={t("settings.rowActions", {
-                          item: order.code || order.clientName,
-                        })}
-                        actions={[
-                          {
-                            label:
-                              order.status === "draft" ? t("orders.editDraft") : t("orders.open"),
-                            icon: order.status === "draft" ? Pencil : Eye,
-                            onSelect: () => onOpen(order.id),
-                          },
-                          ...(order.status === "draft"
-                            ? [
-                                {
-                                  label: t("orders.deleteDraft"),
-                                  icon: Trash2,
-                                  onSelect: () => setPendingDelete(order),
-                                  destructive: true,
-                                },
-                              ]
-                            : []),
-                        ]}
-                      />
-                    </div>
-                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -225,17 +189,6 @@ export default function Orders({
         </TableSurface>
       )}
 
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        title={t("orders.deleteConfirmTitle", {
-          code: pendingDelete?.code ?? "",
-        })}
-        description={t("orders.deleteConfirmDescription")}
-        confirmLabel={t("common.delete")}
-        busy={busy}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => void remove()}
-      />
     </Page>
   );
 }

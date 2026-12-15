@@ -281,7 +281,10 @@ assert.match(clientDialog, /notes/);
 assert.match(ordersPage, /LedgerService\.ListOrders\(\)/);
 assert.match(ordersPage, /filterOrders\(/);
 assert.match(ordersPage, /<OrderStatusBadge/);
-assert.match(ordersPage, /LedgerService\.DeleteOrder\(/);
+assert.match(ordersPage, /onClick=\{\(\) => onOpen\(order\.id\)\}/);
+assert.match(ordersPage, /onKeyDown=/);
+assert.match(ordersPage, /orders\.openLabel/);
+assert.doesNotMatch(ordersPage, /RowActions|DeleteOrder|Trash2/);
 assert.match(ordersPage, /orders\.table\.code/);
 assert.match(ordersPage, /orders\.table\.profit/);
 
