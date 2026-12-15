@@ -18,7 +18,7 @@ Test runner: `make test` (frontend scripts + `go test ./...`).
 - [x] T1 — S1–S3: renomear `internal/domain` e `internal/store`, criar migration 000012 e atualizar testes Go. (inline) — commit 07a2b04
 - [x] T2 — S1,S2,S4: renomear serviços Wails (`services.go`, `production_services.go`), testes e regenerar bindings. (inline) — commit 07a2b04
 - [x] T3 — S1,S2: renomear frontend (páginas, libs, componentes, testes, prefs, scripts) e i18n nos 3 locales. (inline) — commit 07a2b04
-- [x] T4 — S6: docs (GLOSSARY, README, design-language), teste de upgrade, `make test` e auditoria final. (inline) — docs commit `4e3acfc`
+- [x] T4 — S6: docs (GLOSSARY, README, design-language), teste de upgrade, `make test` e auditoria final. (inline) — docs commit `dd28e24`
 
 ## Log
 
