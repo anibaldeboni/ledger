@@ -11,6 +11,7 @@ import {
   type FiscalRate,
   type MarketplaceInputField,
   type MarketplaceInputs,
+  type PaymentMethod,
   type PricingSnapshot,
   type Printer,
   type ProductEditor,
@@ -77,6 +78,7 @@ import type { BasisPoints, Cents } from "../lib/money";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import { isValidPrintDuration } from "../lib/print-time";
 import { fixedCostValue } from "../lib/product-fixed-cost";
+import { netMarginBasisPoints, paymentMethodFees } from "../lib/orders";
 import { ArrowLeft, ChevronDown, CircleAlert, Package, Plus, Trash2 } from "lucide-react";
 
 /** Um "plate": filamento + tempo + peso. */
@@ -92,7 +94,15 @@ const CALC_DEBOUNCE_MS = 300;
 const DENOMINATOR_PT =
   "A soma da margem de lucro, taxas do marketplace e impostos atingiu ou ultrapassou 100%. Reduza a margem desejada ou altere o canal de venda.";
 
-function CostBreakdown({ result, locale }: { result: Costs | null; locale: string }) {
+function CostBreakdown({
+  result,
+  locale,
+  paymentMethod,
+}: {
+  result: Costs | null;
+  locale: string;
+  paymentMethod: PaymentMethod | null;
+}) {
   const { t } = useTranslation();
   if (!result) {
     return (
@@ -116,6 +126,18 @@ function CostBreakdown({ result, locale }: { result: Costs | null; locale: strin
   const channelName = selected.id === 0 ? t("fiscal.directChannel") : selected.name;
   const estimatedTaxes = selected.taxes + result.meiDas;
   const feeItems = selected.feeItems ?? [];
+  const paymentFees = paymentMethod
+    ? paymentMethodFees(
+        selected.finalPrice,
+        paymentMethod.fixedFeePerOrder,
+        paymentMethod.paymentGatewayRate,
+        paymentMethod.anticipationFee,
+      )
+    : 0;
+  const profitAfterPayment = selected.profit - paymentFees;
+  const marginAfterPayment = paymentMethod
+    ? netMarginBasisPoints(profitAfterPayment, selected.finalPrice) ?? selected.realMarginPercent
+    : selected.realMarginPercent;
   const rows: { label: string; value: number; strong?: boolean }[] = [
     { label: t("productForm.result.filament"), value: result.filament },
     { label: t("productForm.result.energy"), value: result.energy },
@@ -144,6 +166,12 @@ function CostBreakdown({ result, locale }: { result: Costs | null; locale: strin
       rows.push({ label: t("productForm.result.freight"), value: selected.freight });
     }
   }
+  if (paymentMethod) {
+    rows.push({
+      label: t("productForm.result.paymentMethodFee", { name: paymentMethod.name }),
+      value: paymentFees,
+    });
+  }
   if (selected.das > 0) {
     rows.push({ label: t("productForm.result.das"), value: selected.das });
   }
@@ -153,7 +181,7 @@ function CostBreakdown({ result, locale }: { result: Costs | null; locale: strin
   if (selected.ibs > 0) {
     rows.push({ label: t("productForm.result.ibs"), value: selected.ibs });
   }
-  rows.push({ label: t("productForm.result.profit"), value: selected.profit });
+  rows.push({ label: t("productForm.result.profit"), value: profitAfterPayment });
 
   return (
     <div className="flex flex-col gap-4">
@@ -165,13 +193,25 @@ function CostBreakdown({ result, locale }: { result: Costs | null; locale: strin
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <p className="text-xs text-muted-foreground">{t("productForm.summary.netProfit")}</p>
-          <p className="text-base font-semibold tabular-nums">{brl(selected.profit, locale)}</p>
+          <p className="text-xs text-muted-foreground">
+            {t(
+              paymentMethod
+                ? "productForm.summary.netProfitAfterPayment"
+                : "productForm.summary.netProfit",
+            )}
+          </p>
+          <p className="text-base font-semibold tabular-nums">{brl(profitAfterPayment, locale)}</p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground">{t("productForm.summary.realMargin")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t(
+              paymentMethod
+                ? "productForm.summary.realMarginAfterPayment"
+                : "productForm.summary.realMargin",
+            )}
+          </p>
           <p className="text-base font-semibold tabular-nums">
-            {pct(selected.realMarginPercent, locale)}
+            {pct(marginAfterPayment, locale)}
           </p>
         </div>
       </div>
@@ -260,6 +300,14 @@ export default function ProductForm({
             return null;
           }
         })(),
+        LedgerService.ListPaymentMethods(),
+        (async () => {
+          try {
+            return await LedgerService.GetDefaultPaymentMethod();
+          } catch {
+            return null;
+          }
+        })(),
       ] as const),
     [],
   );
@@ -286,6 +334,7 @@ export default function ProductForm({
   const [newCat, setNewCat] = useState({ name: "", value: 0 as Cents });
   const [newCatOpen, setNewCatOpen] = useState(false);
   const [simulationChannelId, setSimulationChannelId] = useState<number | null>(null);
+  const [simulationPaymentMethodId, setSimulationPaymentMethodId] = useState(0);
 
   // Pré-preenche a partir do produto carregado (edição).
   useEffect(() => {
@@ -336,7 +385,17 @@ export default function ProductForm({
   const profile: FiscalProfile | undefined = lists.data?.[4];
   const rates: FiscalRate[] = lists.data?.[5] ?? [];
   const salesChannels: SalesChannel[] = lists.data?.[6] ?? [];
+  const paymentMethods: PaymentMethod[] = lists.data?.[8] ?? [];
   const marketplace = pricing?.marketplace ?? null;
+
+  useEffect(() => {
+    if (!lists.data || simulationPaymentMethodId !== 0) return;
+    const fallback = lists.data[9] ?? lists.data[8]?.[0] ?? null;
+    if (fallback) setSimulationPaymentMethodId(fallback.id);
+  }, [lists.data, simulationPaymentMethodId]);
+
+  const simulationPaymentMethod =
+    paymentMethods.find((method) => method.id === simulationPaymentMethodId) ?? null;
 
   useEffect(() => {
     if (!lists.data || !pricing || simulationChannelId !== null) return;
@@ -745,7 +804,11 @@ export default function ProductForm({
   }
 
   const breakdown = (
-    <CostBreakdown result={result} locale={locale} />
+    <CostBreakdown
+      result={result}
+      locale={locale}
+      paymentMethod={simulationPaymentMethod}
+    />
   );
 
   return (
@@ -896,6 +959,28 @@ export default function ProductForm({
                   </NativeSelect>
                   <p className="text-sm text-muted-foreground">
                     {t("productForm.channel.simulationHint")}
+                  </p>
+                </Field>
+
+                <Field>
+                  <FieldLabel htmlFor="product-payment-method">
+                    {t("productForm.fields.paymentMethod")}
+                  </FieldLabel>
+                  <NativeSelect
+                    id="product-payment-method"
+                    value={simulationPaymentMethodId}
+                    disabled={!pricing || paymentMethods.length === 0}
+                    onChange={(e) => setSimulationPaymentMethodId(Number(e.target.value))}
+                  >
+                    <option value={0}>{t("common.select")}</option>
+                    {paymentMethods.map((method) => (
+                      <option key={method.id} value={method.id}>
+                        {method.name}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  <p className="text-sm text-muted-foreground">
+                    {t("productForm.channel.paymentMethodSimulationHint")}
                   </p>
                 </Field>
 

@@ -26,19 +26,6 @@ export function isDirectChannel(channel: SalesChannel | null | undefined): boole
   return channel?.channelType === "DIRECT";
 }
 
-export function channelTypeKey(
-  type: SalesChannel["channelType"] | string | undefined,
-): string {
-  switch (type) {
-    case "MARKETPLACE":
-      return "settings.channels.typeMarketplace";
-    case "DIRECT":
-      return "fiscal.directChannel";
-    default:
-      return "orders.channel.label";
-  }
-}
-
 export type ParsedSalesChannel = {
   salesChannelType: "DIRECT" | "MARKETPLACE";
   marketplaceId: number;

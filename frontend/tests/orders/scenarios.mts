@@ -6,6 +6,8 @@ import {
   formatAddress,
   formatDocument,
   formatPhone,
+  isDocumentOrPhoneQuery,
+  matchesClientDocumentOrPhone,
   normalizeDigits,
 } from "../../src/lib/clients.ts";
 import {
@@ -54,6 +56,12 @@ assert.deepEqual(filterClients(clients, "ana").map((client) => client.id), [1], 
 assert.deepEqual(filterClients(clients, "123.456").map((client) => client.id), [1], "client search matches formatted CPF digits");
 assert.deepEqual(filterClients(clients, "219888").map((client) => client.id), [2], "client search matches phone digits");
 assert.deepEqual(filterClients(clients, " ").map((client) => client.id), [1, 2], "blank client search keeps every client");
+assert.equal(isDocumentOrPhoneQuery("123.456.789-00"), true, "formatted CPF is a document query");
+assert.equal(isDocumentOrPhoneQuery("(21) 98888-7777"), true, "formatted phone is a phone query");
+assert.equal(isDocumentOrPhoneQuery("Ana 3D"), false, "a name with digits is not a document/phone query");
+assert.equal(matchesClientDocumentOrPhone(clients[0], "123.456"), true, "CPF query matches the client document");
+assert.equal(matchesClientDocumentOrPhone(clients[1], "219888"), true, "phone query matches the client phone");
+assert.equal(matchesClientDocumentOrPhone(clients[0], "219888"), false, "phone query does not match another client");
 
 // --- Order money helpers (integer cents and basis points) -------------------
 assert.equal(parseQuantity("3"), 3);
@@ -234,6 +242,7 @@ const [
   orderCancelDialog,
   orderSummaryCard,
   settingsPaymentMethods,
+  settingsMarketplaces,
   productForm,
   productionLane,
   appSource,
@@ -246,6 +255,7 @@ const [
   readFile(new URL("../../src/pages/OrderCancelDialog.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/OrderSummaryCard.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/SettingsPaymentMethods.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/SettingsMarketplaces.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/ProductForm.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/ProductionLane.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/App.tsx", import.meta.url), "utf8"),
@@ -305,6 +315,11 @@ assert.doesNotMatch(orderForm, /salesChannelId/);
 assert.match(orderForm, /LedgerService\.MoveProductionTicket\(/);
 assert.match(orderForm, /LedgerService\.SaveClient\(/);
 assert.match(orderForm, /resolveClientId\(/);
+assert.match(orderForm, /matchesClientDocumentOrPhone/);
+assert.match(orderForm, /orders\.errors\.selectClientSuggestion/);
+assert.match(orderForm, /LedgerService\.DeleteOrder\(/);
+assert.match(orderForm, /orders\.deleteDraft/);
+assert.match(orderForm, /orders\.deleteConfirmTitle/);
 assert.match(orderForm, /<OrderCancelDialog/);
 assert.doesNotMatch(orderForm, /<ClientFormDialog/);
 assert.doesNotMatch(
@@ -349,6 +364,7 @@ assert.match(settingsPaymentMethods, /paymentGatewayRate/);
 assert.match(settingsPaymentMethods, /fixedFeePerOrder/);
 assert.match(settingsPaymentMethods, /anticipationFee/);
 assert.doesNotMatch(settingsPaymentMethods, /channelType|marketplaceEngineHint/);
+assert.match(settingsMarketplaces, /settings\.marketplaces\.inUseError/);
 
 assert.match(appSource, /nav\.orders/);
 assert.match(appSource, /nav\.clients/);
@@ -397,12 +413,19 @@ for (const [locale, catalog] of Object.entries(catalogs)) {
     `${locale} explains automatic client creation`,
   );
   assert.ok(catalog.orders.errors.revertProductionStarted, `${locale} has the revert block message`);
+  assert.ok(catalog.orders.errors.selectClientSuggestion, `${locale} has the client selection guard`);
+  assert.ok(catalog.orders.errors.deleteOnlyDraft, `${locale} has the delete draft guard`);
+  assert.ok(catalog.orders.deleteDraft, `${locale} has the delete draft action`);
+  assert.ok(catalog.orders.deleteConfirmTitle, `${locale} has the delete draft confirmation title`);
+  assert.ok(catalog.orders.deleteConfirmDescription, `${locale} has the delete draft confirmation description`);
   assert.ok(catalog.orders.cancelDialog.moveTickets_one, `${locale} has the cancel ticket move option`);
   assert.ok(catalog.orders.channel.paymentMethodLabel, `${locale} has the payment method label`);
   assert.ok(catalog.orders.summary.paymentFees, `${locale} has the payment method fee summary row`);
   assert.ok(catalog.orders.errors.paymentMethodRequired, `${locale} has the payment method required error`);
   assert.ok(catalog.settings.paymentMethods.title, `${locale} has the payment methods settings title`);
   assert.ok(catalog.settings.paymentMethods.isDefault, `${locale} has the default payment method label`);
+  assert.ok(catalog.settings.marketplaces.inUseError, `${locale} has the marketplace in-use error`);
+  assert.equal("channels" in catalog.settings, false, `${locale} drops the removed sales channels catalog`);
   assert.ok(catalog.settings.hub.paymentMethodsNone, `${locale} has the payment methods hub summary`);
   assert.ok(catalog.productForm.fields.salesChannel, `${locale} has the simulation channel label`);
   assert.ok(catalog.production.salesOrderRef, `${locale} has the lane sales order reference`);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, CircleAlert } from "lucide-react";
+import { ArrowLeft, CircleAlert, Trash2 } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import {
   OrderStatus,
@@ -47,6 +47,7 @@ import {
   formatAddress,
   formatDocument,
   formatPhone,
+  matchesClientDocumentOrPhone,
 } from "../lib/clients";
 import { brl, pct } from "../lib/format";
 import type { BasisPoints, Cents } from "../lib/money";
@@ -101,6 +102,7 @@ function localizedOrderError(t: (key: string) => string, e: unknown): string {
     "O canal de marketplace não tem uma versão ativa.": "orders.errors.marketplaceMissing",
     "Não é possível voltar para rascunho: a produção já saiu da etapa de entrada.":
       "orders.errors.revertProductionStarted",
+    "Somente pedidos em rascunho podem ser excluídos.": "orders.errors.deleteOnlyDraft",
   };
   const key = map[message];
   return key ? t(key) : message;
@@ -166,6 +168,7 @@ export default function OrderForm({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<"revert" | "complete" | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const { busy, run } = useSubmission();
   const itemKeyRef = useRef(0);
   const hydratedRef = useRef<number | null>(null);
@@ -456,6 +459,9 @@ export default function OrderForm({
       setSelectedClient(exact);
       return exact.id;
     }
+    if (found.some((client) => matchesClientDocumentOrPhone(client, name))) {
+      throw new Error(t("orders.errors.selectClientSuggestion"));
+    }
     const created = await LedgerService.SaveClient({
       id: 0,
       name,
@@ -488,6 +494,22 @@ export default function OrderForm({
       }
     });
     return saved as Order | undefined;
+  }
+
+  async function deleteDraft() {
+    const current = order;
+    if (!current) return;
+    setDeleteOpen(false);
+    await run(async () => {
+      clearActionError();
+      clearCalcError();
+      try {
+        await LedgerService.DeleteOrder(current.id);
+        onBack();
+      } catch (e) {
+        setActionError(localizedOrderError(t, e));
+      }
+    });
   }
 
   async function confirmOrder() {
@@ -1058,6 +1080,18 @@ export default function OrderForm({
                     >
                       {t("orders.actions.confirm")}
                     </Button>
+                    {order ? (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="lg"
+                        disabled={busy}
+                        onClick={() => setDeleteOpen(true)}
+                      >
+                        <Trash2 data-icon="inline-start" aria-hidden="true" />
+                        {t("orders.deleteDraft")}
+                      </Button>
+                    ) : null}
                   </div>
                 </>
               ) : status === "confirmed" ? (
@@ -1119,6 +1153,19 @@ export default function OrderForm({
           pendingAction === "revert" ? void revertOrder() : void completeOrder()
         }
       />
+
+      {order ? (
+        <ConfirmDialog
+          open={deleteOpen}
+          title={t("orders.deleteConfirmTitle", { code: order.code })}
+          description={t("orders.deleteConfirmDescription")}
+          confirmLabel={t("orders.deleteDraft")}
+          destructive
+          busy={busy}
+          onCancel={() => setDeleteOpen(false)}
+          onConfirm={() => void deleteDraft()}
+        />
+      ) : null}
 
       {order ? (
         <OrderCancelDialog

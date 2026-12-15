@@ -67,6 +67,22 @@ export function filterClients(clients: Client[], query: string): Client[] {
   return clients.filter((client) => clientMatches(client, query));
 }
 
+/** True when the text looks like a CPF/phone query (digits plus common formatting). */
+export function isDocumentOrPhoneQuery(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  const digits = normalizeDigits(trimmed);
+  if (digits.length < 4) return false;
+  return trimmed.replace(/[0-9\s().+\-/]/g, "").length === 0;
+}
+
+/** True when a CPF/phone-like query matches the client's document or phone digits. */
+export function matchesClientDocumentOrPhone(client: Client, query: string): boolean {
+  if (!isDocumentOrPhoneQuery(query)) return false;
+  const digits = normalizeDigits(query);
+  return client.document.includes(digits) || client.phone.includes(digits);
+}
+
 export const emptyClientAddress = (): ClientAddress => ({
   zipCode: "",
   street: "",

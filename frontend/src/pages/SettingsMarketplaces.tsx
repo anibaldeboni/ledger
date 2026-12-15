@@ -270,7 +270,12 @@ export function MarketplacesSection({ list }: { list: Async<Marketplace[]> }) {
         setSelectedVersionId(0);
         reloadAll();
       } catch (e) {
-        setErr(e);
+        const message = e instanceof Error ? e.message : String(e);
+        if (message.includes("vinculado a um pedido")) {
+          setErr(t("settings.marketplaces.inUseError"));
+        } else {
+          setErr(e);
+        }
       }
     });
   }

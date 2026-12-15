@@ -1,6 +1,6 @@
 # Orders stage 2 — frontend, clients, sales channels and order UI
 
-Status: accepted (frontend/UI/i18n).
+Status: superseded by ADR 0010 for sales channels and payment methods; the remaining frontend/UI/i18n decisions remain accepted.
 
 ## Context
 

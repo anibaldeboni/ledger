@@ -35,7 +35,8 @@ Dinheiro and Cartão are payment methods and must be configurable separately.
   selects; the summary separates channel fees from payment method fees; Settings
   replaces the Sales Channels section with Payment Methods and keeps
   Marketplaces unchanged. The unit product calculator uses the derived channel
-  list without channel fee fields.
+  list without channel fee fields and simulates the selected payment method's
+  fees on the final price without persisting them in the product snapshot.
 
 ## Consequences
 

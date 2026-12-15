@@ -15,6 +15,9 @@ Branch: feat/orders-stage2. Delivery: auto-chain per work-unit commit. Test runn
 - S8: The unit product calculator keeps `CalculateProduct` and the unit calculation untouched. It preselects the default sales channel via `GetDefaultSalesChannel`, allows switching channel/marketplace for simulation, and shows direct channel rates when a direct channel is selected while preserving the existing product pricing snapshot logic.
 - S9: New copy is added to `pt-BR`, `en` and `es` without changing existing placeholders; catalogs have identical keys; UI follows shadcn/ui primitives, Tailwind tokens, existing components, accessibility and frontend scenario tests. `cd frontend && npm run test:i18n` and `make test` pass.
 - S10: Scope excludes structured installments and a product profitability dashboard. Money remains integer cents and rates remain basis points; the UI never uses floats for money serialization.
+- S11: Order client autocomplete suggests clients by name, CPF or phone; choosing a suggestion reuses that client. When the typed text matches an existing client's document or phone without an exact name match, saving or confirming blocks with a localized selection message instead of auto-creating a client whose name is a CPF/phone.
+- S12: Existing draft orders expose an "Excluir rascunho" action inside the order form with confirmation; deletion calls `DeleteOrder` and returns to the list. No row action menu is reintroduced.
+- S13: Stabilization: deleting a custom marketplace linked to an order returns a localized in-use error; legacy direct channel snapshots normalize to `DIRECT` / `Venda direta`; ADR 0009 is marked superseded by ADR 0010 for sales channels and payment methods; obsolete sales-channel/client-mode i18n keys are removed; domain tests cover marketplace fees combined with payment-method fees; migration 000014 is validated against a real older database copy.
 
 ## Tasks
 
@@ -26,6 +29,8 @@ Branch: feat/orders-stage2. Delivery: auto-chain per work-unit commit. Test runn
 - [x] T6 Order workflows: save draft, confirm, revert, cancel (with production ticket move) and complete
 - [x] T7 Production rename, sales order badges/references and glossary/docs
 - [x] T8 Product calculator default sales channel, direct channel fees and i18n/scenario tests
+- [x] T9 Client autocomplete CPF/phone selection guard and draft deletion in order form
+- [x] T10 Stabilization fixes (marketplace in-use error, legacy snapshot normalization, i18n cleanup, ADR 0009, domain fee test)
 
 ## Log
 
@@ -42,3 +47,8 @@ Branch: feat/orders-stage2. Delivery: auto-chain per work-unit commit. Test runn
 
 - L4 (2026-12-15, user): "Na listagem de pedidos clicar na linha já deve abrir o pedido diretamente, por equanto não há ncessidade do ícone de tres pontos"
 - L4 evidence (2026-12-15): removed the row overflow menu/actions column and draft delete dialog from `Orders.tsx`; each order row is clickable (mouse + Enter/Space keyboard with localized `orders.openLabel` aria-label) and calls `onOpen(order.id)`; `Orders.tsx` no longer references `RowActions`/`DeleteOrder`. Frontend scenario tests updated; `npm run test:i18n`, `npm run test:orders`, `tsc` and `npm run build` green.
+
+- L5 (2026-12-15, user): continuation request for Orders stabilization: manual UI/migration validation, decide calculator payment-method simulation, resolve pending items (quick client edit, draft deletion, name vs CPF/phone autocomplete, legacy channel snapshots, marketplace FK error, ADR 0009 superseded, old i18n keys, marketplace + payment fee domain test). User decisions: client autocomplete "Nome, CPF e telefone"; draft deletion "Botão no formulário (Recomendado)". Quick client edit stays as L2 (single name input, no extra edit/new-client buttons in the order form).
+
+- L5 evidence (2026-12-15): `OrderForm` guards CPF/phone queries matching existing clients by requiring selection (`matchesClientDocumentOrPhone`, localized `orders.errors.selectClientSuggestion`) and adds a confirmed `Excluir rascunho` action calling `LedgerService.DeleteOrder`; `OrderClientPicker` keeps name/CPF/phone suggestions and updated hint. `DeleteMarketplace` checks linked orders and returns `ErrMarketplaceInUse`; `SettingsMarketplaces` maps it to `settings.marketplaces.inUseError` in pt-BR/en/es. Migration 000014 rewrites legacy direct channel snapshot JSON to canonical `DIRECT` / `Venda direta` and `scanOrder` normalizes legacy snapshots; migration test added. Removed obsolete `settings.channels`, hub channel summary, old product channel fee keys and removed client-mode keys; removed unused `channelTypeKey`; ADR 0009 marked superseded for sales channels/payment methods; added `TestOrderCalculatorMarketplacePlusPaymentMethodFees`. Wails MCP was not exposed, so `make dev` UI automation was not possible; migration was validated by copying the real `~/.local/share/ledger/ledger.db.bak` (v7) to a temp dir and opening it with the current store (migrated to v14, `sales_channels` gone, payment methods/orders/products readable). Validation: `go test -count=1 ./...` (196 tests), `go vet ./...`, `make test`, `npm run test:i18n` all green.
+- Review assessment (2026-12-15): `gentle-ai review assess --base-ref 0adfcf8 --committed-only --untracked-scope=exclude` => `risk: medium` (`configuration_change`: locale catalog), `review_due: false`, `under_budget`; unrelated untracked files excluded and left untouched.

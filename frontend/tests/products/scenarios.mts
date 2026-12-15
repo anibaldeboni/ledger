@@ -70,6 +70,13 @@ assert.doesNotMatch(
   "the product form uses Tailwind for layout rather than static inline styles",
 );
 assert.match(productFormPage, /productForm\.fields\.adjustedPrice/, "the product result exposes an adjusted sale-price field");
+assert.match(productFormPage, /LedgerService\.ListPaymentMethods\(\)/, "the product simulator loads payment methods");
+assert.match(productFormPage, /LedgerService\.GetDefaultPaymentMethod\(\)/, "the product simulator preselects the default payment method");
+assert.match(productFormPage, /productForm\.fields\.paymentMethod/, "the product simulator exposes a payment method selector");
+assert.match(productFormPage, /productForm\.channel\.paymentMethodSimulationHint/, "the product simulator explains payment method simulation");
+assert.match(productFormPage, /paymentMethodFees\(/, "the product simulator estimates payment method fees");
+assert.match(productFormPage, /productForm\.summary\.netProfitAfterPayment/, "the product summary shows net profit after payment fee");
+assert.match(productFormPage, /productForm\.summary\.realMarginAfterPayment/, "the product summary shows margin after payment fee");
 assert.match(productFormPage, /xl:grid-cols-\[minmax\(0,1fr\)_20rem\]/, "the product form uses a two-column workspace on wide screens");
 assert.match(productFormPage, /sticky bottom-0[^"]*xl:hidden/, "narrow screens keep a sticky summary action bar");
 assert.match(productFormPage, /costs\.selected\.marginPercent/, "the engine derives the margin for an adjusted sale price");

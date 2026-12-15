@@ -384,7 +384,8 @@
       "ncm": "NCM (optional)",
       "ncmReduction": "CBS/IBS reduction",
       "marketplace": "Marketplace",
-      "salesChannel": "Sales channel (simulation)"
+      "salesChannel": "Sales channel (simulation)",
+      "paymentMethod": "Payment method (simulation)"
     },
     "options": {
       "chooseFilament": "Select a filament…",
@@ -417,7 +418,9 @@
       "breakdown": "View breakdown",
       "comparison": "Compare channels",
       "comparisonHint": "Click a channel to use it in the calculation.",
-      "channelError": "Channel error"
+      "channelError": "Channel error",
+      "netProfitAfterPayment": "Net profit after fee",
+      "realMarginAfterPayment": "Margin after fee"
     },
     "requiredFields": "Fill in the printer, tariff, at least one filament (time and weight), the failure rate and the margin.",
     "result": {
@@ -443,7 +446,8 @@
       "ibs": "IBS",
       "channel": "Channel: {{name}}",
       "fixedFeeWarning": "The marketplace fixed fee is making this piece too expensive. Consider selling kits (e.g. a 3- or 5-unit kit) to spread the fixed fee.",
-      "denominatorError": "The sum of profit margin, marketplace fees and taxes reached or exceeded 100%. Lower the desired margin or change the sales channel."
+      "denominatorError": "The sum of profit margin, marketplace fees and taxes reached or exceeded 100%. Lower the desired margin or change the sales channel.",
+      "paymentMethodFee": "Payment method fee ({{name}})"
     },
     "saveChanges": "Save changes",
     "saveProduct": "Save product",
@@ -470,12 +474,8 @@
     "fixedCostsHint": "Finishing and packaging enter the production cost after the failure rate.",
     "marketplaceNone": "None (direct sale)",
     "channel": {
-      "directHint": "Direct channel with its own rates:",
       "simulationHint": "The selected channel is used for the simulation; the saved product snapshot keeps the current logic.",
-      "fixedFee": "Fixed fee",
-      "gatewayRate": "Gateway",
-      "anticipationFee": "Anticipation",
-      "noFees": "No fees"
+      "paymentMethodSimulationHint": "Payment method fees are simulated on the final price and do not change the saved product."
     }
   },
   "settings": {
@@ -507,9 +507,6 @@
       "fiscalNone": "Not configured",
       "fiscalComplete": "Configured",
       "fiscalIncomplete": "Incomplete",
-      "channelsNone": "No channels registered",
-      "channelsSummary_one": "{{count}} channel",
-      "channelsSummary_other": "{{count}} channels",
       "marketplacesNone": "No marketplaces",
       "marketplacesSummary": "{{count}} marketplaces",
       "paymentMethodsNone": "No payment methods",
@@ -643,62 +640,6 @@
       "complete": "Profile complete.",
       "incomplete": "Fill in: {{fields}}."
     },
-    "channels": {
-      "title": "Sales channels",
-      "description": "Sales channels used by commercial orders: versioned marketplaces and direct sales with their own rates.",
-      "add": "Add channel",
-      "newTitle": "New channel",
-      "editTitle": "Edit channel",
-      "name": "Name",
-      "namePlaceholder": "e.g., Mercado Livre, Physical store, Pix",
-      "commission": "Commission (%)",
-      "fixedFee": "Fixed fee (R$)",
-      "freight": "Seller freight (R$)",
-      "tiers": "Price tiers",
-      "tierThreshold": "From (R$)",
-      "tierFixed": "Fixed fee (R$)",
-      "tierFreight": "Freight (R$)",
-      "addTier": "Add tier",
-      "removeTier": "Remove tier",
-      "tiersHint": "At the threshold, the tier replaces the channel fixed fee and freight.",
-      "exampleHint": "Example values; check the platform's current rates.",
-      "table": {
-        "name": "Channel",
-        "commission": "Commission",
-        "fixedFee": "Fixed fee",
-        "freight": "Freight",
-        "tiers": "Tiers",
-        "type": "Type",
-        "marketplace": "Marketplace",
-        "fees": "Fees"
-      },
-      "empty": "No channels registered",
-      "emptyHint": "Add a sales channel to use in orders.",
-      "tierCount_one": "{{count}} tier",
-      "tierCount_other": "{{count}} tiers",
-      "type": "Channel type",
-      "typeMarketplace": "Marketplace",
-      "typePixCash": "Pix / Cash (direct)",
-      "typeCardLink": "Card / Link (direct)",
-      "marketplace": "Linked marketplace",
-      "chooseMarketplace": "Select a marketplace…",
-      "marketplaceRequired": "Select the linked marketplace.",
-      "marketplaceEngineHint": "Marketplace channels use the versioned engine of the linked marketplace (fixed fee once per order, consolidated weight).",
-      "marketplaceEngineShort": "Marketplace engine",
-      "directEngineHint": "Direct channels use their own rates below.",
-      "fixedFeePerOrder": "Fixed fee per order (R$)",
-      "paymentGatewayRate": "Payment gateway fee (%)",
-      "anticipationFee": "Anticipation fee (R$)",
-      "ratesHint": "Use zero for fee-free channels.",
-      "isDefault": "Default channel",
-      "defaultBadge": "Default",
-      "makeDefault": "Set as default",
-      "inUseError": "This channel cannot be deleted because it is linked to an order.",
-      "feeFixedShort": "Fixed",
-      "feeGatewayShort": "Gateway",
-      "feeAnticipationShort": "Anticipation",
-      "noFees": "No fees"
-    },
     "marketplaces": {
       "title": "Marketplaces",
       "description": "Manage versions and rules for commission, fees, weight, freight and modifiers.",
@@ -729,6 +670,7 @@
       "deleteMarketplace": "Delete marketplace",
       "deleteMarketplaceTitle": "Delete marketplace?",
       "deleteMarketplaceDescription": "All versions of this custom marketplace will be removed.",
+      "inUseError": "This marketplace cannot be deleted because it is linked to an order.",
       "newTitle": "New marketplace",
       "name": "Name",
       "rulesTitle": "Rules",
@@ -902,7 +844,6 @@
     "noResultsTitle": "No results",
     "noResults": "No orders match the applied filters.",
     "open": "Open",
-    "editDraft": "Edit draft",
     "deleteDraft": "Delete draft",
     "deleteConfirmTitle": "Delete draft {{code}}?",
     "deleteConfirmDescription": "The draft and its items will be permanently removed.",
@@ -943,20 +884,11 @@
     },
     "client": {
       "selectedLabel": "Client",
-      "modeLabel": "Client type",
-      "modeRegistered": "Registered client",
-      "modeQuick": "Final consumer / quick name",
-      "quickNameLabel": "Client name",
-      "quickNamePlaceholder": "Final consumer",
-      "quickHint": "Sale without a registered client; the name is recorded on the order.",
       "searchLabel": "Client name",
       "searchPlaceholder": "Type the client name here",
       "searching": "Searching…",
       "noResults": "No client found; a new client will be created when saving or confirming the order.",
-      "newClient": "+ Register new client",
-      "editClient": "Edit client",
-      "changeClient": "Change",
-      "searchHint": "Type the client name. Pick a suggestion or keep typing: if the client does not exist, it will be created automatically when saving or confirming the order."
+      "searchHint": "Type the client name, CPF or phone. Pick a suggestion or keep typing a name: if the client does not exist, it will be created automatically when saving or confirming the order."
     },
     "items": {
       "product": "Product",
@@ -980,7 +912,6 @@
       "feeFixed": "Fixed fee",
       "feeGateway": "Gateway",
       "feeAnticipation": "Anticipation",
-      "noFees": "No fees",
       "paymentMethodLabel": "Payment method",
       "choosePaymentMethod": "Select a payment method…",
       "paymentMethodHint": "Select how the customer paid; payment method fees are added to the total."
@@ -1045,7 +976,9 @@
       "subsidyNegative": "Shipping subsidy cannot be negative.",
       "marketplaceMissing": "The marketplace channel has no active version.",
       "revertProductionStarted": "Cannot revert to draft: production has already left the entry stage.",
-      "paymentMethodRequired": "Select a payment method."
+      "paymentMethodRequired": "Select a payment method.",
+      "selectClientSuggestion": "Select the suggested client to use this CPF or phone.",
+      "deleteOnlyDraft": "Only draft orders can be deleted."
     },
     "cancelDialog": {
       "title": "Cancel order {{code}}?",

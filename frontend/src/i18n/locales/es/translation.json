@@ -384,7 +384,8 @@
       "ncm": "NCM (opcional)",
       "ncmReduction": "Reducción de CBS/IBS",
       "marketplace": "Marketplace",
-      "salesChannel": "Canal de venta (simulación)"
+      "salesChannel": "Canal de venta (simulación)",
+      "paymentMethod": "Medio de pago (simulación)"
     },
     "options": {
       "chooseFilament": "Selecciona un filamento…",
@@ -417,7 +418,9 @@
       "breakdown": "Ver detalle",
       "comparison": "Comparar canales",
       "comparisonHint": "Haz clic en un canal para usarlo en el cálculo.",
-      "channelError": "Error en el canal"
+      "channelError": "Error en el canal",
+      "netProfitAfterPayment": "Lucro neto tras tarifa",
+      "realMarginAfterPayment": "Margen tras tarifa"
     },
     "requiredFields": "Completa impresora, tarifa, al menos un filamento (tiempo y peso), la tasa de falla y el margen.",
     "result": {
@@ -443,7 +446,8 @@
       "ibs": "IBS",
       "channel": "Canal: {{name}}",
       "fixedFeeWarning": "La tarifa fija del marketplace está encareciendo demasiado esta pieza. Considera vender kits (ej.: kit de 3 o 5 unidades) para diluir la tarifa fija.",
-      "denominatorError": "La suma del margen de utilidad, las tasas del marketplace y los impuestos alcanzó o superó el 100%. Reduce el margen deseado o cambia el canal de venta."
+      "denominatorError": "La suma del margen de utilidad, las tasas del marketplace y los impuestos alcanzó o superó el 100%. Reduce el margen deseado o cambia el canal de venta.",
+      "paymentMethodFee": "Tarifa del medio de pago ({{name}})"
     },
     "saveChanges": "Guardar cambios",
     "saveProduct": "Guardar producto",
@@ -470,12 +474,8 @@
     "fixedCostsHint": "El acabado y el embalaje entran en el costo de producción después de la tasa de falla.",
     "marketplaceNone": "Ninguno (venta directa)",
     "channel": {
-      "directHint": "Canal directo con tarifas propias:",
       "simulationHint": "El canal seleccionado sirve para la simulación; la instantánea guardada del producto mantiene la lógica actual.",
-      "fixedFee": "Tarifa fija",
-      "gatewayRate": "Gateway",
-      "anticipationFee": "Anticipación",
-      "noFees": "Sin tarifas"
+      "paymentMethodSimulationHint": "Las tarifas del medio de pago se simulan sobre el precio final y no cambian el producto guardado."
     }
   },
   "settings": {
@@ -507,9 +507,6 @@
       "fiscalNone": "Sin configurar",
       "fiscalComplete": "Configurado",
       "fiscalIncomplete": "Incompleto",
-      "channelsNone": "Ningún canal registrado",
-      "channelsSummary_one": "{{count}} canal",
-      "channelsSummary_other": "{{count}} canales",
       "marketplacesNone": "Ningún marketplace",
       "marketplacesSummary": "{{count}} marketplaces",
       "paymentMethodsNone": "Sin medios de pago",
@@ -643,62 +640,6 @@
       "complete": "Perfil completo.",
       "incomplete": "Completa los campos: {{fields}}."
     },
-    "channels": {
-      "title": "Canales de venta",
-      "description": "Canales de venta usados por los pedidos comerciales: marketplaces versionados y ventas directas con tarifas propias.",
-      "add": "Agregar canal",
-      "newTitle": "Nuevo canal",
-      "editTitle": "Editar canal",
-      "name": "Nombre",
-      "namePlaceholder": "p. ej., Mercado Livre, Tienda física, Pix",
-      "commission": "Comisión (%)",
-      "fixedFee": "Tarifa fija (R$)",
-      "freight": "Flete del vendedor (R$)",
-      "tiers": "Rangos de precio",
-      "tierThreshold": "A partir de (R$)",
-      "tierFixed": "Tarifa fija (R$)",
-      "tierFreight": "Flete (R$)",
-      "addTier": "Agregar rango",
-      "removeTier": "Quitar rango",
-      "tiersHint": "Al alcanzar el valor, el rango reemplaza la tarifa fija y el flete del canal.",
-      "exampleHint": "Valores de ejemplo; verifica las tasas actuales de la plataforma.",
-      "table": {
-        "name": "Canal",
-        "commission": "Comisión",
-        "fixedFee": "Tarifa fija",
-        "freight": "Flete",
-        "tiers": "Rangos",
-        "type": "Tipo",
-        "marketplace": "Marketplace",
-        "fees": "Tarifas"
-      },
-      "empty": "Ningún canal registrado",
-      "emptyHint": "Añade un canal de venta para usar en los pedidos.",
-      "tierCount_one": "{{count}} rango",
-      "tierCount_other": "{{count}} rangos",
-      "type": "Tipo de canal",
-      "typeMarketplace": "Marketplace",
-      "typePixCash": "Pix / Efectivo (directo)",
-      "typeCardLink": "Tarjeta / Enlace (directo)",
-      "marketplace": "Marketplace vinculado",
-      "chooseMarketplace": "Selecciona un marketplace…",
-      "marketplaceRequired": "Selecciona el marketplace vinculado.",
-      "marketplaceEngineHint": "Los canales de marketplace usan el motor versionado del marketplace vinculado (tarifa fija una vez por pedido, peso consolidado).",
-      "marketplaceEngineShort": "Motor del marketplace",
-      "directEngineHint": "Los canales directos usan sus propias tarifas abajo.",
-      "fixedFeePerOrder": "Tarifa fija por pedido (R$)",
-      "paymentGatewayRate": "Tarifa del medio de pago (%)",
-      "anticipationFee": "Tarifa de anticipación (R$)",
-      "ratesHint": "Usa cero para canales sin tarifas.",
-      "isDefault": "Canal predeterminado",
-      "defaultBadge": "Predeterminado",
-      "makeDefault": "Establecer como predeterminado",
-      "inUseError": "No se puede eliminar este canal porque está vinculado a un pedido.",
-      "feeFixedShort": "Fija",
-      "feeGatewayShort": "Gateway",
-      "feeAnticipationShort": "Anticipación",
-      "noFees": "Sin tarifas"
-    },
     "marketplaces": {
       "title": "Marketplaces",
       "description": "Gestiona versiones y reglas de comisión, tasas, peso, envío y modificadores.",
@@ -729,6 +670,7 @@
       "deleteMarketplace": "Eliminar marketplace",
       "deleteMarketplaceTitle": "¿Eliminar marketplace?",
       "deleteMarketplaceDescription": "Se eliminarán todas las versiones de este marketplace personalizado.",
+      "inUseError": "No se puede eliminar este marketplace porque está vinculado a un pedido.",
       "newTitle": "Nuevo marketplace",
       "name": "Nombre",
       "rulesTitle": "Reglas",
@@ -902,7 +844,6 @@
     "noResultsTitle": "Sin resultados",
     "noResults": "No se encontraron pedidos con los filtros aplicados.",
     "open": "Abrir",
-    "editDraft": "Editar borrador",
     "deleteDraft": "Eliminar borrador",
     "deleteConfirmTitle": "¿Eliminar el borrador {{code}}?",
     "deleteConfirmDescription": "El borrador y sus ítems se eliminarán permanentemente.",
@@ -943,20 +884,11 @@
     },
     "client": {
       "selectedLabel": "Cliente",
-      "modeLabel": "Tipo de cliente",
-      "modeRegistered": "Cliente registrado",
-      "modeQuick": "Consumidor final / nombre rápido",
-      "quickNameLabel": "Nombre del cliente",
-      "quickNamePlaceholder": "Consumidor final",
-      "quickHint": "Venta sin cliente registrado; el nombre queda registrado en el pedido.",
       "searchLabel": "Nombre del cliente",
       "searchPlaceholder": "Escribe el nombre del cliente aquí",
       "searching": "Buscando…",
       "noResults": "No se encontró ningún cliente; se creará un cliente nuevo al guardar o confirmar el pedido.",
-      "newClient": "+ Registrar nuevo cliente",
-      "editClient": "Editar cliente",
-      "changeClient": "Cambiar",
-      "searchHint": "Escribe el nombre del cliente. Selecciona una sugerencia o sigue escribiendo: si el cliente no existe, se creará automáticamente al guardar o confirmar el pedido."
+      "searchHint": "Escribe el nombre, CPF o teléfono del cliente. Selecciona una sugerencia o sigue escribiendo un nombre: si el cliente no existe, se creará automáticamente al guardar o confirmar el pedido."
     },
     "items": {
       "product": "Producto",
@@ -980,7 +912,6 @@
       "feeFixed": "Tarifa fija",
       "feeGateway": "Gateway",
       "feeAnticipation": "Anticipación",
-      "noFees": "Sin tarifas",
       "paymentMethodLabel": "Medio de pago",
       "choosePaymentMethod": "Selecciona un medio de pago…",
       "paymentMethodHint": "Selecciona cómo pagó el cliente; las tarifas del medio de pago se suman al total."
@@ -1045,7 +976,9 @@
       "subsidyNegative": "El subsidio de envío no puede ser negativo.",
       "marketplaceMissing": "El canal de marketplace no tiene una versión activa.",
       "revertProductionStarted": "No se puede volver a borrador: la producción ya salió de la etapa inicial.",
-      "paymentMethodRequired": "Selecciona un medio de pago."
+      "paymentMethodRequired": "Selecciona un medio de pago.",
+      "selectClientSuggestion": "Selecciona el cliente sugerido para usar este CPF o teléfono.",
+      "deleteOnlyDraft": "Solo se pueden eliminar pedidos en borrador."
     },
     "cancelDialog": {
       "title": "¿Cancelar pedido {{code}}?",
