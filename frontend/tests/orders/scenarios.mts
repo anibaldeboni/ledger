@@ -495,6 +495,7 @@ assert.match(settingsMarketplaces, /settings\.marketplaces\.inUseError/);
 assert.match(settingsOrders, /LedgerService\.SaveOrderCodePrefix\(/);
 assert.match(settingsOrders, /settings\.orders\.prefixLabel/);
 assert.match(settingsOrders, /settings\.orders\.prefixHint/);
+assert.match(settingsOrders, /grid gap-6 xl:grid-cols-2 xl:items-start[\s\S]*<Card>/);
 assert.match(settingsPage, /LedgerService\.GetOrderCodePrefix\(\)/);
 assert.match(settingsPage, /settings\.orders\.title/);
 

@@ -67,55 +67,57 @@ export function OrderSettingsSection({ prefix }: { prefix: Async<string> }) {
         description={t("settings.orders.description")}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("settings.orders.codeTitle")}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {prefix.error ? <ErrorBanner>{prefix.error}</ErrorBanner> : null}
-          {err ? <ErrorBanner>{err}</ErrorBanner> : null}
-          {saved ? <StatusText>{t("settings.orders.saved")}</StatusText> : null}
-          <FieldGroup>
-            <Field data-invalid={!valid || undefined}>
-              <FieldLabel htmlFor="settings-order-code-prefix">
-                {t("settings.orders.prefixLabel")}
-              </FieldLabel>
-              <Input
-                id="settings-order-code-prefix"
-                name="order-code-prefix"
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={10}
-                aria-invalid={!valid || undefined}
-                value={current}
-                placeholder={t("settings.orders.prefixPlaceholder")}
-                onChange={(event) => {
-                  setValue(event.target.value.toUpperCase());
-                  setSaved(false);
-                }}
-              />
-              <FieldDescription>
-                {t("settings.orders.prefixHint", { example })}
-              </FieldDescription>
-              {!valid ? (
-                <FieldError>{t("settings.orders.prefixInvalid")}</FieldError>
-              ) : null}
-            </Field>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="lg"
-                disabled={busy || !valid}
-                onClick={() => void save()}
-              >
-                <Save data-icon="inline-start" aria-hidden="true" />
-                {t("common.save")}
-              </Button>
-            </div>
-          </FieldGroup>
-        </CardContent>
-      </Card>
+      <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("settings.orders.codeTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {prefix.error ? <ErrorBanner>{prefix.error}</ErrorBanner> : null}
+            {err ? <ErrorBanner>{err}</ErrorBanner> : null}
+            {saved ? <StatusText>{t("settings.orders.saved")}</StatusText> : null}
+            <FieldGroup>
+              <Field data-invalid={!valid || undefined}>
+                <FieldLabel htmlFor="settings-order-code-prefix">
+                  {t("settings.orders.prefixLabel")}
+                </FieldLabel>
+                <Input
+                  id="settings-order-code-prefix"
+                  name="order-code-prefix"
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={10}
+                  aria-invalid={!valid || undefined}
+                  value={current}
+                  placeholder={t("settings.orders.prefixPlaceholder")}
+                  onChange={(event) => {
+                    setValue(event.target.value.toUpperCase());
+                    setSaved(false);
+                  }}
+                />
+                <FieldDescription>
+                  {t("settings.orders.prefixHint", { example })}
+                </FieldDescription>
+                {!valid ? (
+                  <FieldError>{t("settings.orders.prefixInvalid")}</FieldError>
+                ) : null}
+              </Field>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={busy || !valid}
+                  onClick={() => void save()}
+                >
+                  <Save data-icon="inline-start" aria-hidden="true" />
+                  {t("common.save")}
+                </Button>
+              </div>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+      </div>
     </>
   );
 }
