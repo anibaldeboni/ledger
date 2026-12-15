@@ -60,14 +60,20 @@ export function OrderItemsEditor({
         <p className="text-sm text-muted-foreground">{t("orders.items.empty")}</p>
       ) : (
         <TableSurface className="overflow-hidden">
-          <Table className="min-w-[44rem]">
+          <Table className="w-full table-fixed">
             <TableHeader>
               <TableRow>
                 <TableHead>{t("orders.items.product")}</TableHead>
-                <TableHead className="w-28">{t("orders.items.quantity")}</TableHead>
-                <TableHead className="w-40">{t("orders.items.unitPrice")}</TableHead>
-                <TableHead className="w-32 text-right">{t("orders.items.subtotal")}</TableHead>
-                <TableHead className="w-14" />
+                <TableHead className="w-20 whitespace-normal leading-tight">
+                  {t("orders.items.quantity")}
+                </TableHead>
+                <TableHead className="w-32 whitespace-normal leading-tight">
+                  {t("orders.items.unitPrice")}
+                </TableHead>
+                <TableHead className="w-28 whitespace-normal text-right leading-tight">
+                  {t("orders.items.subtotal")}
+                </TableHead>
+                <TableHead className="w-16" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -113,7 +119,7 @@ export function OrderItemsEditor({
                         }
                       />
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="whitespace-normal text-right tabular-nums">
                       {brl(lineTotal, locale)}
                     </TableCell>
                     <TableCell>

@@ -740,23 +740,23 @@ export default function OrderForm({
                 ) : (
                   <div className="flex flex-col gap-3">
                     <TableSurface className="overflow-hidden">
-                      <Table className="min-w-[52rem]">
+                      <Table className="w-full table-fixed">
                         <TableHeader>
                           <TableRow>
                             <TableHead>{t("orders.items.product")}</TableHead>
-                            <TableHead className="w-20 text-right">
+                            <TableHead className="w-16 whitespace-normal text-right leading-tight">
                               {t("orders.items.quantity")}
                             </TableHead>
-                            <TableHead className="w-32 text-right">
+                            <TableHead className="w-28 whitespace-normal text-right leading-tight">
                               {t("orders.items.unitPrice")}
                             </TableHead>
-                            <TableHead className="w-32 text-right">
+                            <TableHead className="w-28 whitespace-normal text-right leading-tight">
                               {t("orders.items.discountAllocated")}
                             </TableHead>
-                            <TableHead className="w-32 text-right">
+                            <TableHead className="w-28 whitespace-normal text-right leading-tight">
                               {t("orders.items.productionCost")}
                             </TableHead>
-                            <TableHead className="w-32 text-right">
+                            <TableHead className="w-24 whitespace-normal text-right leading-tight">
                               {t("orders.items.tax")}
                             </TableHead>
                           </TableRow>
@@ -764,20 +764,22 @@ export default function OrderForm({
                         <TableBody>
                           {orderItems.map((item) => (
                             <TableRow key={item.id || `${item.productId}-${item.productName}`}>
-                              <TableCell className="font-medium">{item.productName}</TableCell>
+                              <TableCell className="whitespace-normal break-words font-medium">
+                                {item.productName}
+                              </TableCell>
                               <TableCell className="text-right tabular-nums">
                                 {item.quantity}
                               </TableCell>
-                              <TableCell className="text-right tabular-nums">
+                              <TableCell className="whitespace-normal text-right tabular-nums">
                                 {brl(item.unitPrice, locale)}
                               </TableCell>
-                              <TableCell className="text-right tabular-nums">
+                              <TableCell className="whitespace-normal text-right tabular-nums">
                                 {brl(item.discountAllocated, locale)}
                               </TableCell>
-                              <TableCell className="text-right tabular-nums">
+                              <TableCell className="whitespace-normal text-right tabular-nums">
                                 {brl(item.productionCostSnapshot, locale)}
                               </TableCell>
-                              <TableCell className="text-right tabular-nums">
+                              <TableCell className="whitespace-normal text-right tabular-nums">
                                 {brl(item.taxAmount, locale)}
                                 {item.taxRateSnapshot > 0 ? (
                                   <span className="block text-xs text-muted-foreground">
