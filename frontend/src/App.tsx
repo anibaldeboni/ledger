@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Factory, Moon, Package, Scale, Settings as SettingsIcon, Sun } from "lucide-react";
+import { Factory, Moon, Package, Scale, Settings as SettingsIcon, ShoppingCart, Sun, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import appIcon from "../../assets/app.png";
 import { languageOptions } from "./i18n";
@@ -9,6 +9,9 @@ import { Field, FieldLabel } from "./components/ui/field";
 import { NativeSelect } from "./components/ui/native-select";
 import { usePrefersDark } from "./lib/hooks";
 import { applyTheme, readTheme, resolveTheme, saveTheme, type Theme } from "./lib/theme";
+import Clients from "./pages/Clients";
+import OrderForm from "./pages/OrderForm";
+import Orders from "./pages/Orders";
 import ProductionWorkspace from "./pages/ProductionWorkspace";
 import Products from "./pages/Products";
 import ProductForm from "./pages/ProductForm";
@@ -17,6 +20,9 @@ import Settings from "./pages/Settings";
 
 type View =
   | { page: "products" }
+  | { page: "orders" }
+  | { page: "orderForm"; orderId?: number }
+  | { page: "clients" }
   | { page: "production" }
   | { page: "reverse" }
   | { page: "settings" }
@@ -92,6 +98,18 @@ export default function App() {
             onClick={() => setView({ page: "products" })}
           />
           <NavItem
+            current={view.page === "orders" || view.page === "orderForm"}
+            icon={ShoppingCart}
+            label={t("nav.orders")}
+            onClick={() => setView({ page: "orders" })}
+          />
+          <NavItem
+            current={view.page === "clients"}
+            icon={Users}
+            label={t("nav.clients")}
+            onClick={() => setView({ page: "clients" })}
+          />
+          <NavItem
             current={view.page === "production"}
             icon={Factory}
             label={t("nav.production")}
@@ -152,6 +170,15 @@ export default function App() {
             />
           ) : view.page === "form" ? (
             <ProductForm productId={view.productId} onBack={() => setView({ page: "products" })} />
+          ) : view.page === "orders" ? (
+            <Orders
+              onNew={() => setView({ page: "orderForm" })}
+              onOpen={(id) => setView({ page: "orderForm", orderId: id })}
+            />
+          ) : view.page === "orderForm" ? (
+            <OrderForm orderId={view.orderId} onBack={() => setView({ page: "orders" })} />
+          ) : view.page === "clients" ? (
+            <Clients />
           ) : view.page === "production" ? (
             <ProductionWorkspace />
           ) : view.page === "reverse" ? (

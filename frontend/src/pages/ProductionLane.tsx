@@ -11,6 +11,7 @@ import {
   ShieldPlus,
   RotateCcwClock,
   Printer3d,
+  Receipt,
   StickyNote,
 } from "lucide-react";
 import {
@@ -131,6 +132,16 @@ export default function ProductionLane({
             #{order.id}
           </Badge>
         </div>
+        {order.salesOrderCode ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Badge variant="outline" className="tabular-nums">
+              #{order.salesOrderCode}
+            </Badge>
+            <span className="text-xs text-muted-foreground">
+              {t("production.salesOrderRef", { id: order.salesOrderId })}
+            </span>
+          </div>
+        ) : null}
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
           <ShieldPlus
             className="size-4 shrink-0"
@@ -298,6 +309,7 @@ export default function ProductionLane({
         <StageCell
           key={column.id}
           orderId={order.id}
+          salesOrderCode={order.salesOrderCode}
           column={column}
           tickets={tickets.filter((ticket) => ticket.columnId === column.id)}
           columns={columns}
@@ -313,6 +325,7 @@ export default function ProductionLane({
 
 function StageCell({
   orderId,
+  salesOrderCode,
   column,
   tickets,
   columns,
@@ -322,6 +335,7 @@ function StageCell({
   onToggleFilament,
 }: {
   orderId: number;
+  salesOrderCode: string;
   column: ProductionColumn;
   tickets: ProductionTicket[];
   columns: ProductionColumn[];
@@ -351,6 +365,7 @@ function StageCell({
           <TicketCard
             key={ticket.id}
             ticket={ticket}
+            salesOrderCode={salesOrderCode}
             columns={columns}
             locale={locale}
             busy={busy}
@@ -366,6 +381,7 @@ function StageCell({
 
 function TicketCard({
   ticket,
+  salesOrderCode,
   columns,
   locale,
   busy,
@@ -374,6 +390,7 @@ function TicketCard({
   onToggleFilament,
 }: {
   ticket: ProductionTicket;
+  salesOrderCode: string;
   columns: ProductionColumn[];
   locale: string;
   busy: boolean;
@@ -428,7 +445,16 @@ function TicketCard({
             #{ticket.productId}
           </Badge>
         </CardAction>
-        <CardDescription className="flex items-center gap-1.5">
+        <CardDescription className="flex flex-wrap items-center gap-1.5">
+          {salesOrderCode && ticket.salesOrderItemId > 0 ? (
+            <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
+              <Receipt className="size-4" aria-hidden="true" />
+              {t("production.ticketSalesOrderRef", {
+                code: salesOrderCode,
+                itemId: ticket.salesOrderItemId,
+              })}
+            </span>
+          ) : null}
           <Tooltip>
             <TooltipTrigger asChild>
               <span

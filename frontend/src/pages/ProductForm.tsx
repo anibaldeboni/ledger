@@ -15,6 +15,8 @@ import {
   type PricingSnapshot,
   type Printer,
   type ProductEditor,
+  SalesChannelType,
+  type SalesChannel,
   type Tariff,
 } from "../../bindings/ledger/internal/domain/models";
 import { ColorSwatch } from "../components/color-swatch";
@@ -90,6 +92,23 @@ const CALC_DEBOUNCE_MS = 300;
 // Mensagem de negócio do backend; o texto em pt-BR é o exigido pela regra S7.
 const DENOMINATOR_PT =
   "A soma da margem de lucro, taxas do marketplace e impostos atingiu ou ultrapassou 100%. Reduza a margem desejada ou altere o canal de venda.";
+
+function directChannelFeeSummary(
+  channel: SalesChannel,
+  t: (key: string) => string,
+  locale: string,
+): string {
+  const parts = [
+    `${t("productForm.channel.fixedFee")}: ${brl(channel.fixedFeePerOrder, locale)}`,
+  ];
+  if (channel.channelType === SalesChannelType.SalesChannelDirectCardLink) {
+    parts.push(
+      `${t("productForm.channel.gatewayRate")}: ${pct(channel.paymentGatewayRate, locale)}`,
+      `${t("productForm.channel.anticipationFee")}: ${brl(channel.anticipationFee, locale)}`,
+    );
+  }
+  return parts.join(" · ");
+}
 
 function CostBreakdown({ result, locale }: { result: Costs | null; locale: string }) {
   const { t } = useTranslation();
@@ -252,6 +271,14 @@ export default function ProductForm({
         LedgerService.GetFiscalProfile(),
         LedgerService.ListFiscalRates(),
         LedgerService.ListMarketplaces(),
+        LedgerService.ListSalesChannels(),
+        (async () => {
+          try {
+            return await LedgerService.GetDefaultSalesChannel();
+          } catch {
+            return null;
+          }
+        })(),
       ] as const),
     [],
   );
@@ -277,6 +304,7 @@ export default function ProductForm({
   const [calculating, setCalculating] = useState(false);
   const [newCat, setNewCat] = useState({ name: "", value: 0 as Cents });
   const [newCatOpen, setNewCatOpen] = useState(false);
+  const [simulationChannelId, setSimulationChannelId] = useState<number | null>(null);
 
   // Pré-preenche a partir do produto carregado (edição).
   useEffect(() => {
@@ -327,8 +355,35 @@ export default function ProductForm({
   const profile: FiscalProfile | undefined = lists.data?.[4];
   const rates: FiscalRate[] = lists.data?.[5] ?? [];
   const marketplaces: Marketplace[] = lists.data?.[6] ?? [];
+  const salesChannels: SalesChannel[] = lists.data?.[7] ?? [];
+  const marketplaceById = new Map(marketplaces.map((item) => [item.id, item]));
   const marketplace = pricing?.marketplace ?? null;
-  const marketplaceId = marketplace?.marketplaceId ?? 0;
+  const selectedSimulationChannel =
+    salesChannels.find((channel) => channel.id === simulationChannelId) ?? null;
+
+  useEffect(() => {
+    if (!lists.data || !pricing || simulationChannelId !== null) return;
+    const savedMarketplaceId = pricing.marketplace?.marketplaceId ?? 0;
+    if (savedMarketplaceId > 0) {
+      const matching = salesChannels.find(
+        (channel) =>
+          channel.channelType === SalesChannelType.SalesChannelMarketplace &&
+          channel.marketplaceId === savedMarketplaceId,
+      );
+      setSimulationChannelId(matching?.id ?? 0);
+      return;
+    }
+    const defaultChannel = lists.data[8] ?? salesChannels[0] ?? null;
+    if (!defaultChannel) {
+      setSimulationChannelId(0);
+      return;
+    }
+    setSimulationChannelId(defaultChannel.id);
+    if (defaultChannel.channelType === SalesChannelType.SalesChannelMarketplace) {
+      void selectMarketplace(defaultChannel.marketplaceId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lists.data, pricing, salesChannels, simulationChannelId]);
 
   // Validação (S8) derivada do estado, sem efeitos.
   const platesValid =
@@ -466,18 +521,30 @@ export default function ProductForm({
   }
 
   async function selectMarketplace(id: number) {
-    if (!pricing) return;
     if (id === 0) {
-      setPricing({ ...pricing, marketplace: null });
+      setPricing((current) => (current ? { ...current, marketplace: null } : current));
       return;
     }
     try {
       clearError();
       const snapshot = await LedgerService.GetMarketplaceSnapshot(id);
-      setPricing({ ...pricing, marketplace: snapshot });
-
+      setPricing((current) => (current ? { ...current, marketplace: snapshot } : current));
     } catch (e) {
       setActionError(e);
+    }
+  }
+
+  async function selectSalesChannel(id: number) {
+    setSimulationChannelId(id);
+    const channel = salesChannels.find((item) => item.id === id) ?? null;
+    if (!channel) {
+      await selectMarketplace(0);
+      return;
+    }
+    if (channel.channelType === SalesChannelType.SalesChannelMarketplace) {
+      await selectMarketplace(channel.marketplaceId);
+    } else {
+      await selectMarketplace(0);
     }
   }
 
@@ -833,23 +900,37 @@ export default function ProductForm({
 
               <FieldGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <Field>
-                  <FieldLabel htmlFor="product-marketplace">{t("productForm.fields.marketplace")}</FieldLabel>
+                  <FieldLabel htmlFor="product-sales-channel">
+                    {t("productForm.fields.salesChannel")}
+                  </FieldLabel>
                   <NativeSelect
-                    id="product-marketplace"
-                    value={marketplaceId}
+                    id="product-sales-channel"
+                    value={simulationChannelId ?? 0}
                     disabled={!pricing}
-                    onChange={(e) => void selectMarketplace(Number(e.target.value))}
+                    onChange={(e) => void selectSalesChannel(Number(e.target.value))}
                   >
                     <option value={0}>{t("productForm.marketplaceNone")}</option>
-                    {marketplaces.map((item) => {
-                      const active = item.versions?.find((version) => version.active);
-                      return (
-                        <option key={item.id} value={item.id}>
-                          {item.name}{active ? ` · ${active.label}` : ""}
-                        </option>
-                      );
-                    })}
+                    {salesChannels.map((channel) => (
+                      <option key={channel.id} value={channel.id}>
+                        {channel.name}
+                        {channel.channelType === SalesChannelType.SalesChannelMarketplace
+                          ? ` · ${marketplaceById.get(channel.marketplaceId)?.name ?? t("productForm.fields.marketplace")}`
+                          : ""}
+                      </option>
+                    ))}
                   </NativeSelect>
+                  {selectedSimulationChannel &&
+                  selectedSimulationChannel.channelType !==
+                    SalesChannelType.SalesChannelMarketplace ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t("productForm.channel.directHint")}{" "}
+                      {directChannelFeeSummary(selectedSimulationChannel, t, locale)}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {t("productForm.channel.simulationHint")}
+                    </p>
+                  )}
                 </Field>
 
                 {marketplace ? (marketplace.fields ?? []).map(renderMarketplaceField) : null}
