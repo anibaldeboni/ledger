@@ -1,7 +1,7 @@
-# Ledger · Orçamentos 3D
+# Ledger · Produtos 3D
 
-App desktop (Wails v3 + React) para calcular e guardar orçamentos de impressão 3D.
-Nova versão do `calc3d`, com múltiplos filamentos por orçamento (um por cor/plate),
+App desktop (Wails v3 + React) para calcular e guardar produtos de impressão 3D.
+Nova versão do `calc3d`, com múltiplos filamentos por produto (um por cor/plate),
 cadastros persistentes em SQLite e integração com o [Spoolman](https://donkie.github.io/Spoolman/).
 
 ## Stack
@@ -35,11 +35,11 @@ cd frontend && npm run test:i18n
 
 Abra **Produção** na navegação e escolha uma guia:
 
-- **Quadro**: crie um pedido e adicione orçamentos salvos. Cada ticket representa uma execução; mova-o arrastando para outra etapa ou usando o seletor do ticket. Em **Configurações**, a lista de etapas fica à esquerda e o editor da etapa selecionada à direita. Arraste pelo ícone da alça (ou use o menu da etapa) para reordenar; renomeie e configure as capacidades no painel: entrada, conta como cancelado, marca filamentos como impressos e conclui o pedido. A etapa de entrada é obrigatória e não pode ser excluída; etapas com tickets não podem ser excluídas. Cada capacidade é explicada ao lado do seu controle.
-- **Arquivo**: consulte pedidos concluídos que foram arquivados. Ao arquivar, o nome e as estimativas do orçamento são congelados; editar ou excluir o orçamento depois não altera o que aparece no arquivo. O motivo de cancelamento registrado no ticket também aparece aqui.
-- **Relatórios**: informe as datas inicial e final do calendário local (ambas inclusivas) para listar pedidos concluídos pela data de conclusão. O relatório mostra o tempo acumulado de cada ticket por etapa, duração do pedido (criação até conclusão) e estimativas de impressão e filamento do orçamento (vivas até o arquivamento, congeladas depois). Esses valores são estimativas, não consumo medido. Pedidos excluídos aparecem apenas na contagem de cancelados, pela data da exclusão; eles não são listados individualmente. Use **Exportar CSV** para baixar o resumo e os detalhes por pedido, ticket e etapa; o CSV inclui o motivo de cancelamento. Ao mover um ticket para uma etapa que conta como cancelado, o app pede um motivo opcional, exibido no card, no arquivo e no relatório.
+- **Quadro**: crie um pedido e adicione produtos salvos. Cada ticket representa uma execução; mova-o arrastando para outra etapa ou usando o seletor do ticket. Em **Configurações**, a lista de etapas fica à esquerda e o editor da etapa selecionada à direita. Arraste pelo ícone da alça (ou use o menu da etapa) para reordenar; renomeie e configure as capacidades no painel: entrada, conta como cancelado, marca filamentos como impressos e conclui o pedido. A etapa de entrada é obrigatória e não pode ser excluída; etapas com tickets não podem ser excluídas. Cada capacidade é explicada ao lado do seu controle.
+- **Arquivo**: consulte pedidos concluídos que foram arquivados. Ao arquivar, o nome e as estimativas do produto são congelados; editar ou excluir o produto depois não altera o que aparece no arquivo. O motivo de cancelamento registrado no ticket também aparece aqui.
+- **Relatórios**: informe as datas inicial e final do calendário local (ambas inclusivas) para listar pedidos concluídos pela data de conclusão. O relatório mostra o tempo acumulado de cada ticket por etapa, duração do pedido (criação até conclusão) e estimativas de impressão e filamento do produto (vivas até o arquivamento, congeladas depois). Esses valores são estimativas, não consumo medido. Pedidos excluídos aparecem apenas na contagem de cancelados, pela data da exclusão; eles não são listados individualmente. Use **Exportar CSV** para baixar o resumo e os detalhes por pedido, ticket e etapa; o CSV inclui o motivo de cancelamento. Ao mover um ticket para uma etapa que conta como cancelado, o app pede um motivo opcional, exibido no card, no arquivo e no relatório.
 
-O valor de um pedido é a soma dos preços combinados no momento em que cada orçamento foi adicionado; recalcular o orçamento depois não altera esse valor. Para renegociar, remova o ticket (enquanto a execução não começou) e adicione-o novamente. Orçamentos ligados apenas a pedidos excluídos ou arquivados podem ser excluídos sem afetar o arquivo nem o relatório.
+O valor de um pedido é a soma dos preços combinados no momento em que cada produto foi adicionado; recalcular o produto depois não altera esse valor. Para renegociar, remova o ticket (enquanto a execução não começou) e adicione-o novamente. Produtos ligados apenas a pedidos excluídos ou arquivados podem ser excluídos sem afetar o arquivo nem o relatório.
 
 Excluir um pedido é uma exclusão lógica: ele some do quadro, mas tickets e histórico são preservados. Para concluir um pedido manualmente, use a ação **Concluir pedido**; quando todos os tickets chegam a etapas com a capacidade **Conclui o pedido**, o app pede confirmação antes de registrar a data de conclusão. Sem nenhuma etapa com essa capacidade, a conclusão continua manual.
 

@@ -27,7 +27,7 @@ The Settings screen is the visual baseline. Shared components enforce the rules;
 
 ## Actions
 
-- Orange `cta`: commercial commitment only (create/save quote, create production order, prices).
+- Orange `cta`: commercial commitment only (create/save product, create production order, prices).
 - Blue `default`: configuration and management actions (add printer/tariff/filament/category, save Spoolman URL).
 - Each row exposes at most one inline primary action; secondary and destructive actions live in `RowActions`.
 - Every irreversible action (delete, archive, complete-and-archive) confirms through `ConfirmDialog`. Field errors use `FieldError` under the field; page failures use `ErrorBanner`.
@@ -57,5 +57,5 @@ The Settings screen is the visual baseline. Shared components enforce the rules;
 ## Exceptions
 
 - Production board: `text-base` and `bg-muted` on sticky header cells; the opaque background is required for sticky geometry. The board's scroll region keeps an outline focus ring because it is a landmark, not a control.
-- Quote-form stepper: compact `h-10!` input between `icon-sm` buttons.
+- Product-form stepper: compact `h-10!` input between `icon-sm` buttons.
 - Print-only tables inside report cards keep the primitive header tint.
