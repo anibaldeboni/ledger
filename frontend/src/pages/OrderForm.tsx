@@ -4,9 +4,10 @@ import { ArrowLeft, CircleAlert } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import {
   OrderStatus,
+  SalesChannelType,
   type Client,
-  type Marketplace,
   type Order,
+  type PaymentMethod,
   type ProductSummary,
   type SalesChannel,
 } from "../../bindings/ledger/internal/domain/models";
@@ -57,14 +58,14 @@ import {
 } from "../lib/hooks";
 import {
   asOrderStatus,
-  channelTypeKey,
   discountPercentFromAmount,
   effectiveDiscountAmount,
   formatOrderDate,
-  isMarketplaceChannel,
   itemsSubtotal,
   localISODate,
   parseQuantity,
+  parseSalesChannelValue,
+  salesChannelValue,
   unfinishedTicketsForSalesOrder,
   cancellableStages,
 } from "../lib/orders";
@@ -115,13 +116,13 @@ export default function OrderForm({
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const lists = useAsync(async () => {
-    const [products, channels, marketplaces, defaultChannel] = await Promise.all([
+    const [products, channels, paymentMethods, defaultPaymentMethod] = await Promise.all([
       LedgerService.ListProducts(),
       LedgerService.ListSalesChannels(),
-      LedgerService.ListMarketplaces(),
+      LedgerService.ListPaymentMethods(),
       (async () => {
         try {
-          return await LedgerService.GetDefaultSalesChannel();
+          return await LedgerService.GetDefaultPaymentMethod();
         } catch {
           return null;
         }
@@ -130,8 +131,8 @@ export default function OrderForm({
     return {
       products: products ?? [],
       channels: channels ?? [],
-      marketplaces: marketplaces ?? [],
-      defaultChannel,
+      paymentMethods: paymentMethods ?? [],
+      defaultPaymentMethod,
     };
   }, []);
   const editing = useAsync(
@@ -140,14 +141,14 @@ export default function OrderForm({
   );
   const products: ProductSummary[] = lists.data?.products ?? [];
   const channels: SalesChannel[] = lists.data?.channels ?? [];
-  const marketplaces: Marketplace[] = lists.data?.marketplaces ?? [];
-  const marketplaceById = new Map(marketplaces.map((item) => [item.id, item]));
+  const paymentMethods: PaymentMethod[] = lists.data?.paymentMethods ?? [];
 
   const [order, setOrder] = useState<Order | null>(null);
   const [clientId, setClientId] = useState(0);
   const [clientName, setClientName] = useState("");
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
-  const [salesChannelId, setSalesChannelId] = useState(0);
+  const [channelValue, setChannelValue] = useState("DIRECT");
+  const [paymentMethodId, setPaymentMethodId] = useState(0);
   const [items, setItems] = useState<OrderItemForm[]>([]);
   const [discountMode, setDiscountMode] = useState<"amount" | "percent">("amount");
   const [discountAmount, setDiscountAmount] = useState<Cents>(0);
@@ -174,7 +175,8 @@ export default function OrderForm({
     setClientId(loaded.clientId || 0);
     setClientName(loaded.clientName || "");
     setSelectedClient(null);
-    setSalesChannelId(loaded.salesChannelId || 0);
+    setChannelValue(salesChannelValue(loaded.salesChannelType, loaded.marketplaceId));
+    setPaymentMethodId(loaded.paymentMethodId || 0);
     const loadedItems = loaded.items ?? [];
     setItems(
       loadedItems.map((item, index) => ({
@@ -214,10 +216,10 @@ export default function OrderForm({
   }, [orderId, editing.data, hydrateFromOrder]);
 
   useEffect(() => {
-    if (orderId || !lists.data || salesChannelId !== 0) return;
-    const fallback = lists.data.defaultChannel ?? lists.data.channels[0] ?? null;
-    if (fallback) setSalesChannelId(fallback.id);
-  }, [orderId, lists.data, salesChannelId]);
+    if (orderId || !lists.data || paymentMethodId !== 0) return;
+    const fallback = lists.data.defaultPaymentMethod ?? lists.data.paymentMethods[0] ?? null;
+    if (fallback) setPaymentMethodId(fallback.id);
+  }, [orderId, lists.data, paymentMethodId]);
 
   const status = asOrderStatus(order?.status ?? "draft");
   const readOnly = status !== "draft";
@@ -243,21 +245,37 @@ export default function OrderForm({
         parseQuantity(item.quantity) > 0 &&
         item.unitPrice >= 0,
     );
-  const calcReady = !readOnly && hasClient && salesChannelId > 0 && itemsReady;
-  const selectedChannel = channels.find((channel) => channel.id === salesChannelId) ?? null;
+  const parsedChannel = parseSalesChannelValue(channelValue);
+  const selectedChannel =
+    channels.find((channel) =>
+      parsedChannel.salesChannelType === "MARKETPLACE"
+        ? channel.channelType === "MARKETPLACE" &&
+          channel.marketplaceId === parsedChannel.marketplaceId
+        : channel.channelType === "DIRECT",
+    ) ?? null;
+  const selectedPaymentMethod =
+    paymentMethods.find((method) => method.id === paymentMethodId) ?? null;
+  const calcReady =
+    !readOnly && hasClient && paymentMethodId > 0 && selectedChannel !== null && itemsReady;
   const snapshotChannel = order?.salesChannelSnapshot?.channel ?? null;
   const displayChannel = readOnly ? snapshotChannel ?? selectedChannel : selectedChannel;
+  const channelIsMarketplace = displayChannel?.channelType === "MARKETPLACE";
+  const displayChannelName = channelIsMarketplace
+    ? displayChannel?.name ?? t("orders.channel.choose")
+    : t("fiscal.directChannel");
   const validationHint = !hasClient
     ? t("orders.errors.clientRequired")
-    : salesChannelId <= 0
+    : selectedChannel === null
       ? t("orders.errors.channelRequired")
-      : items.length === 0
-        ? t("orders.errors.itemsRequired")
-        : items.some((item) => item.productId <= 0)
-          ? t("orders.errors.productRequired")
-          : items.some((item) => parseQuantity(item.quantity) <= 0)
-            ? t("orders.errors.quantityInvalid")
-            : null;
+      : paymentMethodId <= 0
+        ? t("orders.errors.paymentMethodRequired")
+        : items.length === 0
+          ? t("orders.errors.itemsRequired")
+          : items.some((item) => item.productId <= 0)
+            ? t("orders.errors.productRequired")
+            : items.some((item) => parseQuantity(item.quantity) <= 0)
+              ? t("orders.errors.quantityInvalid")
+              : null;
   const canSubmit = calcReady && calcError === null;
 
   const searchClients = useCallback(
@@ -276,7 +294,13 @@ export default function OrderForm({
       clientDocument: selectedClient?.document ?? "",
       clientPhone: selectedClient?.phone ?? "",
       clientAddressSnapshot: emptyClientAddress(),
-      salesChannelId,
+      salesChannelType:
+        parsedChannel.salesChannelType === "MARKETPLACE"
+          ? SalesChannelType.SalesChannelMarketplace
+          : SalesChannelType.SalesChannelDirect,
+      marketplaceId: parsedChannel.marketplaceId,
+      paymentMethodId,
+      paymentMethodName: selectedPaymentMethod?.name ?? "",
       itemsSubtotal: 0,
       discountAmount: discount,
       customerShippingPaid,
@@ -290,6 +314,7 @@ export default function OrderForm({
       netProfit: 0,
       commissionRateSnapshot: 0,
       fixedFeeSnapshot: 0,
+      paymentFixedFeeSnapshot: 0,
       paymentGatewayRateSnapshot: 0,
       anticipationFeeSnapshot: 0,
       salesChannelSnapshot: null,
@@ -355,7 +380,9 @@ export default function OrderForm({
     clientId,
     clientName,
     selectedClient,
-    salesChannelId,
+    channelValue,
+    paymentMethodId,
+    selectedPaymentMethod,
     items,
     discountMode,
     discountAmount,
@@ -766,46 +793,78 @@ export default function OrderForm({
                 <Field className="sm:col-span-2">
                   <FieldLabel htmlFor="order-channel">{t("orders.channel.label")}</FieldLabel>
                   {readOnly ? (
-                    <p className="text-sm">
-                      {displayChannel?.name ?? "—"}
-                      {displayChannel ? (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · {t(channelTypeKey(displayChannel.channelType))}
-                        </span>
-                      ) : null}
-                    </p>
+                    <p className="text-sm">{displayChannelName}</p>
                   ) : (
                     <NativeSelect
                       id="order-channel"
                       name="order-channel"
                       disabled={busy}
-                      value={salesChannelId}
-                      onChange={(event) => setSalesChannelId(Number(event.target.value))}
+                      value={channelValue}
+                      onChange={(event) => setChannelValue(event.target.value)}
                     >
-                      <option value={0}>{t("orders.channel.choose")}</option>
-                      {channels.map((channel) => (
-                        <option key={channel.id} value={channel.id}>
-                          {channel.name}
-                          {isMarketplaceChannel(channel)
-                            ? ` · ${marketplaceById.get(channel.marketplaceId)?.name ?? "Marketplace"}`
-                            : ` · ${t(channelTypeKey(channel.channelType))}`}
-                        </option>
-                      ))}
+                      <option value="DIRECT">{t("fiscal.directChannel")}</option>
+                      {channels
+                        .filter(
+                          (channel) =>
+                            channel.channelType === "MARKETPLACE" &&
+                            channel.marketplaceId > 0,
+                        )
+                        .map((channel) => (
+                          <option
+                            key={channel.id}
+                            value={`MARKETPLACE:${channel.marketplaceId}`}
+                          >
+                            {channel.name}
+                          </option>
+                        ))}
                     </NativeSelect>
                   )}
                   {displayChannel ? (
                     <FieldDescription>
-                      {isMarketplaceChannel(displayChannel)
+                      {channelIsMarketplace
                         ? t("orders.channel.marketplaceInfo", {
                             name:
                               order?.salesChannelSnapshot?.marketplace?.marketplaceName ??
-                              marketplaceById.get(displayChannel.marketplaceId)?.name ??
-                              `#${displayChannel.marketplaceId}`,
+                              displayChannel.name,
                           })
-                        : `${t("orders.channel.directInfo")} · ${directFeeSummary(displayChannel, t, locale)}`}
+                        : t("orders.channel.directInfo")}
                     </FieldDescription>
                   ) : null}
+                </Field>
+
+                <Field className="sm:col-span-2">
+                  <FieldLabel htmlFor="order-payment-method">
+                    {t("orders.channel.paymentMethodLabel")}
+                  </FieldLabel>
+                  {readOnly ? (
+                    <p className="text-sm">{order?.paymentMethodName || "—"}</p>
+                  ) : (
+                    <NativeSelect
+                      id="order-payment-method"
+                      name="order-payment-method"
+                      disabled={busy}
+                      value={paymentMethodId}
+                      onChange={(event) => setPaymentMethodId(Number(event.target.value))}
+                    >
+                      <option value={0}>{t("orders.channel.choosePaymentMethod")}</option>
+                      {paymentMethods.map((method) => (
+                        <option key={method.id} value={method.id}>
+                          {method.name}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  )}
+                  {readOnly && order ? (
+                    <FieldDescription>
+                      {paymentSnapshotFeeSummary(order, t, locale)}
+                    </FieldDescription>
+                  ) : selectedPaymentMethod ? (
+                    <FieldDescription>
+                      {paymentMethodFeeSummary(selectedPaymentMethod, t, locale)}
+                    </FieldDescription>
+                  ) : (
+                    <FieldDescription>{t("orders.channel.paymentMethodHint")}</FieldDescription>
+                  )}
                 </Field>
 
                 <Field>
@@ -1074,19 +1133,26 @@ export default function OrderForm({
   );
 }
 
-function directFeeSummary(
-  channel: SalesChannel,
+function paymentMethodFeeSummary(
+  method: PaymentMethod,
   t: (key: string) => string,
   locale: string,
 ): string {
-  const parts = [
-    `${t("orders.channel.feeFixed")}: ${brl(channel.fixedFeePerOrder, locale)}`,
-  ];
-  if (channel.channelType === "DIRECT_CARD_LINK") {
-    parts.push(
-      `${t("orders.channel.feeGateway")}: ${pct(channel.paymentGatewayRate, locale)}`,
-      `${t("orders.channel.feeAnticipation")}: ${brl(channel.anticipationFee, locale)}`,
-    );
-  }
-  return parts.join(" · ");
+  return [
+    `${t("orders.channel.feeFixed")}: ${brl(method.fixedFeePerOrder, locale)}`,
+    `${t("orders.channel.feeGateway")}: ${pct(method.paymentGatewayRate, locale)}`,
+    `${t("orders.channel.feeAnticipation")}: ${brl(method.anticipationFee, locale)}`,
+  ].join(" · ");
+}
+
+function paymentSnapshotFeeSummary(
+  order: Order,
+  t: (key: string) => string,
+  locale: string,
+): string {
+  return [
+    `${t("orders.channel.feeFixed")}: ${brl(order.paymentFixedFeeSnapshot, locale)}`,
+    `${t("orders.channel.feeGateway")}: ${pct(order.paymentGatewayRateSnapshot, locale)}`,
+    `${t("orders.channel.feeAnticipation")}: ${brl(order.anticipationFeeSnapshot, locale)}`,
+  ].join(" · ");
 }

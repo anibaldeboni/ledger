@@ -23,10 +23,7 @@ export function isMarketplaceChannel(channel: SalesChannel | null | undefined): 
 }
 
 export function isDirectChannel(channel: SalesChannel | null | undefined): boolean {
-  return (
-    channel?.channelType === "DIRECT_PIX_CASH" ||
-    channel?.channelType === "DIRECT_CARD_LINK"
-  );
+  return channel?.channelType === "DIRECT";
 }
 
 export function channelTypeKey(
@@ -35,13 +32,34 @@ export function channelTypeKey(
   switch (type) {
     case "MARKETPLACE":
       return "settings.channels.typeMarketplace";
-    case "DIRECT_PIX_CASH":
-      return "settings.channels.typePixCash";
-    case "DIRECT_CARD_LINK":
-      return "settings.channels.typeCardLink";
+    case "DIRECT":
+      return "fiscal.directChannel";
     default:
-      return "settings.channels.type";
+      return "orders.channel.label";
   }
+}
+
+export type ParsedSalesChannel = {
+  salesChannelType: "DIRECT" | "MARKETPLACE";
+  marketplaceId: number;
+};
+
+export function salesChannelValue(
+  type: string | undefined,
+  marketplaceId: number,
+): string {
+  if (type === "MARKETPLACE" && marketplaceId > 0) return `MARKETPLACE:${marketplaceId}`;
+  return "DIRECT";
+}
+
+export function parseSalesChannelValue(value: string): ParsedSalesChannel {
+  if (value.startsWith("MARKETPLACE:")) {
+    const marketplaceId = Number.parseInt(value.slice("MARKETPLACE:".length), 10);
+    if (Number.isSafeInteger(marketplaceId) && marketplaceId > 0) {
+      return { salesChannelType: "MARKETPLACE", marketplaceId };
+    }
+  }
+  return { salesChannelType: "DIRECT", marketplaceId: 0 };
 }
 
 /** Parses a quantity field as a positive integer (0 when invalid). */
@@ -99,12 +117,24 @@ export function netMarginBasisPoints(
   return Math.round((netProfit * 10000) / totalPaidByCustomer);
 }
 
-/** Channel fees without the shipping subsidy included in TotalFeesAmount. */
+/** Payment method fees derived from the frozen snapshots and fee base. */
+export function paymentMethodFees(
+  feeBase: Cents,
+  fixedFee: Cents,
+  gatewayRate: BasisPoints,
+  anticipationFee: Cents,
+): Cents {
+  const gateway = feeBase > 0 ? applyBasisPoints(feeBase, gatewayRate) : 0;
+  return Math.max(fixedFee, 0) + gateway + Math.max(anticipationFee, 0);
+}
+
+/** Channel fees without the payment method fees and shipping subsidy. */
 export function channelFeesExcludingSubsidy(
   totalFeesAmount: Cents,
   sellerShippingSubsidy: Cents,
+  paymentFees = 0,
 ): Cents {
-  return Math.max(totalFeesAmount - sellerShippingSubsidy, 0);
+  return Math.max(totalFeesAmount - sellerShippingSubsidy - paymentFees, 0);
 }
 
 export function localISODate(date = new Date()): string {

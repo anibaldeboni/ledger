@@ -511,7 +511,10 @@
       "channelsSummary_one": "{{count}} channel",
       "channelsSummary_other": "{{count}} channels",
       "marketplacesNone": "No marketplaces",
-      "marketplacesSummary": "{{count}} marketplaces"
+      "marketplacesSummary": "{{count}} marketplaces",
+      "paymentMethodsNone": "No payment methods",
+      "paymentMethodsSummary_one": "{{count}} payment method",
+      "paymentMethodsSummary_other": "{{count}} payment methods"
     },
     "items": {
       "printer": "printer {{name}}",
@@ -774,6 +777,32 @@
       "newVersion": "New version",
       "newVersionLabel": "New version",
       "weightTable": "Weight table"
+    },
+    "paymentMethods": {
+      "title": "Payment methods",
+      "description": "Configurable payment methods used in orders, with their own fees.",
+      "add": "New payment method",
+      "newTitle": "New payment method",
+      "editTitle": "Edit payment method",
+      "name": "Name",
+      "namePlaceholder": "e.g., Pix, Cash, Card",
+      "fixedFeePerOrder": "Fixed fee per order (R$)",
+      "paymentGatewayRate": "Payment method fee (%)",
+      "anticipationFee": "Anticipation fee (R$)",
+      "ratesHint": "Payment method fees are added to the order total together with the channel/marketplace fees.",
+      "isDefault": "Default payment method",
+      "defaultBadge": "Default",
+      "makeDefault": "Set as default",
+      "inUseError": "This payment method cannot be deleted because it is linked to an order.",
+      "empty": "No payment methods",
+      "emptyHint": "Add a payment method to use in orders.",
+      "feeFixedShort": "Fixed",
+      "feeGatewayShort": "Gateway",
+      "feeAnticipationShort": "Anticipation",
+      "table": {
+        "name": "Payment method",
+        "fees": "Fees"
+      }
     }
   },
   "fiscal": {
@@ -947,11 +976,14 @@
       "label": "Sales channel",
       "choose": "Select a channel…",
       "marketplaceInfo": "Uses the versioned marketplace engine for {{name}}.",
-      "directInfo": "Direct channel with its own rates",
+      "directInfo": "Direct sale, with no channel-specific fees.",
       "feeFixed": "Fixed fee",
       "feeGateway": "Gateway",
       "feeAnticipation": "Anticipation",
-      "noFees": "No fees"
+      "noFees": "No fees",
+      "paymentMethodLabel": "Payment method",
+      "choosePaymentMethod": "Select a payment method…",
+      "paymentMethodHint": "Select how the customer paid; payment method fees are added to the total."
     },
     "fields": {
       "orderDate": "Order date",
@@ -985,7 +1017,9 @@
       "commission": "Commission",
       "fixedFee": "Fixed fee",
       "gateway": "Gateway",
-      "anticipation": "Anticipation"
+      "anticipation": "Anticipation",
+      "paymentFees": "Payment method fees",
+      "paymentFixedFee": "Payment method fixed fee"
     },
     "actions": {
       "saveDraft": "Save draft",
@@ -1010,7 +1044,8 @@
       "shippingNegative": "Shipping values cannot be negative.",
       "subsidyNegative": "Shipping subsidy cannot be negative.",
       "marketplaceMissing": "The marketplace channel has no active version.",
-      "revertProductionStarted": "Cannot revert to draft: production has already left the entry stage."
+      "revertProductionStarted": "Cannot revert to draft: production has already left the entry stage.",
+      "paymentMethodRequired": "Select a payment method."
     },
     "cancelDialog": {
       "title": "Cancel order {{code}}?",

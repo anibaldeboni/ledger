@@ -511,7 +511,10 @@
       "channelsSummary_one": "{{count}} canal",
       "channelsSummary_other": "{{count}} canales",
       "marketplacesNone": "Ningún marketplace",
-      "marketplacesSummary": "{{count}} marketplaces"
+      "marketplacesSummary": "{{count}} marketplaces",
+      "paymentMethodsNone": "Sin medios de pago",
+      "paymentMethodsSummary_one": "{{count}} medio de pago",
+      "paymentMethodsSummary_other": "{{count}} medios de pago"
     },
     "items": {
       "printer": "impresora {{name}}",
@@ -774,6 +777,32 @@
       "newVersion": "Nueva versión",
       "newVersionLabel": "Nueva versión",
       "weightTable": "Tabla de peso"
+    },
+    "paymentMethods": {
+      "title": "Medios de pago",
+      "description": "Formas de pago configurables usadas en los pedidos, con tarifas propias.",
+      "add": "Nuevo medio de pago",
+      "newTitle": "Nuevo medio de pago",
+      "editTitle": "Editar medio de pago",
+      "name": "Nombre",
+      "namePlaceholder": "p. ej., Pix, Efectivo, Tarjeta",
+      "fixedFeePerOrder": "Tarifa fija por pedido (R$)",
+      "paymentGatewayRate": "Tarifa del medio de pago (%)",
+      "anticipationFee": "Tarifa de anticipación (R$)",
+      "ratesHint": "Las tarifas del medio de pago se suman al total del pedido junto con las tarifas del canal/marketplace.",
+      "isDefault": "Medio de pago predeterminado",
+      "defaultBadge": "Predeterminado",
+      "makeDefault": "Establecer como predeterminado",
+      "inUseError": "No se puede eliminar este medio de pago porque está vinculado a un pedido.",
+      "empty": "Sin medios de pago",
+      "emptyHint": "Añade un medio de pago para usar en los pedidos.",
+      "feeFixedShort": "Fija",
+      "feeGatewayShort": "Gateway",
+      "feeAnticipationShort": "Anticipación",
+      "table": {
+        "name": "Medio de pago",
+        "fees": "Tarifas"
+      }
     }
   },
   "fiscal": {
@@ -947,11 +976,14 @@
       "label": "Canal de venta",
       "choose": "Selecciona un canal…",
       "marketplaceInfo": "Usa el motor versionado del marketplace {{name}}.",
-      "directInfo": "Canal directo con tarifas propias",
+      "directInfo": "Venta directa, sin tarifas propias de canal.",
       "feeFixed": "Tarifa fija",
       "feeGateway": "Gateway",
       "feeAnticipation": "Anticipación",
-      "noFees": "Sin tarifas"
+      "noFees": "Sin tarifas",
+      "paymentMethodLabel": "Medio de pago",
+      "choosePaymentMethod": "Selecciona un medio de pago…",
+      "paymentMethodHint": "Selecciona cómo pagó el cliente; las tarifas del medio de pago se suman al total."
     },
     "fields": {
       "orderDate": "Fecha del pedido",
@@ -985,7 +1017,9 @@
       "commission": "Comisión",
       "fixedFee": "Tarifa fija",
       "gateway": "Gateway",
-      "anticipation": "Anticipación"
+      "anticipation": "Anticipación",
+      "paymentFees": "Tarifas del medio de pago",
+      "paymentFixedFee": "Tarifa fija del medio de pago"
     },
     "actions": {
       "saveDraft": "Guardar borrador",
@@ -1010,7 +1044,8 @@
       "shippingNegative": "Los valores de envío no pueden ser negativos.",
       "subsidyNegative": "El subsidio de envío no puede ser negativo.",
       "marketplaceMissing": "El canal de marketplace no tiene una versión activa.",
-      "revertProductionStarted": "No se puede volver a borrador: la producción ya salió de la etapa inicial."
+      "revertProductionStarted": "No se puede volver a borrador: la producción ya salió de la etapa inicial.",
+      "paymentMethodRequired": "Selecciona un medio de pago."
     },
     "cancelDialog": {
       "title": "¿Cancelar pedido {{code}}?",

@@ -4,6 +4,7 @@ import { brl, pct } from "../lib/format";
 import {
   channelFeesExcludingSubsidy,
   netMarginBasisPoints,
+  paymentMethodFees,
 } from "../lib/orders";
 
 function Row({
@@ -52,13 +53,21 @@ export function OrderSummaryCard({
   }
 
   const margin = netMarginBasisPoints(order.netProfit, order.totalPaidByCustomer);
+  const paymentFees = paymentMethodFees(
+    order.totalPaidByCustomer,
+    order.paymentFixedFeeSnapshot,
+    order.paymentGatewayRateSnapshot,
+    order.anticipationFeeSnapshot,
+  );
   const channelFees = channelFeesExcludingSubsidy(
     order.totalFeesAmount,
     order.sellerShippingSubsidy,
+    paymentFees,
   );
   const hasFeeDetail =
     order.commissionRateSnapshot > 0 ||
     order.fixedFeeSnapshot > 0 ||
+    order.paymentFixedFeeSnapshot > 0 ||
     order.paymentGatewayRateSnapshot > 0 ||
     order.anticipationFeeSnapshot > 0;
 
@@ -101,6 +110,10 @@ export function OrderSummaryCard({
           value={brl(channelFees, locale)}
         />
         <Row
+          label={t("orders.summary.paymentFees")}
+          value={brl(paymentFees, locale)}
+        />
+        <Row
           label={t("orders.summary.subsidy")}
           value={brl(order.sellerShippingSubsidy, locale)}
         />
@@ -141,6 +154,14 @@ export function OrderSummaryCard({
               <div className="flex justify-between gap-3">
                 <dt>{t("orders.summary.fixedFee")}</dt>
                 <dd className="m-0 tabular-nums">{brl(order.fixedFeeSnapshot, locale)}</dd>
+              </div>
+            ) : null}
+            {order.paymentFixedFeeSnapshot > 0 ? (
+              <div className="flex justify-between gap-3">
+                <dt>{t("orders.summary.paymentFixedFee")}</dt>
+                <dd className="m-0 tabular-nums">
+                  {brl(order.paymentFixedFeeSnapshot, locale)}
+                </dd>
               </div>
             ) : null}
             {order.paymentGatewayRateSnapshot > 0 ? (

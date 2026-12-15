@@ -5,12 +5,12 @@ import {
   ArrowRight,
   CircleAlert,
   CircleCheck,
+  CreditCard,
   Globe,
   Landmark,
   Plug,
   Printer,
   Spool,
-  Store,
   Tags,
   Zap,
 } from "lucide-react";
@@ -26,14 +26,14 @@ import { FilamentsSection } from "./SettingsFilaments";
 import { FiscalSection } from "./SettingsFiscal";
 import { PrintersSection } from "./SettingsPrinters";
 import { MarketplacesSection } from "./SettingsMarketplaces";
-import { SalesChannelsSection } from "./SettingsSalesChannels";
+import { PaymentMethodsSection } from "./SettingsPaymentMethods";
 import { SpoolmanSection } from "./SettingsSpoolman";
 import { TariffsSection } from "./SettingsTariffs";
 
 type SectionId =
   | "fiscal"
   | "marketplaces"
-  | "salesChannels"
+  | "paymentMethods"
   | "printers"
   | "tariffs"
   | "filaments"
@@ -89,7 +89,7 @@ export default function Settings() {
   const fiscalProfile = useAsync(async () => LedgerService.GetFiscalProfile(), []);
   const fiscalRates = useAsync(async () => (await LedgerService.ListFiscalRates()) ?? [], []);
   const marketplaces = useAsync(async () => (await LedgerService.ListMarketplaces()) ?? [], []);
-  const salesChannels = useAsync(async () => (await LedgerService.ListSalesChannels()) ?? [], []);
+  const paymentMethods = useAsync(async () => (await LedgerService.ListPaymentMethods()) ?? [], []);
 
   if (section !== null) {
     return (
@@ -106,9 +106,7 @@ export default function Settings() {
         </Button>
         {section === "fiscal" ? <FiscalSection profile={fiscalProfile} rates={fiscalRates} /> : null}
         {section === "marketplaces" ? <MarketplacesSection list={marketplaces} /> : null}
-        {section === "salesChannels" ? (
-          <SalesChannelsSection list={salesChannels} marketplaces={marketplaces} />
-        ) : null}
+        {section === "paymentMethods" ? <PaymentMethodsSection list={paymentMethods} /> : null}
         {section === "printers" ? <PrintersSection list={printers} /> : null}
         {section === "tariffs" ? <TariffsSection list={tariffs} /> : null}
         {section === "filaments" ? <FilamentsSection list={filaments} /> : null}
@@ -138,13 +136,13 @@ export default function Settings() {
               : t("settings.hub.fiscalIncomplete")
           }`;
 
-  const channelCount = salesChannels.data?.length;
-  const channelSummary =
-    channelCount === undefined
-      ? pending(salesChannels)
-      : channelCount === 0
-        ? t("settings.hub.channelsNone")
-        : t("settings.hub.channelsSummary", { count: channelCount });
+  const paymentMethodCount = paymentMethods.data?.length;
+  const paymentMethodSummary =
+    paymentMethodCount === undefined
+      ? pending(paymentMethods)
+      : paymentMethodCount === 0
+        ? t("settings.hub.paymentMethodsNone")
+        : t("settings.hub.paymentMethodsSummary", { count: paymentMethodCount });
 
   const marketplaceCount = marketplaces.data?.length;
   const marketplaceSummary =
@@ -226,10 +224,10 @@ export default function Settings() {
           onOpen={() => setSection("marketplaces")}
         />
         <HubCard
-          icon={Store}
-          title={t("settings.channels.title")}
-          summary={channelSummary}
-          onOpen={() => setSection("salesChannels")}
+          icon={CreditCard}
+          title={t("settings.paymentMethods.title")}
+          summary={paymentMethodSummary}
+          onOpen={() => setSection("paymentMethods")}
         />
         <HubCard
           icon={Printer}

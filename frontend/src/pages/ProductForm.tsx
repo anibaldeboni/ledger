@@ -9,7 +9,6 @@ import {
   type Filament,
   type FiscalProfile,
   type FiscalRate,
-  type Marketplace,
   type MarketplaceInputField,
   type MarketplaceInputs,
   type PricingSnapshot,
@@ -92,23 +91,6 @@ const CALC_DEBOUNCE_MS = 300;
 // Mensagem de negócio do backend; o texto em pt-BR é o exigido pela regra S7.
 const DENOMINATOR_PT =
   "A soma da margem de lucro, taxas do marketplace e impostos atingiu ou ultrapassou 100%. Reduza a margem desejada ou altere o canal de venda.";
-
-function directChannelFeeSummary(
-  channel: SalesChannel,
-  t: (key: string) => string,
-  locale: string,
-): string {
-  const parts = [
-    `${t("productForm.channel.fixedFee")}: ${brl(channel.fixedFeePerOrder, locale)}`,
-  ];
-  if (channel.channelType === SalesChannelType.SalesChannelDirectCardLink) {
-    parts.push(
-      `${t("productForm.channel.gatewayRate")}: ${pct(channel.paymentGatewayRate, locale)}`,
-      `${t("productForm.channel.anticipationFee")}: ${brl(channel.anticipationFee, locale)}`,
-    );
-  }
-  return parts.join(" · ");
-}
 
 function CostBreakdown({ result, locale }: { result: Costs | null; locale: string }) {
   const { t } = useTranslation();
@@ -270,7 +252,6 @@ export default function ProductForm({
         LedgerService.ListCostCategories(),
         LedgerService.GetFiscalProfile(),
         LedgerService.ListFiscalRates(),
-        LedgerService.ListMarketplaces(),
         LedgerService.ListSalesChannels(),
         (async () => {
           try {
@@ -354,12 +335,8 @@ export default function ProductForm({
   const categories = lists.data?.[3] ?? [];
   const profile: FiscalProfile | undefined = lists.data?.[4];
   const rates: FiscalRate[] = lists.data?.[5] ?? [];
-  const marketplaces: Marketplace[] = lists.data?.[6] ?? [];
-  const salesChannels: SalesChannel[] = lists.data?.[7] ?? [];
-  const marketplaceById = new Map(marketplaces.map((item) => [item.id, item]));
+  const salesChannels: SalesChannel[] = lists.data?.[6] ?? [];
   const marketplace = pricing?.marketplace ?? null;
-  const selectedSimulationChannel =
-    salesChannels.find((channel) => channel.id === simulationChannelId) ?? null;
 
   useEffect(() => {
     if (!lists.data || !pricing || simulationChannelId !== null) return;
@@ -373,7 +350,7 @@ export default function ProductForm({
       setSimulationChannelId(matching?.id ?? 0);
       return;
     }
-    const defaultChannel = lists.data[8] ?? salesChannels[0] ?? null;
+    const defaultChannel = lists.data[7] ?? salesChannels[0] ?? null;
     if (!defaultChannel) {
       setSimulationChannelId(0);
       return;
@@ -909,28 +886,17 @@ export default function ProductForm({
                     disabled={!pricing}
                     onChange={(e) => void selectSalesChannel(Number(e.target.value))}
                   >
-                    <option value={0}>{t("productForm.marketplaceNone")}</option>
                     {salesChannels.map((channel) => (
-                      <option key={channel.id} value={channel.id}>
-                        {channel.name}
-                        {channel.channelType === SalesChannelType.SalesChannelMarketplace
-                          ? ` · ${marketplaceById.get(channel.marketplaceId)?.name ?? t("productForm.fields.marketplace")}`
-                          : ""}
+                      <option key={`${channel.channelType}:${channel.id}`} value={channel.id}>
+                        {channel.channelType === SalesChannelType.SalesChannelDirect
+                          ? t("fiscal.directChannel")
+                          : channel.name}
                       </option>
                     ))}
                   </NativeSelect>
-                  {selectedSimulationChannel &&
-                  selectedSimulationChannel.channelType !==
-                    SalesChannelType.SalesChannelMarketplace ? (
-                    <p className="text-sm text-muted-foreground">
-                      {t("productForm.channel.directHint")}{" "}
-                      {directChannelFeeSummary(selectedSimulationChannel, t, locale)}
-                    </p>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      {t("productForm.channel.simulationHint")}
-                    </p>
-                  )}
+                  <p className="text-sm text-muted-foreground">
+                    {t("productForm.channel.simulationHint")}
+                  </p>
                 </Field>
 
                 {marketplace ? (marketplace.fields ?? []).map(renderMarketplaceField) : null}
