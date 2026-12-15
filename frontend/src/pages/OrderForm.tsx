@@ -6,6 +6,7 @@ import {
   OrderStatus,
   SalesChannelType,
   type Client,
+  type CostCategory,
   type Order,
   type PaymentMethod,
   type ProductSummary,
@@ -61,9 +62,12 @@ import {
   asOrderStatus,
   discountPercentFromAmount,
   effectiveDiscountAmount,
+  effectiveItemUnitPrice,
   formatOrderDate,
   itemsSubtotal,
   localISODate,
+  matchingItemFixedCosts,
+  orderFixedCostsTotal,
   parseQuantity,
   parseSalesChannelValue,
   salesChannelValue,
@@ -74,6 +78,10 @@ import {
   OrderClientPicker,
 } from "./OrderClientPicker";
 import { OrderCancelDialog, type CancelOrderMove } from "./OrderCancelDialog";
+import {
+  OrderFixedCostsEditor,
+  type OrderFixedCostForm,
+} from "./OrderFixedCostsEditor";
 import { OrderItemsEditor, type OrderItemForm } from "./OrderItemsEditor";
 import { OrderSummaryCard } from "./OrderSummaryCard";
 
@@ -94,6 +102,7 @@ function localizedOrderError(t: (key: string) => string, e: unknown): string {
     "Selecione um produto para cada item do pedido.": "orders.errors.productRequired",
     "A quantidade do item deve ser maior que zero.": "orders.errors.quantityInvalid",
     "O preço unitário do item não pode ser negativo.": "orders.errors.unitPriceInvalid",
+    "Os custos fixos do pedido não podem ser negativos.": "orders.errors.fixedCostsNegative",
     "O desconto do pedido não pode ser negativo.": "orders.errors.discountNegative",
     "O desconto do pedido não pode ser maior que o subtotal dos itens.":
       "orders.errors.discountAboveSubtotal",
@@ -118,10 +127,11 @@ export default function OrderForm({
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const lists = useAsync(async () => {
-    const [products, channels, paymentMethods, defaultPaymentMethod] = await Promise.all([
+    const [products, channels, paymentMethods, categories, defaultPaymentMethod] = await Promise.all([
       LedgerService.ListProducts(),
       LedgerService.ListSalesChannels(),
       LedgerService.ListPaymentMethods(),
+      LedgerService.ListCostCategories(),
       (async () => {
         try {
           return await LedgerService.GetDefaultPaymentMethod();
@@ -134,6 +144,7 @@ export default function OrderForm({
       products: products ?? [],
       channels: channels ?? [],
       paymentMethods: paymentMethods ?? [],
+      categories: categories ?? [],
       defaultPaymentMethod,
     };
   }, []);
@@ -144,6 +155,8 @@ export default function OrderForm({
   const products: ProductSummary[] = lists.data?.products ?? [];
   const channels: SalesChannel[] = lists.data?.channels ?? [];
   const paymentMethods: PaymentMethod[] = lists.data?.paymentMethods ?? [];
+  const categories: CostCategory[] = lists.data?.categories ?? [];
+  const productById = new Map(products.map((product) => [product.id, product]));
 
   const [order, setOrder] = useState<Order | null>(null);
   const [clientId, setClientId] = useState(0);
@@ -152,6 +165,7 @@ export default function OrderForm({
   const [channelValue, setChannelValue] = useState("DIRECT");
   const [paymentMethodId, setPaymentMethodId] = useState(0);
   const [items, setItems] = useState<OrderItemForm[]>([]);
+  const [orderFixedCosts, setOrderFixedCosts] = useState<OrderFixedCostForm[]>([]);
   const [discountMode, setDiscountMode] = useState<"amount" | "percent">("amount");
   const [discountAmount, setDiscountAmount] = useState<Cents>(0);
   const [discountPercent, setDiscountPercent] = useState<BasisPoints>(0);
@@ -171,6 +185,7 @@ export default function OrderForm({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const { busy, run } = useSubmission();
   const itemKeyRef = useRef(0);
+  const fixedCostKeyRef = useRef(0);
   const hydratedRef = useRef<number | null>(null);
 
   const hydrateFromOrder = useCallback((loaded: Order) => {
@@ -180,6 +195,13 @@ export default function OrderForm({
     setSelectedClient(null);
     setChannelValue(salesChannelValue(loaded.salesChannelType, loaded.marketplaceId));
     setPaymentMethodId(loaded.paymentMethodId || 0);
+    setOrderFixedCosts(
+      (loaded.fixedCosts ?? []).map((fixedCost, index) => ({
+        key: `saved-fixed-${loaded.id}-${index}`,
+        categoryId: fixedCost.categoryId,
+        value: fixedCost.value,
+      })),
+    );
     const loadedItems = loaded.items ?? [];
     setItems(
       loadedItems.map((item, index) => ({
@@ -187,7 +209,10 @@ export default function OrderForm({
         productId: item.productId,
         productName: item.productName,
         quantity: String(item.quantity),
-        unitPrice: item.unitPrice,
+        baseUnitPrice: item.baseUnitPrice || item.unitPrice,
+        keptFixedCostCategoryIds: (item.fixedCosts ?? [])
+          .filter((fixedCost) => fixedCost.kept)
+          .map((fixedCost) => fixedCost.categoryId),
       })),
     );
     const loadedSubtotal = itemsSubtotal(loadedItems);
@@ -224,11 +249,42 @@ export default function OrderForm({
     if (fallback) setPaymentMethodId(fallback.id);
   }, [orderId, lists.data, paymentMethodId]);
 
+  function fixedCostsForItem(item: OrderItemForm) {
+    return matchingItemFixedCosts(
+      productById.get(item.productId)?.fixedCosts,
+      orderFixedCosts,
+      categories,
+      item.keptFixedCostCategoryIds,
+    );
+  }
+
+  function itemUnitPrice(item: OrderItemForm) {
+    return effectiveItemUnitPrice(item.baseUnitPrice, fixedCostsForItem(item));
+  }
+
+  useEffect(() => {
+    const active = new Set(
+      orderFixedCosts
+        .filter((fixedCost) => fixedCost.categoryId > 0)
+        .map((fixedCost) => fixedCost.categoryId),
+    );
+    setItems((current) => {
+      let changed = false;
+      const next = current.map((item) => {
+        const kept = item.keptFixedCostCategoryIds.filter((id) => active.has(id));
+        if (kept.length === item.keptFixedCostCategoryIds.length) return item;
+        changed = true;
+        return { ...item, keptFixedCostCategoryIds: kept };
+      });
+      return changed ? next : current;
+    });
+  }, [orderFixedCosts]);
+
   const status = asOrderStatus(order?.status ?? "draft");
   const readOnly = status !== "draft";
   const subtotal = itemsSubtotal(
     items.map((item) => ({
-      unitPrice: item.unitPrice,
+      unitPrice: itemUnitPrice(item),
       quantity: parseQuantity(item.quantity),
     })),
   );
@@ -246,7 +302,7 @@ export default function OrderForm({
       (item) =>
         item.productId > 0 &&
         parseQuantity(item.quantity) > 0 &&
-        item.unitPrice >= 0,
+        item.baseUnitPrice >= 0,
     );
   const parsedChannel = parseSalesChannelValue(channelValue);
   const selectedChannel =
@@ -288,6 +344,14 @@ export default function OrderForm({
   );
 
   function buildPayload(resolvedClientId?: number): Order {
+    const payloadFixedCosts = orderFixedCosts
+      .filter((fixedCost) => fixedCost.categoryId > 0)
+      .map((fixedCost) => ({
+        categoryId: fixedCost.categoryId,
+        categoryName:
+          categories.find((category) => category.id === fixedCost.categoryId)?.name ?? "",
+        value: fixedCost.value,
+      }));
     return {
       id: order?.id ?? 0,
       code: order?.code ?? "",
@@ -304,6 +368,8 @@ export default function OrderForm({
       marketplaceId: parsedChannel.marketplaceId,
       paymentMethodId,
       paymentMethodName: selectedPaymentMethod?.name ?? "",
+      fixedCosts: payloadFixedCosts,
+      fixedCostsTotal: orderFixedCostsTotal(payloadFixedCosts),
       itemsSubtotal: 0,
       discountAmount: discount,
       customerShippingPaid,
@@ -326,24 +392,29 @@ export default function OrderForm({
       confirmedAt: "",
       createdAt: "",
       updatedAt: "",
-      items: items.map((item) => ({
-        id: 0,
-        orderId: order?.id ?? 0,
-        productId: item.productId,
-        productName: item.productName,
-        quantity: parseQuantity(item.quantity),
-        unitPrice: item.unitPrice,
-        discountAllocated: 0,
-        productionCostSnapshot: 0,
-        taxRateSnapshot: 0,
-        taxAmount: 0,
-        dasAmount: 0,
-        cbsAmount: 0,
-        ibsAmount: 0,
-        taxSnapshot: null,
-        createdAt: "",
-        updatedAt: "",
-      })),
+      items: items.map((item) => {
+        const fixedCosts = fixedCostsForItem(item);
+        return {
+          id: 0,
+          orderId: order?.id ?? 0,
+          productId: item.productId,
+          productName: item.productName,
+          quantity: parseQuantity(item.quantity),
+          unitPrice: effectiveItemUnitPrice(item.baseUnitPrice, fixedCosts),
+          baseUnitPrice: item.baseUnitPrice,
+          fixedCosts,
+          discountAllocated: 0,
+          productionCostSnapshot: 0,
+          taxRateSnapshot: 0,
+          taxAmount: 0,
+          dasAmount: 0,
+          cbsAmount: 0,
+          ibsAmount: 0,
+          taxSnapshot: null,
+          createdAt: "",
+          updatedAt: "",
+        };
+      }),
     };
   }
 
@@ -387,6 +458,7 @@ export default function OrderForm({
     paymentMethodId,
     selectedPaymentMethod,
     items,
+    orderFixedCosts,
     discountMode,
     discountAmount,
     discountPercent,
@@ -405,7 +477,8 @@ export default function OrderForm({
         productId: 0,
         productName: "",
         quantity: "1",
-        unitPrice: 0,
+        baseUnitPrice: 0,
+        keptFixedCostCategoryIds: [],
       },
     ]);
   }
@@ -418,6 +491,44 @@ export default function OrderForm({
 
   function removeItem(key: string) {
     setItems((current) => current.filter((item) => item.key !== key));
+  }
+
+  function addOrderFixedCost() {
+    fixedCostKeyRef.current += 1;
+    setOrderFixedCosts((current) => [
+      ...current,
+      { key: `fixed-${fixedCostKeyRef.current}`, categoryId: 0, value: 0 },
+    ]);
+  }
+
+  function changeOrderFixedCost(key: string, patch: Partial<OrderFixedCostForm>) {
+    setOrderFixedCosts((current) =>
+      current.map((fixedCost) =>
+        fixedCost.key === key ? { ...fixedCost, ...patch } : fixedCost,
+      ),
+    );
+  }
+
+  function removeOrderFixedCost(key: string) {
+    setOrderFixedCosts((current) =>
+      current.filter((fixedCost) => fixedCost.key !== key),
+    );
+  }
+
+  function toggleItemFixedCostKept(itemKey: string, categoryId: number, kept: boolean) {
+    setItems((current) =>
+      current.map((item) => {
+        if (item.key !== itemKey) return item;
+        const has = item.keptFixedCostCategoryIds.includes(categoryId);
+        if (has === kept) return item;
+        return {
+          ...item,
+          keptFixedCostCategoryIds: kept
+            ? [...item.keptFixedCostCategoryIds, categoryId]
+            : item.keptFixedCostCategoryIds.filter((id) => id !== categoryId),
+        };
+      }),
+    );
   }
 
   function changeDiscountMode(next: "amount" | "percent") {
@@ -798,11 +909,86 @@ export default function OrderForm({
               ) : (
                 <OrderItemsEditor
                   products={products}
+                  categories={categories}
+                  fixedCosts={orderFixedCosts}
                   items={items}
                   locale={locale}
                   onChange={changeItem}
                   onAdd={addItem}
                   onRemove={removeItem}
+                />
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("orders.fixedCosts.title")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {readOnly ? (
+                <div className="flex flex-col gap-4">
+                  {(order?.fixedCosts ?? []).length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t("orders.fixedCosts.empty")}
+                    </p>
+                  ) : (
+                    <dl className="flex flex-col gap-2 text-sm">
+                      {(order?.fixedCosts ?? []).map((fixedCost, index) => (
+                        <div
+                          key={`${fixedCost.categoryId}-${index}`}
+                          className="flex items-center justify-between gap-4"
+                        >
+                          <dt className="text-muted-foreground">{fixedCost.categoryName}</dt>
+                          <dd className="m-0 tabular-nums">
+                            {brl(fixedCost.value, locale)}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {orderItems.some((item) => (item.fixedCosts ?? []).length > 0) ? (
+                    <div className="flex flex-col gap-3 border-t border-border pt-4">
+                      <p className="text-sm font-medium">
+                        {t("orders.fixedCosts.itemAdjustments")}
+                      </p>
+                      {orderItems
+                        .filter((item) => (item.fixedCosts ?? []).length > 0)
+                        .map((item) => (
+                          <div key={item.id || `${item.productId}-${item.productName}`}>
+                            <p className="text-sm font-medium">{item.productName}</p>
+                            {(item.fixedCosts ?? []).map((fixedCost) => (
+                              <div
+                                key={fixedCost.categoryId}
+                                className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                              >
+                                <span className="text-muted-foreground">
+                                  {fixedCost.categoryName} ·{" "}
+                                  {fixedCost.kept
+                                    ? t("orders.fixedCosts.keepInItemPrice")
+                                    : t("orders.fixedCosts.removedFromItemPrice")}
+                                </span>
+                                <span className="tabular-nums">
+                                  {brl(fixedCost.value, locale)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <OrderFixedCostsEditor
+                  categories={categories}
+                  products={products}
+                  fixedCosts={orderFixedCosts}
+                  items={items}
+                  locale={locale}
+                  onChangeFixedCost={changeOrderFixedCost}
+                  onAddFixedCost={addOrderFixedCost}
+                  onRemoveFixedCost={removeOrderFixedCost}
+                  onToggleKept={toggleItemFixedCostKept}
                 />
               )}
             </CardContent>

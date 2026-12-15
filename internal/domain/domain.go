@@ -53,17 +53,17 @@ type ProductFixedCost struct {
 
 // Product é um produto salvo. Timestamps em RFC3339.
 type Product struct {
-	ID            int64            `json:"id"`
-	Name          string           `json:"name"`
-	PrinterID     int64            `json:"printerId"`
-	TariffID      int64            `json:"tariffId"`
-	MarginPercent BasisPoints      `json:"marginPercent"`
+	ID            int64              `json:"id"`
+	Name          string             `json:"name"`
+	PrinterID     int64              `json:"printerId"`
+	TariffID      int64              `json:"tariffId"`
+	MarginPercent BasisPoints        `json:"marginPercent"`
 	Filaments     []ProductFilament  `json:"filaments"`
 	FixedCosts    []ProductFixedCost `json:"fixedCosts"`
-	FinalPrice    Cents            `json:"finalPrice"`
-	Pricing       PricingSnapshot  `json:"pricing"`
-	CreatedAt     string           `json:"createdAt"`
-	UpdatedAt     string           `json:"updatedAt"`
+	FinalPrice    Cents              `json:"finalPrice"`
+	Pricing       PricingSnapshot    `json:"pricing"`
+	CreatedAt     string             `json:"createdAt"`
+	UpdatedAt     string             `json:"updatedAt"`
 }
 
 // ProductFilamentColor identifica um filamento usado no produto, para a
@@ -76,16 +76,17 @@ type ProductFilamentColor struct {
 
 // ProductSummary é a linha da listagem de produtos.
 type ProductSummary struct {
-	ID            int64       `json:"id"`
-	Name          string      `json:"name"`
-	FinalPrice    Cents       `json:"finalPrice"`
-	MarginPercent BasisPoints `json:"marginPercent"`
-	UpdatedAt     string      `json:"updatedAt"`
+	ID            int64              `json:"id"`
+	Name          string             `json:"name"`
+	FinalPrice    Cents              `json:"finalPrice"`
+	MarginPercent BasisPoints        `json:"marginPercent"`
+	FixedCosts    []ProductFixedCost `json:"fixedCosts"`
+	UpdatedAt     string             `json:"updatedAt"`
 }
 
 // ProductFilaments são as cores distintas usadas por um produto.
 type ProductFilaments struct {
-	ProductID   int64                `json:"productId"`
+	ProductID int64                  `json:"productId"`
 	Filaments []ProductFilamentColor `json:"filaments"`
 }
 

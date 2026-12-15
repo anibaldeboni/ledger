@@ -9,6 +9,7 @@ const (
 	OrderItemsRequiredError         = "Informe ao menos um item no pedido."
 	OrderQuantityInvalidError       = "A quantidade do item deve ser maior que zero."
 	OrderUnitPriceNegativeError     = "O preço unitário do item não pode ser negativo."
+	OrderFixedCostNegativeError     = "Os custos fixos do pedido não podem ser negativos."
 	OrderDiscountNegativeError      = "O desconto do pedido não pode ser negativo."
 	OrderDiscountAboveSubtotalError = "O desconto do pedido não pode ser maior que o subtotal dos itens."
 	OrderShippingNegativeError      = "Os valores de frete não podem ser negativos."
@@ -25,6 +26,8 @@ type OrderCalculationItem struct {
 	ProductName    string
 	Quantity       int64
 	UnitPrice      Cents
+	BaseUnitPrice  Cents
+	FixedCosts     []OrderItemFixedCost
 	ProductionCost Cents
 	WeightG        float64 // gramas por unidade, para o peso consolidado do marketplace
 	Pricing        PricingSnapshot
@@ -33,6 +36,7 @@ type OrderCalculationItem struct {
 // OrderCalculationInput reúne tudo que o motor puro precisa para calcular um pedido.
 type OrderCalculationInput struct {
 	Items                         []OrderCalculationItem
+	FixedCosts                    []OrderFixedCost
 	Channel                       SalesChannel
 	Marketplace                   *MarketplaceSnapshot
 	PaymentMethod                 PaymentMethod
@@ -46,6 +50,7 @@ type OrderCalculationInput struct {
 // OrderCalculationResult devolve os totais e os snapshots congeláveis do pedido.
 type OrderCalculationResult struct {
 	ItemsSubtotal                 Cents
+	FixedCostsTotal               Cents
 	DiscountAmount                Cents
 	CustomerShippingPaid          Cents
 	ShippingCostPaidBySeller      Cents
@@ -90,6 +95,13 @@ func (OrderFinancialCalculatorService) Calculate(in OrderCalculationInput) (Orde
 	if in.DiscountAmount < 0 {
 		return OrderCalculationResult{}, errors.New(OrderDiscountNegativeError)
 	}
+	var orderFixedCostsTotal Cents
+	for _, fixedCost := range in.FixedCosts {
+		if fixedCost.Value < 0 {
+			return OrderCalculationResult{}, errors.New(OrderFixedCostNegativeError)
+		}
+		orderFixedCostsTotal = Cents(satAdd(int64(orderFixedCostsTotal), int64(fixedCost.Value)))
+	}
 	if in.CustomerShippingPaid < 0 || in.ShippingCostPaidBySeller < 0 {
 		return OrderCalculationResult{}, errors.New(OrderShippingNegativeError)
 	}
@@ -112,21 +124,59 @@ func (OrderFinancialCalculatorService) Calculate(in OrderCalculationInput) (Orde
 		return OrderCalculationResult{}, errors.New(OrderPaymentMethodRequiredError)
 	}
 
+	type preparedItem struct {
+		item           OrderCalculationItem
+		baseUnitPrice  Cents
+		unitPrice      Cents
+		fixedCosts     []OrderItemFixedCost
+		productionCost Cents
+	}
+	prepared := make([]preparedItem, len(in.Items))
 	itemSubtotals := make([]Cents, len(in.Items))
 	var itemsSubtotal Cents
 	for i, item := range in.Items {
 		if item.Quantity <= 0 {
 			return OrderCalculationResult{}, errors.New(OrderQuantityInvalidError)
 		}
-		if item.UnitPrice < 0 {
-			return OrderCalculationResult{}, errors.New(OrderUnitPriceNegativeError)
-		}
 		if item.ProductionCost < 0 {
 			return OrderCalculationResult{}, errors.New(OrderUnitPriceNegativeError)
 		}
-		subtotal := Cents(satMul(int64(item.UnitPrice), item.Quantity))
+		baseUnitPrice := item.BaseUnitPrice
+		if baseUnitPrice == 0 && len(item.FixedCosts) == 0 {
+			baseUnitPrice = item.UnitPrice
+		}
+		if item.UnitPrice < 0 || baseUnitPrice < 0 {
+			return OrderCalculationResult{}, errors.New(OrderUnitPriceNegativeError)
+		}
+		var deduction Cents
+		fixedCosts := make([]OrderItemFixedCost, len(item.FixedCosts))
+		for j, fixedCost := range item.FixedCosts {
+			if fixedCost.Value < 0 {
+				return OrderCalculationResult{}, errors.New(OrderFixedCostNegativeError)
+			}
+			fixedCosts[j] = fixedCost
+			if !fixedCost.Kept {
+				deduction = Cents(satAdd(int64(deduction), int64(fixedCost.Value)))
+			}
+		}
+		unitPrice := Cents(satSub(int64(baseUnitPrice), int64(deduction)))
+		if unitPrice < 0 {
+			unitPrice = 0
+		}
+		productionCost := Cents(satSub(int64(item.ProductionCost), int64(deduction)))
+		if productionCost < 0 {
+			productionCost = 0
+		}
+		subtotal := Cents(satMul(int64(unitPrice), item.Quantity))
 		itemSubtotals[i] = subtotal
 		itemsSubtotal = Cents(satAdd(int64(itemsSubtotal), int64(subtotal)))
+		prepared[i] = preparedItem{
+			item:           item,
+			baseUnitPrice:  baseUnitPrice,
+			unitPrice:      unitPrice,
+			fixedCosts:     fixedCosts,
+			productionCost: productionCost,
+		}
 	}
 	if in.DiscountAmount > itemsSubtotal {
 		return OrderCalculationResult{}, errors.New(OrderDiscountAboveSubtotalError)
@@ -135,21 +185,27 @@ func (OrderFinancialCalculatorService) Calculate(in OrderCalculationInput) (Orde
 	discounts := allocateOrderDiscount(itemSubtotals, itemsSubtotal, in.DiscountAmount)
 	result := OrderCalculationResult{
 		ItemsSubtotal:                 itemsSubtotal,
+		FixedCostsTotal:               orderFixedCostsTotal,
 		DiscountAmount:                in.DiscountAmount,
 		CustomerShippingPaid:          in.CustomerShippingPaid,
 		ShippingCostPaidBySeller:      in.ShippingCostPaidBySeller,
 		SellerShippingSubsidyOverride: in.SellerShippingSubsidyOverride,
+		TotalProductionCost:           orderFixedCostsTotal,
 		Items:                         make([]OrderItem, 0, len(in.Items)),
 	}
-	result.TotalPaidByCustomer = Cents(satSub(satAdd(int64(itemsSubtotal), int64(in.CustomerShippingPaid)), int64(in.DiscountAmount)))
+	result.TotalPaidByCustomer = Cents(satSub(
+		satAdd(satAdd(int64(itemsSubtotal), int64(in.CustomerShippingPaid)), int64(orderFixedCostsTotal)),
+		int64(in.DiscountAmount),
+	))
 
-	for i, item := range in.Items {
+	for i, current := range prepared {
+		item := current.item
 		netBase := Cents(satSub(int64(itemSubtotals[i]), int64(discounts[i])))
 		tax, err := calculateOrderItemTax(netBase, item.Pricing)
 		if err != nil {
 			return OrderCalculationResult{}, err
 		}
-		productionTotal := Cents(satMul(int64(item.ProductionCost), item.Quantity))
+		productionTotal := Cents(satMul(int64(current.productionCost), item.Quantity))
 		result.TotalProductionCost = Cents(satAdd(int64(result.TotalProductionCost), int64(productionTotal)))
 		result.TotalTaxAmount = Cents(satAdd(int64(result.TotalTaxAmount), int64(tax.amount)))
 		snapshot := tax.snapshot
@@ -157,9 +213,11 @@ func (OrderFinancialCalculatorService) Calculate(in OrderCalculationInput) (Orde
 			ProductID:              item.ProductID,
 			ProductName:            item.ProductName,
 			Quantity:               item.Quantity,
-			UnitPrice:              item.UnitPrice,
+			UnitPrice:              current.unitPrice,
+			BaseUnitPrice:          current.baseUnitPrice,
+			FixedCosts:             current.fixedCosts,
 			DiscountAllocated:      discounts[i],
-			ProductionCostSnapshot: item.ProductionCost,
+			ProductionCostSnapshot: current.productionCost,
 			TaxRateSnapshot:        tax.rate,
 			TaxAmount:              tax.amount,
 			DasAmount:              tax.das,

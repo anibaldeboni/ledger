@@ -1,6 +1,9 @@
 import type {
   Order,
+  OrderFixedCost,
   OrderItem,
+  OrderItemFixedCost,
+  ProductFixedCost,
   ProductionColumn,
   ProductionOrder,
   ProductionTicket,
@@ -65,6 +68,75 @@ export function itemsSubtotal(
     if (!Number.isFinite(item.unitPrice) || !Number.isFinite(item.quantity)) continue;
     if (item.unitPrice <= 0 || item.quantity <= 0) continue;
     total += Math.round(item.unitPrice) * Math.round(item.quantity);
+  }
+  return total;
+}
+
+export type FixedCostCategoryOption = { id: number; name: string };
+
+/**
+ * Product fixed costs whose category was added to the order. Costs with the
+ * same category are summed and default to removed (kept: false) unless listed
+ * in keptCategoryIds.
+ */
+export function matchingItemFixedCosts(
+  productFixedCosts: ProductFixedCost[] | null | undefined,
+  orderFixedCosts: Array<Pick<OrderFixedCost, "categoryId">>,
+  categories: FixedCostCategoryOption[],
+  keptCategoryIds: number[],
+): OrderItemFixedCost[] {
+  const orderCategoryIds = new Set(
+    orderFixedCosts.map((cost) => cost.categoryId).filter((id) => id > 0),
+  );
+  if (orderCategoryIds.size === 0) return [];
+  const byCategory = new Map<number, Cents>();
+  for (const fixedCost of productFixedCosts ?? []) {
+    if (!orderCategoryIds.has(fixedCost.categoryId)) continue;
+    if (!Number.isFinite(fixedCost.value) || fixedCost.value <= 0) continue;
+    byCategory.set(
+      fixedCost.categoryId,
+      (byCategory.get(fixedCost.categoryId) ?? 0) + Math.round(fixedCost.value),
+    );
+  }
+  const kept = new Set(keptCategoryIds);
+  const names = new Map(categories.map((category) => [category.id, category.name]));
+  return [...byCategory.entries()].map(([categoryId, value]) => ({
+    categoryId,
+    categoryName: names.get(categoryId) ?? `#${categoryId}`,
+    value,
+    kept: kept.has(categoryId),
+  }));
+}
+
+/** Sum of fixed costs removed from an item's individual unit price. */
+export function fixedCostDeduction(
+  fixedCosts: Array<Pick<OrderItemFixedCost, "value" | "kept">>,
+): Cents {
+  let total = 0;
+  for (const fixedCost of fixedCosts) {
+    if (fixedCost.kept || !Number.isFinite(fixedCost.value) || fixedCost.value <= 0) continue;
+    total += Math.round(fixedCost.value);
+  }
+  return total;
+}
+
+/** Effective unit price after subtracting removed fixed costs, never negative. */
+export function effectiveItemUnitPrice(
+  baseUnitPrice: Cents,
+  fixedCosts: Array<Pick<OrderItemFixedCost, "value" | "kept">>,
+): Cents {
+  const base = Number.isFinite(baseUnitPrice) ? Math.round(baseUnitPrice) : 0;
+  return Math.max(0, base - fixedCostDeduction(fixedCosts));
+}
+
+/** Sum of the fixed costs charged once on the order. */
+export function orderFixedCostsTotal(
+  fixedCosts: Array<Pick<OrderFixedCost, "value">>,
+): Cents {
+  let total = 0;
+  for (const fixedCost of fixedCosts) {
+    if (!Number.isFinite(fixedCost.value) || fixedCost.value <= 0) continue;
+    total += Math.round(fixedCost.value);
   }
   return total;
 }

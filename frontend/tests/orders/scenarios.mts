@@ -17,11 +17,15 @@ import {
   discountAmountFromPercent,
   discountPercentFromAmount,
   effectiveDiscountAmount,
+  effectiveItemUnitPrice,
   filterOrderProducts,
   filterOrders,
+  fixedCostDeduction,
   formatOrderDate,
   itemsSubtotal,
+  matchingItemFixedCosts,
   netMarginBasisPoints,
+  orderFixedCostsTotal,
   parseQuantity,
   parseSalesChannelValue,
   paymentMethodFees,
@@ -73,6 +77,60 @@ const items = [
   { unitPrice: 1500, quantity: 1 },
 ];
 assert.equal(itemsSubtotal(items), 11500, "order items subtotal uses integer cents");
+const fixedCostCategories = [
+  { id: 1, name: "Embalagem" },
+  { id: 2, name: "Acabamento" },
+];
+const productFixedCosts = [
+  { categoryId: 1, value: 300 },
+  { categoryId: 1, value: 100 },
+  { categoryId: 2, value: 50 },
+];
+const orderFixedCosts = [{ categoryId: 1 }];
+const removedFixedCosts = matchingItemFixedCosts(
+  productFixedCosts,
+  orderFixedCosts,
+  fixedCostCategories,
+  [],
+);
+assert.deepEqual(
+  removedFixedCosts,
+  [{ categoryId: 1, categoryName: "Embalagem", value: 400, kept: false }],
+  "matching product fixed costs sum duplicates and default to removed",
+);
+assert.equal(fixedCostDeduction(removedFixedCosts), 400, "removed fixed cost is deducted");
+assert.equal(
+  effectiveItemUnitPrice(5000, removedFixedCosts),
+  4600,
+  "effective unit price subtracts removed fixed costs",
+);
+const keptFixedCosts = matchingItemFixedCosts(
+  productFixedCosts,
+  orderFixedCosts,
+  fixedCostCategories,
+  [1],
+);
+assert.deepEqual(
+  keptFixedCosts,
+  [{ categoryId: 1, categoryName: "Embalagem", value: 400, kept: true }],
+  "selected fixed cost stays in the item price",
+);
+assert.equal(fixedCostDeduction(keptFixedCosts), 0, "kept fixed cost is not deducted");
+assert.equal(
+  effectiveItemUnitPrice(5000, keptFixedCosts),
+  5000,
+  "kept fixed cost keeps the base unit price",
+);
+assert.equal(
+  effectiveItemUnitPrice(100, removedFixedCosts),
+  0,
+  "effective unit price never goes negative",
+);
+assert.equal(
+  orderFixedCostsTotal([{ value: 300 }, { value: 100 }]),
+  400,
+  "order fixed costs total sums the charges",
+);
 const productOptions = [
   { id: 1, name: "Café Articulado", finalPrice: 1000, marginPercent: 1000, updatedAt: "" },
   { id: 2, name: "Suporte de Celular", finalPrice: 2000, marginPercent: 1000, updatedAt: "" },
@@ -276,6 +334,7 @@ const [
   orderCancelDialog,
   orderSummaryCard,
   orderItemsEditor,
+  orderFixedCostsEditor,
   settingsPaymentMethods,
   settingsMarketplaces,
   settingsOrders,
@@ -293,6 +352,7 @@ const [
   readFile(new URL("../../src/pages/OrderCancelDialog.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/OrderSummaryCard.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/OrderItemsEditor.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/OrderFixedCostsEditor.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/SettingsPaymentMethods.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/SettingsMarketplaces.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/SettingsOrders.tsx", import.meta.url), "utf8"),
@@ -349,6 +409,13 @@ assert.match(orderForm, /LedgerService\.CompleteOrder\(/);
 assert.match(orderForm, /LedgerService\.SearchClients\(query,\s*15\)/);
 assert.match(orderForm, /LedgerService\.ListSalesChannels\(\)/);
 assert.match(orderForm, /LedgerService\.ListPaymentMethods\(\)/);
+assert.match(orderForm, /LedgerService\.ListCostCategories\(\)/);
+assert.match(orderForm, /<OrderFixedCostsEditor/);
+assert.match(orderForm, /matchingItemFixedCosts\(/);
+assert.match(orderForm, /effectiveItemUnitPrice\(/);
+assert.match(orderFixedCostsEditor, /matchingItemFixedCosts\(/);
+assert.match(orderFixedCostsEditor, /<Checkbox/);
+assert.match(orderFixedCostsEditor, /orders\.fixedCosts\.keepInItemPrice/);
 assert.match(orderForm, /LedgerService\.GetDefaultPaymentMethod\(\)/);
 assert.match(orderForm, /orders\.channel\.paymentMethodLabel/);
 assert.match(orderForm, /paymentMethodId/);
@@ -488,6 +555,11 @@ for (const [locale, catalog] of Object.entries(catalogs)) {
   assert.ok(catalog.orders.items.productSearchPlaceholder, `${locale} has the product search placeholder`);
   assert.ok(catalog.orders.items.noProductsFound, `${locale} has the empty product search message`);
   assert.ok(catalog.orders.summary.paymentFees, `${locale} has the payment method fee summary row`);
+  assert.ok(catalog.orders.summary.orderFixedCosts, `${locale} has the order fixed costs summary row`);
+  assert.ok(catalog.orders.fixedCosts.title, `${locale} has the order fixed costs title`);
+  assert.ok(catalog.orders.fixedCosts.keepInItemPrice, `${locale} has the keep fixed cost label`);
+  assert.ok(catalog.orders.fixedCosts.deductedSummary, `${locale} has the deducted fixed cost summary`);
+  assert.ok(catalog.orders.errors.fixedCostsNegative, `${locale} has the negative fixed costs error`);
   assert.ok(catalog.orders.errors.paymentMethodRequired, `${locale} has the payment method required error`);
   assert.ok(catalog.settings.paymentMethods.title, `${locale} has the payment methods settings title`);
   assert.ok(catalog.settings.paymentMethods.isDefault, `${locale} has the default payment method label`);

@@ -84,6 +84,79 @@ func TestOrderCalculatorDiscountRemainderRespectsItemCapacity(t *testing.T) {
 	}
 }
 
+func TestOrderCalculatorMovesMatchingFixedCostsFromItemsToOrder(t *testing.T) {
+	in := OrderCalculationInput{
+		Items: []OrderCalculationItem{
+			{
+				ProductName: "A", Quantity: 1, UnitPrice: 10000, BaseUnitPrice: 10000,
+				ProductionCost: 4000,
+				FixedCosts:     []OrderItemFixedCost{{CategoryID: 1, CategoryName: "Embalagem", Value: 300}},
+				Pricing:        PricingSnapshot{},
+			},
+			{
+				ProductName: "B", Quantity: 2, UnitPrice: 5000, BaseUnitPrice: 5000,
+				ProductionCost: 2000,
+				FixedCosts:     []OrderItemFixedCost{{CategoryID: 1, CategoryName: "Embalagem", Value: 200}},
+				Pricing:        PricingSnapshot{},
+			},
+		},
+		FixedCosts:    []OrderFixedCost{{CategoryID: 1, CategoryName: "Embalagem", Value: 500}},
+		Channel:       testDirectChannel(),
+		PaymentMethod: testPixMethod(0),
+	}
+	res, err := (OrderFinancialCalculatorService{}).Calculate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Items[0].BaseUnitPrice != 10000 || res.Items[0].UnitPrice != 9700 {
+		t.Fatalf("item A base/unit = %d/%d, want 10000/9700", res.Items[0].BaseUnitPrice, res.Items[0].UnitPrice)
+	}
+	if res.Items[1].BaseUnitPrice != 5000 || res.Items[1].UnitPrice != 4800 {
+		t.Fatalf("item B base/unit = %d/%d, want 5000/4800", res.Items[1].BaseUnitPrice, res.Items[1].UnitPrice)
+	}
+	if res.Items[0].ProductionCostSnapshot != 3700 || res.Items[1].ProductionCostSnapshot != 1800 {
+		t.Fatalf("item production costs = %d/%d, want 3700/1800",
+			res.Items[0].ProductionCostSnapshot, res.Items[1].ProductionCostSnapshot)
+	}
+	if res.ItemsSubtotal != 19300 || res.FixedCostsTotal != 500 || res.TotalPaidByCustomer != 19800 {
+		t.Fatalf("subtotal/fixed/total = %d/%d/%d, want 19300/500/19800",
+			res.ItemsSubtotal, res.FixedCostsTotal, res.TotalPaidByCustomer)
+	}
+	if res.TotalProductionCost != 7800 || res.NetProfit != 12000 {
+		t.Fatalf("production/profit = %d/%d, want 7800/12000", res.TotalProductionCost, res.NetProfit)
+	}
+}
+
+func TestOrderCalculatorKeepsMatchingFixedCostInItemWhenSelected(t *testing.T) {
+	base := OrderCalculationInput{
+		Items: []OrderCalculationItem{{
+			ProductName: "A", Quantity: 2, UnitPrice: 10000, BaseUnitPrice: 10000,
+			ProductionCost: 4000,
+			FixedCosts: []OrderItemFixedCost{{
+				CategoryID: 1, CategoryName: "Embalagem", Value: 300, Kept: true,
+			}},
+			Pricing: PricingSnapshot{},
+		}},
+		FixedCosts:    []OrderFixedCost{{CategoryID: 1, CategoryName: "Embalagem", Value: 300}},
+		Channel:       testDirectChannel(),
+		PaymentMethod: testPixMethod(0),
+	}
+	res, err := (OrderFinancialCalculatorService{}).Calculate(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Items[0].UnitPrice != 10000 || res.Items[0].ProductionCostSnapshot != 4000 {
+		t.Fatalf("kept fixed cost changed item: %+v", res.Items[0])
+	}
+	if res.ItemsSubtotal != 20000 || res.FixedCostsTotal != 300 || res.TotalPaidByCustomer != 20300 {
+		t.Fatalf("subtotal/fixed/total = %d/%d/%d, want 20000/300/20300",
+			res.ItemsSubtotal, res.FixedCostsTotal, res.TotalPaidByCustomer)
+	}
+	if res.TotalProductionCost != 8300 || res.NetProfit != 12000 {
+		t.Fatalf("production/profit = %d/%d, want 8300/12000", res.TotalProductionCost, res.NetProfit)
+	}
+}
+
 func TestOrderCalculatorRejectsInvalidInputs(t *testing.T) {
 	base := OrderCalculationInput{
 		Items:         []OrderCalculationItem{{ProductName: "A", Quantity: 1, UnitPrice: 100, Pricing: PricingSnapshot{}}},
@@ -102,6 +175,12 @@ func TestOrderCalculatorRejectsInvalidInputs(t *testing.T) {
 		{"negative customer shipping", func(in *OrderCalculationInput) { in.CustomerShippingPaid = -1 }},
 		{"negative seller shipping", func(in *OrderCalculationInput) { in.ShippingCostPaidBySeller = -1 }},
 		{"negative subsidy", func(in *OrderCalculationInput) { in.SellerShippingSubsidy = -1 }},
+		{"negative order fixed cost", func(in *OrderCalculationInput) {
+			in.FixedCosts = []OrderFixedCost{{CategoryID: 1, Value: -1}}
+		}},
+		{"negative item fixed cost", func(in *OrderCalculationInput) {
+			in.Items[0].FixedCosts = []OrderItemFixedCost{{CategoryID: 1, Value: -1}}
+		}},
 		{"missing channel", func(in *OrderCalculationInput) { in.Channel = SalesChannel{} }},
 		{"invalid channel type", func(in *OrderCalculationInput) { in.Channel.ChannelType = "OTHER" }},
 		{"missing payment method", func(in *OrderCalculationInput) { in.PaymentMethod = PaymentMethod{} }},

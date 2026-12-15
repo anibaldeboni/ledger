@@ -66,8 +66,8 @@ func TestOpenMigratesExistingDatabaseWithoutLosingData(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT version FROM schema_migrations`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 15 {
-		t.Fatalf("migration version = %d, want 15", version)
+	if version != 16 {
+		t.Fatalf("migration version = %d, want 16", version)
 	}
 }
 

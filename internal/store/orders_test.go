@@ -373,6 +373,134 @@ func TestOrderDraftRecalculatesConfirmsFreezesAndGeneratesProductionTickets(t *t
 	}
 }
 
+func TestOrderFixedCostsDeductFromMatchingItemsAndPersistSelections(t *testing.T) {
+	s := newTestStore(t)
+	category := domain.CostCategory{Name: "Embalagem", DefaultValue: 300}
+	if err := s.SaveCostCategory(&category); err != nil {
+		t.Fatal(err)
+	}
+	productA := seedOrderStore(t, s)
+	gotA, err := s.GetProduct(productA.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotA.Name = "Produto A"
+	gotA.FinalPrice = 5000
+	gotA.FixedCosts = []domain.ProductFixedCost{{CategoryID: category.ID, Value: 300}}
+	if err := s.SaveProduct(&gotA); err != nil {
+		t.Fatal(err)
+	}
+	costsA, err := s.CalculateProduct(&gotA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	productB := seedOrderStore(t, s)
+	gotB, err := s.GetProduct(productB.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotB.Name = "Produto B"
+	gotB.FinalPrice = 8000
+	gotB.FixedCosts = []domain.ProductFixedCost{{CategoryID: category.ID, Value: 300}}
+	if err := s.SaveProduct(&gotB); err != nil {
+		t.Fatal(err)
+	}
+	costsB, err := s.CalculateProduct(&gotB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payment := defaultPaymentMethod(t, s)
+	order := domain.Order{
+		ClientName: "Cliente Fixo", SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: payment.ID,
+		FixedCosts: []domain.OrderFixedCost{{CategoryID: category.ID, Value: 300}},
+		Items: []domain.OrderItem{
+			{ProductID: gotA.ID, Quantity: 1, BaseUnitPrice: 5000},
+			{
+				ProductID: gotB.ID, Quantity: 2, BaseUnitPrice: 8000,
+				FixedCosts: []domain.OrderItemFixedCost{{CategoryID: category.ID, Kept: true}},
+			},
+		},
+	}
+	if err := s.SaveOrder(&order); err != nil {
+		t.Fatal(err)
+	}
+	if len(order.FixedCosts) != 1 || order.FixedCosts[0].CategoryName != "Embalagem" || order.FixedCostsTotal != 300 {
+		t.Fatalf("order fixed costs = %+v total=%d", order.FixedCosts, order.FixedCostsTotal)
+	}
+	if order.Items[0].UnitPrice != 4700 || order.Items[0].BaseUnitPrice != 5000 ||
+		order.Items[0].ProductionCostSnapshot != costsA.ProductionCost-300 {
+		t.Fatalf("item A with removed fixed cost = %+v (product production cost %d)", order.Items[0], costsA.ProductionCost)
+	}
+	if len(order.Items[0].FixedCosts) != 1 || order.Items[0].FixedCosts[0].Kept || order.Items[0].FixedCosts[0].Value != 300 {
+		t.Fatalf("item A fixed cost choice = %+v", order.Items[0].FixedCosts)
+	}
+	if order.Items[1].UnitPrice != 8000 || order.Items[1].ProductionCostSnapshot != costsB.ProductionCost {
+		t.Fatalf("item B kept fixed cost = %+v (product production cost %d)", order.Items[1], costsB.ProductionCost)
+	}
+	if len(order.Items[1].FixedCosts) != 1 || !order.Items[1].FixedCosts[0].Kept {
+		t.Fatalf("item B fixed cost choice = %+v", order.Items[1].FixedCosts)
+	}
+	if order.ItemsSubtotal != 20700 || order.TotalPaidByCustomer != 21000 {
+		t.Fatalf("order subtotal/total = %d/%d, want 20700/21000", order.ItemsSubtotal, order.TotalPaidByCustomer)
+	}
+	if err := s.DeleteCostCategory(category.ID); err == nil {
+		t.Fatal("cost category used by an order fixed cost should not be deletable")
+	}
+
+	loaded, err := s.GetOrder(order.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.FixedCosts) != 1 || loaded.FixedCosts[0].CategoryName != "Embalagem" ||
+		loaded.FixedCostsTotal != 300 || loaded.ItemsSubtotal != 20700 {
+		t.Fatalf("reloaded order fixed costs = %+v total=%d subtotal=%d",
+			loaded.FixedCosts, loaded.FixedCostsTotal, loaded.ItemsSubtotal)
+	}
+	if loaded.Items[0].UnitPrice != 4700 || loaded.Items[0].BaseUnitPrice != 5000 ||
+		len(loaded.Items[0].FixedCosts) != 1 || loaded.Items[0].FixedCosts[0].Kept {
+		t.Fatalf("reloaded item A choices = %+v", loaded.Items[0])
+	}
+	if loaded.Items[1].UnitPrice != 8000 || len(loaded.Items[1].FixedCosts) != 1 ||
+		!loaded.Items[1].FixedCosts[0].Kept {
+		t.Fatalf("reloaded item B choices = %+v", loaded.Items[1])
+	}
+
+	// Removing the order fixed cost restores the item's original unit price.
+	loaded.FixedCosts = nil
+	if err := s.SaveOrder(&loaded); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := s.GetOrder(order.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(restored.FixedCosts) != 0 || restored.FixedCostsTotal != 0 ||
+		restored.Items[0].UnitPrice != 5000 || restored.Items[0].ProductionCostSnapshot != costsA.ProductionCost ||
+		len(restored.Items[0].FixedCosts) != 0 || restored.ItemsSubtotal != 21000 {
+		t.Fatalf("restored order = %+v items=%+v", restored, restored.Items)
+	}
+
+	// Confirming freezes the adjusted unit price into the production ticket.
+	restored.FixedCosts = []domain.OrderFixedCost{{CategoryID: category.ID, Value: 300}}
+	if err := s.SaveOrder(&restored); err != nil {
+		t.Fatal(err)
+	}
+	confirmed, err := s.ConfirmOrder(restored.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if confirmed.Items[0].UnitPrice != 4700 || confirmed.FixedCostsTotal != 300 {
+		t.Fatalf("confirmed fixed cost order = %+v", confirmed)
+	}
+	lanes, err := s.ListProductionOrders()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lanes) != 1 || lanes[0].Tickets[0].AgreedPrice != 4700 {
+		t.Fatalf("production ticket agreed price for fixed cost item = %+v", lanes)
+	}
+}
+
 func TestOrderRevertBlocksAfterProductionLeavesEntryStage(t *testing.T) {
 	s := newTestStore(t)
 	product := seedOrderStore(t, s)

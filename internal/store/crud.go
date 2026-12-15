@@ -192,8 +192,30 @@ func (s *Store) SaveCostCategory(c *domain.CostCategory) error {
 }
 
 func (s *Store) DeleteCostCategory(id int64) error {
-	return s.deleteInUse("categoria de custo", `SELECT COUNT(*) FROM product_fixed_costs WHERE category_id=?`, id,
-		`DELETE FROM cost_categories WHERE id=?`)
+	var inUse int
+	if err := s.db.QueryRow(`
+		SELECT
+			(SELECT COUNT(*) FROM product_fixed_costs WHERE category_id = ?) +
+			(SELECT COUNT(*) FROM order_fixed_costs WHERE category_id = ?) +
+			(SELECT COUNT(*) FROM order_item_fixed_costs WHERE category_id = ?)`,
+		id, id, id).Scan(&inUse); err != nil {
+		return err
+	}
+	if inUse > 0 {
+		return fmt.Errorf("categoria de custo está em uso em %d cadastro(s) e não pode ser excluída", inUse)
+	}
+	res, err := s.db.Exec(`DELETE FROM cost_categories WHERE id=?`, id)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 // --- Auxiliares ----------------------------------------------------------------

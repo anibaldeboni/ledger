@@ -1,6 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Plus, Trash2 } from "lucide-react";
-import type { ProductSummary } from "../../bindings/ledger/internal/domain/models";
+import type {
+  CostCategory,
+  OrderFixedCost,
+  ProductSummary,
+} from "../../bindings/ledger/internal/domain/models";
 import { CurrencyInput } from "../components/currency-input";
 import { IconButton } from "../components/icon-button";
 import { Button } from "../components/ui/button";
@@ -16,7 +20,13 @@ import {
 import { TableSurface } from "../components/table-surface";
 import { brl } from "../lib/format";
 import type { Cents } from "../lib/money";
-import { itemsSubtotal, parseQuantity } from "../lib/orders";
+import {
+  effectiveItemUnitPrice,
+  fixedCostDeduction,
+  itemsSubtotal,
+  matchingItemFixedCosts,
+  parseQuantity,
+} from "../lib/orders";
 import { OrderProductPicker } from "./OrderProductPicker";
 
 export type OrderItemForm = {
@@ -24,11 +34,14 @@ export type OrderItemForm = {
   productId: number;
   productName: string;
   quantity: string;
-  unitPrice: Cents;
+  baseUnitPrice: Cents;
+  keptFixedCostCategoryIds: number[];
 };
 
 export function OrderItemsEditor({
   products,
+  categories,
+  fixedCosts,
   items,
   locale,
   onChange,
@@ -36,6 +49,8 @@ export function OrderItemsEditor({
   onRemove,
 }: {
   products: ProductSummary[];
+  categories: CostCategory[];
+  fixedCosts: Array<Pick<OrderFixedCost, "categoryId">>;
   items: OrderItemForm[];
   locale: string;
   onChange: (key: string, patch: Partial<OrderItemForm>) => void;
@@ -50,7 +65,8 @@ export function OrderItemsEditor({
     onChange(item.key, {
       productId,
       productName: product?.name ?? "",
-      unitPrice: product ? product.finalPrice : 0,
+      baseUnitPrice: product ? product.finalPrice : 0,
+      keptFixedCostCategoryIds: [],
     });
   }
 
@@ -79,9 +95,15 @@ export function OrderItemsEditor({
             <TableBody>
               {items.map((item, index) => {
                 const quantity = parseQuantity(item.quantity);
-                const lineTotal = itemsSubtotal([
-                  { unitPrice: item.unitPrice, quantity },
-                ]);
+                const product = productById.get(item.productId);
+                const itemFixedCosts = matchingItemFixedCosts(
+                  product?.fixedCosts,
+                  fixedCosts,
+                  categories,
+                  item.keptFixedCostCategoryIds,
+                );
+                const unitPrice = effectiveItemUnitPrice(item.baseUnitPrice, itemFixedCosts);
+                const lineTotal = itemsSubtotal([{ unitPrice, quantity }]);
                 return (
                   <TableRow key={item.key}>
                     <TableCell className="whitespace-normal">
@@ -113,9 +135,11 @@ export function OrderItemsEditor({
                       <CurrencyInput
                         id={`order-item-price-${index}`}
                         aria-label={`${t("orders.items.unitPrice")} ${index + 1}`}
-                        value={item.unitPrice}
+                        value={unitPrice}
                         onValueChange={(value) =>
-                          onChange(item.key, { unitPrice: value })
+                          onChange(item.key, {
+                            baseUnitPrice: value + fixedCostDeduction(itemFixedCosts),
+                          })
                         }
                       />
                     </TableCell>

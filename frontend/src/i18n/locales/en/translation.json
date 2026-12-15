@@ -963,7 +963,8 @@
       "gateway": "Gateway",
       "anticipation": "Anticipation",
       "paymentFees": "Payment method fees",
-      "paymentFixedFee": "Payment method fixed fee"
+      "paymentFixedFee": "Payment method fixed fee",
+      "orderFixedCosts": "Order fixed costs"
     },
     "actions": {
       "saveDraft": "Save draft",
@@ -991,7 +992,8 @@
       "revertProductionStarted": "Cannot revert to draft: production has already left the entry stage.",
       "paymentMethodRequired": "Select a payment method.",
       "selectClientSuggestion": "Select the suggested client to use this CPF or phone.",
-      "deleteOnlyDraft": "Only draft orders can be deleted."
+      "deleteOnlyDraft": "Only draft orders can be deleted.",
+      "fixedCostsNegative": "Order fixed costs cannot be negative."
     },
     "cancelDialog": {
       "title": "Cancel order {{code}}?",
@@ -1012,6 +1014,22 @@
       "movedTickets_one": "{{count}} ticket moved to {{stage}}.",
       "movedTickets_other": "{{count}} tickets moved to {{stage}}."
     },
-    "openLabel": "Open order {{code}}"
+    "openLabel": "Open order {{code}}",
+    "fixedCosts": {
+      "title": "Fixed costs",
+      "hint": "Add fixed costs charged once per order. When an item already includes one of these costs in its price, it is deducted from the item price so it is not charged twice.",
+      "category": "Category",
+      "value": "Amount (R$)",
+      "chooseCategory": "Select category…",
+      "add": "Add fixed cost",
+      "remove": "Remove fixed cost {{index}}",
+      "empty": "No fixed costs added to the order.",
+      "itemAdjustments": "Fixed costs in items",
+      "itemAdjustmentsHint": "Choose which fixed costs stay in each item's individual price. The ones not kept are deducted from the unit price and charged only on the order.",
+      "keepInItemPrice": "Keep in item price",
+      "removedFromItemPrice": "Removed from item price",
+      "deductedSummary": "Deducted from item: {{value}}",
+      "noMatchingItems": "No order item has the added fixed costs."
+    }
   }
 }

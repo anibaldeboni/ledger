@@ -90,6 +90,10 @@ export function OrderSummaryCard({
           label={t("orders.summary.customerShipping")}
           value={brl(order.customerShippingPaid, locale)}
         />
+        <Row
+          label={t("orders.summary.orderFixedCosts")}
+          value={brl(order.fixedCostsTotal ?? 0, locale)}
+        />
         <div className="border-t border-border pt-2">
           <Row
             label={t("orders.summary.totalPaid")}

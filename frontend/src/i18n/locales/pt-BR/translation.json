@@ -963,7 +963,8 @@
       "gateway": "Gateway",
       "anticipation": "Antecipação",
       "paymentFees": "Taxas do meio de pagamento",
-      "paymentFixedFee": "Taxa fixa do meio de pagamento"
+      "paymentFixedFee": "Taxa fixa do meio de pagamento",
+      "orderFixedCosts": "Custos fixos do pedido"
     },
     "actions": {
       "saveDraft": "Salvar rascunho",
@@ -991,7 +992,8 @@
       "revertProductionStarted": "Não é possível voltar para rascunho: a produção já saiu da etapa de entrada.",
       "paymentMethodRequired": "Selecione um meio de pagamento.",
       "selectClientSuggestion": "Selecione o cliente sugerido para usar este CPF ou telefone.",
-      "deleteOnlyDraft": "Somente pedidos em rascunho podem ser excluídos."
+      "deleteOnlyDraft": "Somente pedidos em rascunho podem ser excluídos.",
+      "fixedCostsNegative": "Os custos fixos do pedido não podem ser negativos."
     },
     "cancelDialog": {
       "title": "Cancelar pedido {{code}}?",
@@ -1012,6 +1014,22 @@
       "movedTickets_one": "{{count}} ticket movido para {{stage}}.",
       "movedTickets_other": "{{count}} tickets movidos para {{stage}}."
     },
-    "openLabel": "Abrir pedido {{code}}"
+    "openLabel": "Abrir pedido {{code}}",
+    "fixedCosts": {
+      "title": "Custos fixos",
+      "hint": "Adicione custos fixos cobrados uma vez no pedido. Se um item já incluir esse custo no preço, ele é descontado do preço do item para não ser cobrado em dobro.",
+      "category": "Categoria",
+      "value": "Valor (R$)",
+      "chooseCategory": "Selecione a categoria…",
+      "add": "Adicionar custo fixo",
+      "remove": "Remover custo fixo {{index}}",
+      "empty": "Nenhum custo fixo adicionado ao pedido.",
+      "itemAdjustments": "Custos fixos nos itens",
+      "itemAdjustmentsHint": "Escolha quais custos fixos permanecem no preço individual de cada item. Os não mantidos são descontados do preço unitário e cobrados apenas no pedido.",
+      "keepInItemPrice": "Manter no preço do item",
+      "removedFromItemPrice": "Removido do preço do item",
+      "deductedSummary": "Descontado do item: {{value}}",
+      "noMatchingItems": "Nenhum item do pedido possui os custos fixos adicionados."
+    }
   }
 }

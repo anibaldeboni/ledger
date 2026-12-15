@@ -376,6 +376,8 @@ export interface Order {
     "marketplaceId": number;
     "paymentMethodId": number;
     "paymentMethodName": string;
+    "fixedCosts": OrderFixedCost[] | null;
+    "fixedCostsTotal": Cents;
     "itemsSubtotal": Cents;
     "discountAmount": Cents;
     "customerShippingPaid": Cents;
@@ -402,6 +404,15 @@ export interface Order {
 }
 
 /**
+ * OrderFixedCost é um custo fixo cobrado uma vez no pedido.
+ */
+export interface OrderFixedCost {
+    "categoryId": number;
+    "categoryName": string;
+    "value": Cents;
+}
+
+/**
  * OrderItem é um produto vendido dentro de um pedido.
  */
 export interface OrderItem {
@@ -411,6 +422,8 @@ export interface OrderItem {
     "productName": string;
     "quantity": number;
     "unitPrice": Cents;
+    "baseUnitPrice": Cents;
+    "fixedCosts": OrderItemFixedCost[] | null;
     "discountAllocated": Cents;
     "productionCostSnapshot": Cents;
     "taxRateSnapshot": BasisPoints;
@@ -421,6 +434,18 @@ export interface OrderItem {
     "taxSnapshot"?: TaxSnapshot | null;
     "createdAt": string;
     "updatedAt": string;
+}
+
+/**
+ * OrderItemFixedCost é um custo fixo do produto que coincide com um custo fixo
+ * do pedido. Kept indica se ele permanece no preço unitário do item; quando
+ * falso, o valor é descontado do item e cobrado apenas no pedido.
+ */
+export interface OrderItemFixedCost {
+    "categoryId": number;
+    "categoryName": string;
+    "value": Cents;
+    "kept": boolean;
 }
 
 /**
@@ -572,6 +597,7 @@ export interface ProductSummary {
     "name": string;
     "finalPrice": Cents;
     "marginPercent": BasisPoints;
+    "fixedCosts": ProductFixedCost[] | null;
     "updatedAt": string;
 }
 

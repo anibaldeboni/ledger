@@ -30,7 +30,32 @@ func (s *Store) ListProducts() ([]domain.ProductSummary, error) {
 		}
 		out = append(out, q)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+
+	fixedRows, err := s.db.Query(`SELECT product_id, category_id, value FROM product_fixed_costs ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer fixedRows.Close()
+	fixedByProduct := make(map[int64][]domain.ProductFixedCost)
+	for fixedRows.Next() {
+		var productID int64
+		var fixedCost domain.ProductFixedCost
+		if err := fixedRows.Scan(&productID, &fixedCost.CategoryID, &fixedCost.Value); err != nil {
+			return nil, err
+		}
+		fixedByProduct[productID] = append(fixedByProduct[productID], fixedCost)
+	}
+	if err := fixedRows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].FixedCosts = fixedByProduct[out[i].ID]
+	}
+	return out, nil
 }
 
 // ListProductFilaments devolve, para os produtos pedidos, as cores distintas

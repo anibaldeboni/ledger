@@ -20,6 +20,7 @@ var preOrdersSkipPrefixes = []string{
 	"000013_orders_clients_sales_channels.",
 	"000014_payment_methods_and_channels.",
 	"000015_order_code_prefix.",
+	"000016_order_fixed_costs.",
 }
 
 //go:embed migrations/*.sql

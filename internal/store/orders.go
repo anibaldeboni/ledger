@@ -31,7 +31,7 @@ type queryer interface {
 const orderSelectColumns = `
 	id, code, status, COALESCE(client_id, 0), client_name, client_document, client_phone,
 	client_address_snapshot, sales_channel_type, COALESCE(marketplace_id, 0), payment_method_id,
-	payment_method_name_snapshot, items_subtotal, discount_amount,
+	payment_method_name_snapshot, fixed_costs_total, items_subtotal, discount_amount,
 	customer_shipping_paid, shipping_cost_paid_by_seller, seller_shipping_subsidy_override,
 	seller_shipping_subsidy, total_paid_by_customer, total_production_cost, total_tax_amount,
 	total_fees_amount, net_profit, commission_rate_snapshot, fixed_fee_snapshot,
@@ -40,7 +40,7 @@ const orderSelectColumns = `
 
 const orderItemSelectColumns = `
 	id, order_id, COALESCE(product_id, 0), product_name, quantity, unit_price,
-	discount_allocated, production_cost_snapshot, tax_rate_snapshot, tax_amount,
+	base_unit_price, discount_allocated, production_cost_snapshot, tax_rate_snapshot, tax_amount,
 	das_amount, cbs_amount, ibs_amount, tax_snapshot_json, created_at, updated_at`
 
 func scanOrder(row rowScanner) (domain.Order, error) {
@@ -51,7 +51,7 @@ func scanOrder(row rowScanner) (domain.Order, error) {
 		&order.ID, &order.Code, &status, &order.ClientID, &order.ClientName,
 		&order.ClientDocument, &order.ClientPhone, &addressJSON, &channelType,
 		&order.MarketplaceID, &order.PaymentMethodID, &order.PaymentMethodName,
-		&order.ItemsSubtotal, &order.DiscountAmount, &order.CustomerShippingPaid,
+		&order.FixedCostsTotal, &order.ItemsSubtotal, &order.DiscountAmount, &order.CustomerShippingPaid,
 		&order.ShippingCostPaidBySeller, &subsidyOverride, &order.SellerShippingSubsidy,
 		&order.TotalPaidByCustomer, &order.TotalProductionCost, &order.TotalTaxAmount,
 		&order.TotalFeesAmount, &order.NetProfit, &order.CommissionRateSnapshot,
@@ -94,7 +94,7 @@ func scanOrderItem(row rowScanner) (domain.OrderItem, error) {
 	var taxJSON string
 	err := row.Scan(
 		&item.ID, &item.OrderID, &item.ProductID, &item.ProductName, &item.Quantity,
-		&item.UnitPrice, &item.DiscountAllocated, &item.ProductionCostSnapshot,
+		&item.UnitPrice, &item.BaseUnitPrice, &item.DiscountAllocated, &item.ProductionCostSnapshot,
 		&item.TaxRateSnapshot, &item.TaxAmount, &item.DasAmount, &item.CbsAmount,
 		&item.IbsAmount, &taxJSON, &item.CreatedAt, &item.UpdatedAt,
 	)
@@ -115,21 +115,76 @@ func loadOrderHeader(q queryer, id int64) (domain.Order, error) {
 	return scanOrder(q.QueryRow(`SELECT `+orderSelectColumns+` FROM orders WHERE id = ?`, id))
 }
 
+func loadOrderItemFixedCosts(q queryer, orderID int64) (map[int64][]domain.OrderItemFixedCost, error) {
+	rows, err := q.Query(`
+		SELECT order_item_id, category_id, category_name, value, kept
+		FROM order_item_fixed_costs WHERE order_id = ? ORDER BY id`, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[int64][]domain.OrderItemFixedCost)
+	for rows.Next() {
+		var itemID int64
+		var fixedCost domain.OrderItemFixedCost
+		var kept int
+		if err := rows.Scan(&itemID, &fixedCost.CategoryID, &fixedCost.CategoryName, &fixedCost.Value, &kept); err != nil {
+			return nil, err
+		}
+		fixedCost.Kept = kept != 0
+		out[itemID] = append(out[itemID], fixedCost)
+	}
+	return out, rows.Err()
+}
+
 func loadOrderItems(q queryer, orderID int64) ([]domain.OrderItem, error) {
 	rows, err := q.Query(`SELECT `+orderItemSelectColumns+` FROM order_items WHERE order_id = ? ORDER BY id`, orderID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	items := make([]domain.OrderItem, 0)
 	for rows.Next() {
 		item, err := scanOrderItem(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
 		items = append(items, item)
 	}
-	return items, rows.Err()
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+	fixedCosts, err := loadOrderItemFixedCosts(q, orderID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		if costs := fixedCosts[items[i].ID]; len(costs) > 0 {
+			items[i].FixedCosts = costs
+		}
+	}
+	return items, nil
+}
+
+func loadOrderFixedCosts(q queryer, orderID int64) ([]domain.OrderFixedCost, error) {
+	rows, err := q.Query(`
+		SELECT category_id, category_name, value
+		FROM order_fixed_costs WHERE order_id = ? ORDER BY id`, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]domain.OrderFixedCost, 0)
+	for rows.Next() {
+		var fixedCost domain.OrderFixedCost
+		if err := rows.Scan(&fixedCost.CategoryID, &fixedCost.CategoryName, &fixedCost.Value); err != nil {
+			return nil, err
+		}
+		out = append(out, fixedCost)
+	}
+	return out, rows.Err()
 }
 
 func loadOrderWithItems(q queryer, id int64) (domain.Order, error) {
@@ -142,6 +197,11 @@ func loadOrderWithItems(q queryer, id int64) (domain.Order, error) {
 		return domain.Order{}, err
 	}
 	order.Items = items
+	fixedCosts, err := loadOrderFixedCosts(q, id)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	order.FixedCosts = fixedCosts
 	return order, nil
 }
 
@@ -249,6 +309,11 @@ func (s *Store) calculateOrder(order *domain.Order) error {
 	if err != nil {
 		return err
 	}
+	orderFixedCosts, err := s.resolveOrderFixedCosts(order.FixedCosts)
+	if err != nil {
+		return err
+	}
+	order.FixedCosts = orderFixedCosts
 	calcItems := make([]domain.OrderCalculationItem, 0, len(order.Items))
 	for i := range order.Items {
 		item := &order.Items[i]
@@ -260,14 +325,27 @@ func (s *Store) calculateOrder(order *domain.Order) error {
 			return fmt.Errorf("produto do item %d: %w", i+1, err)
 		}
 		item.ProductName = product.Name
-		if item.UnitPrice == 0 && product.FinalPrice > 0 {
-			item.UnitPrice = product.FinalPrice
+		baseUnitPrice := item.BaseUnitPrice
+		if baseUnitPrice == 0 {
+			if item.UnitPrice == 0 && product.FinalPrice > 0 {
+				baseUnitPrice = product.FinalPrice
+			} else {
+				baseUnitPrice = item.UnitPrice
+			}
 		}
+		item.BaseUnitPrice = baseUnitPrice
+		itemFixedCosts, err := matchingOrderItemFixedCosts(product, orderFixedCosts, item.FixedCosts)
+		if err != nil {
+			return fmt.Errorf("produto do item %d: %w", i+1, err)
+		}
+		item.FixedCosts = itemFixedCosts
 		calcItems = append(calcItems, domain.OrderCalculationItem{
 			ProductID:      item.ProductID,
 			ProductName:    item.ProductName,
 			Quantity:       item.Quantity,
-			UnitPrice:      item.UnitPrice,
+			UnitPrice:      baseUnitPrice,
+			BaseUnitPrice:  baseUnitPrice,
+			FixedCosts:     itemFixedCosts,
 			ProductionCost: productionCost,
 			WeightG:        weight,
 			Pricing:        effective,
@@ -275,6 +353,7 @@ func (s *Store) calculateOrder(order *domain.Order) error {
 	}
 	result, err := (domain.OrderFinancialCalculatorService{}).Calculate(domain.OrderCalculationInput{
 		Items:                         calcItems,
+		FixedCosts:                    orderFixedCosts,
 		Channel:                       channel,
 		Marketplace:                   marketplace,
 		PaymentMethod:                 paymentMethod,
@@ -288,6 +367,7 @@ func (s *Store) calculateOrder(order *domain.Order) error {
 		return err
 	}
 	order.ItemsSubtotal = result.ItemsSubtotal
+	order.FixedCostsTotal = result.FixedCostsTotal
 	order.SellerShippingSubsidy = result.SellerShippingSubsidy
 	order.TotalPaidByCustomer = result.TotalPaidByCustomer
 	order.TotalProductionCost = result.TotalProductionCost
@@ -314,6 +394,104 @@ func (s *Store) calculateOrder(order *domain.Order) error {
 	}
 	order.Items = items
 	return nil
+}
+
+func (s *Store) resolveOrderFixedCosts(fixedCosts []domain.OrderFixedCost) ([]domain.OrderFixedCost, error) {
+	resolved := make([]domain.OrderFixedCost, 0, len(fixedCosts))
+	if len(fixedCosts) == 0 {
+		return resolved, nil
+	}
+	ids := make([]any, 0, len(fixedCosts))
+	placeholders := make([]string, 0, len(fixedCosts))
+	seen := make(map[int64]bool, len(fixedCosts))
+	for _, fixedCost := range fixedCosts {
+		if fixedCost.Value < 0 {
+			return nil, errors.New(domain.OrderFixedCostNegativeError)
+		}
+		if fixedCost.CategoryID <= 0 || seen[fixedCost.CategoryID] {
+			continue
+		}
+		seen[fixedCost.CategoryID] = true
+		ids = append(ids, fixedCost.CategoryID)
+		placeholders = append(placeholders, "?")
+	}
+	names := make(map[int64]string, len(ids))
+	if len(ids) > 0 {
+		rows, err := s.db.Query(`SELECT id, name FROM cost_categories WHERE id IN (`+strings.Join(placeholders, ",")+`)`, ids...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var id int64
+			var name string
+			if err := rows.Scan(&id, &name); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			names[id] = name
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	for _, fixedCost := range fixedCosts {
+		if fixedCost.CategoryID <= 0 {
+			return nil, fmt.Errorf("categoria de custo do pedido: %w", sql.ErrNoRows)
+		}
+		name, ok := names[fixedCost.CategoryID]
+		if !ok {
+			return nil, fmt.Errorf("categoria de custo %d do pedido: %w", fixedCost.CategoryID, sql.ErrNoRows)
+		}
+		resolved = append(resolved, domain.OrderFixedCost{
+			CategoryID:   fixedCost.CategoryID,
+			CategoryName: name,
+			Value:        fixedCost.Value,
+		})
+	}
+	return resolved, nil
+}
+
+func matchingOrderItemFixedCosts(
+	product domain.Product,
+	orderFixedCosts []domain.OrderFixedCost,
+	choices []domain.OrderItemFixedCost,
+) ([]domain.OrderItemFixedCost, error) {
+	orderCategoryNames := make(map[int64]string, len(orderFixedCosts))
+	for _, fixedCost := range orderFixedCosts {
+		if _, ok := orderCategoryNames[fixedCost.CategoryID]; !ok {
+			orderCategoryNames[fixedCost.CategoryID] = fixedCost.CategoryName
+		}
+	}
+	kept := make(map[int64]bool, len(choices))
+	for _, choice := range choices {
+		if choice.Kept {
+			kept[choice.CategoryID] = true
+		}
+	}
+	out := make([]domain.OrderItemFixedCost, 0)
+	indexByCategory := make(map[int64]int)
+	for _, productFixedCost := range product.FixedCosts {
+		name, matches := orderCategoryNames[productFixedCost.CategoryID]
+		if !matches {
+			continue
+		}
+		if productFixedCost.Value < 0 {
+			return nil, errors.New(domain.OrderFixedCostNegativeError)
+		}
+		if index, ok := indexByCategory[productFixedCost.CategoryID]; ok {
+			out[index].Value += productFixedCost.Value
+			continue
+		}
+		indexByCategory[productFixedCost.CategoryID] = len(out)
+		out = append(out, domain.OrderItemFixedCost{
+			CategoryID:   productFixedCost.CategoryID,
+			CategoryName: name,
+			Value:        productFixedCost.Value,
+			Kept:         kept[productFixedCost.CategoryID],
+		})
+	}
+	return out, nil
 }
 
 func (s *Store) productOrderCalculationData(productID int64, profile domain.FiscalProfile) (domain.Product, domain.PricingSnapshot, domain.Cents, float64, error) {
@@ -382,7 +560,7 @@ func (s *Store) saveOrderWrite(tx *sql.Tx, order *domain.Order, status domain.Or
 	args := []any{
 		nullableID(order.ClientID), order.ClientName, order.ClientDocument, order.ClientPhone,
 		string(addressJSON), string(order.SalesChannelType), nullableID(order.MarketplaceID),
-		order.PaymentMethodID, order.PaymentMethodName, order.ItemsSubtotal, order.DiscountAmount,
+		order.PaymentMethodID, order.PaymentMethodName, order.FixedCostsTotal, order.ItemsSubtotal, order.DiscountAmount,
 		order.CustomerShippingPaid, order.ShippingCostPaidBySeller,
 		boolInt(order.SellerShippingSubsidyOverride), order.SellerShippingSubsidy,
 		order.TotalPaidByCustomer, order.TotalProductionCost, order.TotalTaxAmount,
@@ -398,13 +576,13 @@ func (s *Store) saveOrderWrite(tx *sql.Tx, order *domain.Order, status domain.Or
 			INSERT INTO orders (
 				client_id, client_name, client_document, client_phone, client_address_snapshot,
 				sales_channel_type, marketplace_id, payment_method_id, payment_method_name_snapshot,
-				items_subtotal, discount_amount, customer_shipping_paid,
+				fixed_costs_total, items_subtotal, discount_amount, customer_shipping_paid,
 				shipping_cost_paid_by_seller, seller_shipping_subsidy_override, seller_shipping_subsidy,
 				total_paid_by_customer, total_production_cost, total_tax_amount, total_fees_amount,
 				net_profit, commission_rate_snapshot, fixed_fee_snapshot, payment_fixed_fee_snapshot,
 				payment_gateway_rate_snapshot, anticipation_fee_snapshot, sales_channel_snapshot_json,
 				notes, order_date, confirmed_at, updated_at, code, status, created_at
-			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args...)
+			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args...)
 		if err != nil {
 			return err
 		}
@@ -431,7 +609,7 @@ func (s *Store) saveOrderWrite(tx *sql.Tx, order *domain.Order, status domain.Or
 		UPDATE orders SET
 			client_id=?, client_name=?, client_document=?, client_phone=?, client_address_snapshot=?,
 			sales_channel_type=?, marketplace_id=?, payment_method_id=?, payment_method_name_snapshot=?,
-			items_subtotal=?, discount_amount=?, customer_shipping_paid=?,
+			fixed_costs_total=?, items_subtotal=?, discount_amount=?, customer_shipping_paid=?,
 			shipping_cost_paid_by_seller=?, seller_shipping_subsidy_override=?, seller_shipping_subsidy=?,
 			total_paid_by_customer=?, total_production_cost=?, total_tax_amount=?, total_fees_amount=?,
 			net_profit=?, commission_rate_snapshot=?, fixed_fee_snapshot=?, payment_fixed_fee_snapshot=?,
@@ -454,7 +632,26 @@ func (s *Store) saveOrderWrite(tx *sql.Tx, order *domain.Order, status domain.Or
 	return nil
 }
 
+func (s *Store) replaceOrderFixedCosts(exec execer, order *domain.Order, now string) error {
+	if _, err := exec.Exec(`DELETE FROM order_fixed_costs WHERE order_id = ?`, order.ID); err != nil {
+		return err
+	}
+	for _, fixedCost := range order.FixedCosts {
+		if _, err := exec.Exec(`
+			INSERT INTO order_fixed_costs (
+				order_id, category_id, category_name, value, created_at, updated_at
+			) VALUES (?,?,?,?,?,?)`,
+			order.ID, fixedCost.CategoryID, fixedCost.CategoryName, fixedCost.Value, now, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Store) replaceOrderItems(exec execer, order *domain.Order, now string) error {
+	if _, err := exec.Exec(`DELETE FROM order_item_fixed_costs WHERE order_id = ?`, order.ID); err != nil {
+		return err
+	}
 	if _, err := exec.Exec(`DELETE FROM order_items WHERE order_id = ?`, order.ID); err != nil {
 		return err
 	}
@@ -474,13 +671,14 @@ func (s *Store) replaceOrderItems(exec execer, order *domain.Order, now string) 
 		}
 		res, err := exec.Exec(`
 			INSERT INTO order_items (
-				order_id, product_id, product_name, quantity, unit_price, discount_allocated,
-				production_cost_snapshot, tax_rate_snapshot, tax_amount, das_amount, cbs_amount,
-				ibs_amount, tax_snapshot_json, created_at, updated_at
-			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+				order_id, product_id, product_name, quantity, unit_price, base_unit_price,
+				discount_allocated, production_cost_snapshot, tax_rate_snapshot, tax_amount,
+				das_amount, cbs_amount, ibs_amount, tax_snapshot_json, created_at, updated_at
+			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			order.ID, productID, item.ProductName, item.Quantity, item.UnitPrice,
-			item.DiscountAllocated, item.ProductionCostSnapshot, item.TaxRateSnapshot,
-			item.TaxAmount, item.DasAmount, item.CbsAmount, item.IbsAmount, taxJSON, now, now)
+			item.BaseUnitPrice, item.DiscountAllocated, item.ProductionCostSnapshot,
+			item.TaxRateSnapshot, item.TaxAmount, item.DasAmount, item.CbsAmount,
+			item.IbsAmount, taxJSON, now, now)
 		if err != nil {
 			return err
 		}
@@ -491,6 +689,17 @@ func (s *Store) replaceOrderItems(exec execer, order *domain.Order, now string) 
 		item.OrderID = order.ID
 		item.CreatedAt = now
 		item.UpdatedAt = now
+		for _, fixedCost := range item.FixedCosts {
+			if _, err := exec.Exec(`
+				INSERT INTO order_item_fixed_costs (
+					order_id, order_item_id, category_id, category_name, value, kept,
+					created_at, updated_at
+				) VALUES (?,?,?,?,?,?,?,?)`,
+				order.ID, item.ID, fixedCost.CategoryID, fixedCost.CategoryName,
+				fixedCost.Value, boolInt(fixedCost.Kept), now, now); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -523,6 +732,9 @@ func (s *Store) SaveOrder(order *domain.Order) error {
 	defer tx.Rollback()
 	now := orderNow()
 	if err := s.saveOrderWrite(tx, order, domain.OrderStatusDraft, "", now); err != nil {
+		return err
+	}
+	if err := s.replaceOrderFixedCosts(tx, order, now); err != nil {
 		return err
 	}
 	if err := s.replaceOrderItems(tx, order, now); err != nil {
@@ -581,6 +793,9 @@ func (s *Store) ConfirmOrder(id int64) (domain.Order, error) {
 		return domain.Order{}, ErrOrderNotDraftConfirm
 	}
 	if err := s.saveOrderWrite(tx, &order, domain.OrderStatusConfirmed, now, now); err != nil {
+		return domain.Order{}, err
+	}
+	if err := s.replaceOrderFixedCosts(tx, &order, now); err != nil {
 		return domain.Order{}, err
 	}
 	if err := s.replaceOrderItems(tx, &order, now); err != nil {
