@@ -1,0 +1,356 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  emptyClientAddress,
+  filterClients,
+  formatAddress,
+  formatDocument,
+  formatPhone,
+  normalizeDigits,
+} from "../../src/lib/clients.ts";
+import {
+  asOrderStatus,
+  cancellableStages,
+  channelFeesExcludingSubsidy,
+  discountAmountFromPercent,
+  discountPercentFromAmount,
+  effectiveDiscountAmount,
+  filterOrders,
+  formatOrderDate,
+  itemsSubtotal,
+  netMarginBasisPoints,
+  parseQuantity,
+  unfinishedTicketsForSalesOrder,
+} from "../../src/lib/orders.ts";
+
+// --- Clients: normalization, formatting and search --------------------------
+assert.equal(normalizeDigits("123.456.789-00"), "12345678900", "CPF is normalized to digits");
+assert.equal(normalizeDigits("(11) 99999-0000"), "11999990000", "phone is normalized to digits");
+assert.equal(formatDocument("12345678900"), "123.456.789-00", "CPF is displayed formatted");
+assert.equal(formatPhone("11999990000"), "(11) 99999-0000", "11-digit phone is displayed formatted");
+assert.equal(formatPhone("1133334444"), "(11) 3333-4444", "10-digit phone is displayed formatted");
+const address = {
+  ...emptyClientAddress(),
+  zipCode: "01001000",
+  street: "Praça da Sé",
+  number: "100",
+  neighborhood: "Centro",
+  city: "São Paulo",
+  state: "SP",
+};
+assert.equal(
+  formatAddress(address),
+  "Praça da Sé, 100, Centro, São Paulo - SP, 01001-000",
+  "structured address is summarized for display",
+);
+const clients = [
+  { id: 1, name: "Ana Silva", document: "12345678900", phone: "11999990000", address, notes: "", createdAt: "", updatedAt: "" },
+  { id: 2, name: "João Souza", document: "98765432100", phone: "21988887777", address: emptyClientAddress(), notes: "", createdAt: "", updatedAt: "" },
+];
+assert.deepEqual(filterClients(clients, "ana").map((client) => client.id), [1], "client search is case-insensitive by name");
+assert.deepEqual(filterClients(clients, "123.456").map((client) => client.id), [1], "client search matches formatted CPF digits");
+assert.deepEqual(filterClients(clients, "219888").map((client) => client.id), [2], "client search matches phone digits");
+assert.deepEqual(filterClients(clients, " ").map((client) => client.id), [1, 2], "blank client search keeps every client");
+
+// --- Order money helpers (integer cents and basis points) -------------------
+assert.equal(parseQuantity("3"), 3);
+assert.equal(parseQuantity("2.5"), 0, "quantities are positive integers");
+assert.equal(parseQuantity(""), 0);
+const items = [
+  { unitPrice: 5000, quantity: 2 },
+  { unitPrice: 1500, quantity: 1 },
+];
+assert.equal(itemsSubtotal(items), 11500, "order items subtotal uses integer cents");
+assert.equal(discountAmountFromPercent(10000, 1000), 1000, "10% discount uses basis-point math");
+assert.equal(discountPercentFromAmount(10000, 1000), 1000, "discount amount converts to basis points");
+assert.equal(discountPercentFromAmount(10000, 20000), 10000, "percent conversion clamps to 100%");
+assert.equal(effectiveDiscountAmount(10000, "percent", 999, 1000), 1000, "percent mode derives the persisted discount amount");
+assert.equal(effectiveDiscountAmount(10000, "amount", 999, 1000), 999, "amount mode keeps the entered cents");
+assert.equal(netMarginBasisPoints(2500, 10000), 2500, "net margin derives from net profit and customer total");
+assert.equal(netMarginBasisPoints(100, 0), null, "margin is omitted when total paid is zero");
+assert.equal(channelFeesExcludingSubsidy(1200, 200), 1000, "channel fee breakdown separates the subsidy");
+assert.equal(channelFeesExcludingSubsidy(100, 200), 0, "channel fee breakdown never goes negative");
+assert.equal(asOrderStatus("confirmed"), "confirmed");
+assert.equal(asOrderStatus("unexpected"), "draft");
+assert.match(formatOrderDate("2026-12-15", "pt-BR"), /15\/12\/2026/);
+
+const makeOrder = (overrides = {}) => ({
+  id: 1,
+  code: "PED-0001",
+  status: "draft",
+  clientId: 1,
+  clientName: "Ana Silva",
+  clientDocument: "12345678900",
+  clientPhone: "11999990000",
+  clientAddressSnapshot: emptyClientAddress(),
+  salesChannelId: 1,
+  itemsSubtotal: 0,
+  discountAmount: 0,
+  customerShippingPaid: 0,
+  shippingCostPaidBySeller: 0,
+  sellerShippingSubsidyOverride: false,
+  sellerShippingSubsidy: 0,
+  totalPaidByCustomer: 0,
+  totalProductionCost: 0,
+  totalTaxAmount: 0,
+  totalFeesAmount: 0,
+  netProfit: 0,
+  commissionRateSnapshot: 0,
+  fixedFeeSnapshot: 0,
+  paymentGatewayRateSnapshot: 0,
+  anticipationFeeSnapshot: 0,
+  notes: "",
+  orderDate: "2026-12-10",
+  confirmedAt: "",
+  createdAt: "2026-12-10T12:00:00Z",
+  updatedAt: "2026-12-10T12:00:00Z",
+  items: [],
+  ...overrides,
+});
+const orderList = [
+  makeOrder({ id: 1, code: "PED-0001", clientName: "Ana Silva", orderDate: "2026-12-10" }),
+  makeOrder({ id: 2, code: "PED-0002", status: "confirmed", clientName: "João Souza", clientDocument: "98765432100", orderDate: "2026-12-12" }),
+  makeOrder({ id: 3, code: "PED-0003", status: "canceled", clientName: "Maria", orderDate: "2026-11-30" }),
+];
+assert.deepEqual(
+  filterOrders(orderList, { status: "confirmed" }).map((order) => order.id),
+  [2],
+  "orders can be filtered by status",
+);
+assert.deepEqual(
+  filterOrders(orderList, { query: "PED-0003" }).map((order) => order.id),
+  [3],
+  "orders can be searched by code",
+);
+assert.deepEqual(
+  filterOrders(orderList, { query: "987.654" }).map((order) => order.id),
+  [2],
+  "orders can be searched by CPF digits",
+);
+assert.deepEqual(
+  filterOrders(orderList, { query: "ana" }).map((order) => order.id),
+  [1],
+  "orders can be searched by client name ignoring case",
+);
+assert.deepEqual(
+  filterOrders(orderList, { from: "2026-12-01", to: "2026-12-31" }).map((order) => order.id),
+  [1, 2],
+  "orders can be filtered by inclusive date period",
+);
+assert.deepEqual(
+  filterOrders(orderList, { status: "draft", query: "joão" }),
+  [],
+  "filters combine with AND",
+);
+
+// --- Order cancellation production planning ---------------------------------
+const columns = [
+  { id: 1, name: "Entrada", position: 0, isEntry: true, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false },
+  { id: 2, name: "Impressão", position: 1, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false },
+  { id: 3, name: "Concluído", position: 2, isEntry: false, countsAsCancelled: false, marksFilamentsPrinted: true, completesOrder: true },
+  { id: 4, name: "Cancelado", position: 3, isEntry: false, countsAsCancelled: true, marksFilamentsPrinted: false, completesOrder: false },
+];
+assert.deepEqual(
+  cancellableStages(columns).map((column) => column.id),
+  [4],
+  "only stages with the cancellation capability are offered",
+);
+const ticket = (id: number, columnId: number) => ({
+  id,
+  orderId: 10,
+  salesOrderItemId: 100 + id,
+  productId: 1,
+  productName: `Product ${id}`,
+  columnId,
+  agreedPrice: 1000,
+  estimatedPrintHours: 1,
+  filaments: [],
+  cancellationNote: "",
+  createdAt: "",
+  updatedAt: "",
+});
+const productionOrders = [
+  {
+    id: 10,
+    salesOrderId: 5,
+    salesOrderCode: "PED-0005",
+    title: "#PED-0005 - Ana",
+    createdAt: "",
+    updatedAt: "",
+    completedAt: "",
+    archivedAt: "",
+    tickets: [ticket(1, 1), ticket(2, 2), ticket(3, 3), ticket(4, 4)],
+  },
+];
+assert.deepEqual(
+  unfinishedTicketsForSalesOrder(5, productionOrders, columns).map((item) => item.id),
+  [1, 2],
+  "entry and in-progress tickets move, while completed and cancelled stages are skipped",
+);
+assert.deepEqual(
+  unfinishedTicketsForSalesOrder(99, productionOrders, columns),
+  [],
+  "orders without a linked production lane have no tickets to move",
+);
+
+// --- Frontend integration source probes -------------------------------------
+const [
+  clientsPage,
+  clientDialog,
+  ordersPage,
+  orderForm,
+  orderClientPicker,
+  orderCancelDialog,
+  orderSummaryCard,
+  settingsChannels,
+  productForm,
+  productionLane,
+  appSource,
+] = await Promise.all([
+  readFile(new URL("../../src/pages/Clients.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/components/client-form-dialog.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/Orders.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/OrderForm.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/OrderClientPicker.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/OrderCancelDialog.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/OrderSummaryCard.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/SettingsSalesChannels.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/ProductForm.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/ProductionLane.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/App.tsx", import.meta.url), "utf8"),
+]);
+
+for (const [name, source] of [
+  ["Clients", clientsPage],
+  ["ClientFormDialog", clientDialog],
+  ["Orders", ordersPage],
+  ["OrderForm", orderForm],
+  ["OrderClientPicker", orderClientPicker],
+  ["OrderCancelDialog", orderCancelDialog],
+  ["SettingsSalesChannels", settingsChannels],
+  ["OrderItemsEditor", await readFile(new URL("../../src/pages/OrderItemsEditor.tsx", import.meta.url), "utf8")],
+  ["lib/orders", await readFile(new URL("../../src/lib/orders.ts", import.meta.url), "utf8")],
+  ["lib/clients", await readFile(new URL("../../src/lib/clients.ts", import.meta.url), "utf8")],
+]) {
+  assert.doesNotMatch(source, /parseFloat\(/, `${name} must not parse money with parseFloat`);
+}
+
+assert.match(clientsPage, /LedgerService\.ListClients\(\)/);
+assert.match(clientsPage, /LedgerService\.DeleteClient\(/);
+assert.match(clientsPage, /<ClientFormDialog/);
+assert.match(clientDialog, /LedgerService\.FindClientsByDocument\(/);
+assert.match(clientDialog, /LedgerService\.SaveClient\(/);
+assert.match(clientDialog, /formatDocument/);
+assert.match(clientDialog, /formatPhone/);
+assert.match(clientDialog, /addressTitle/);
+assert.match(clientDialog, /zipCode/);
+assert.match(clientDialog, /neighborhood/);
+assert.match(clientDialog, /notes/);
+
+assert.match(ordersPage, /LedgerService\.ListOrders\(\)/);
+assert.match(ordersPage, /filterOrders\(/);
+assert.match(ordersPage, /<OrderStatusBadge/);
+assert.match(ordersPage, /LedgerService\.DeleteOrder\(/);
+assert.match(ordersPage, /orders\.table\.code/);
+assert.match(ordersPage, /orders\.table\.profit/);
+
+assert.match(orderForm, /LedgerService\.CalculateOrder\(/);
+assert.match(orderForm, /LedgerService\.SaveOrder\(/);
+assert.match(orderForm, /LedgerService\.ConfirmOrder\(/);
+assert.match(orderForm, /LedgerService\.RevertOrderToDraft\(/);
+assert.match(orderForm, /LedgerService\.CancelOrder\(/);
+assert.match(orderForm, /LedgerService\.CompleteOrder\(/);
+assert.match(orderForm, /LedgerService\.SearchClients\(query,\s*15\)/);
+assert.match(orderForm, /GetDefaultSalesChannel\(\)/);
+assert.match(orderForm, /LedgerService\.MoveProductionTicket\(/);
+assert.match(orderForm, /<ClientFormDialog/);
+assert.match(orderForm, /<OrderCancelDialog/);
+assert.match(orderForm, /readOnly\s*=\s*status\s*!==\s*"draft"/);
+assert.match(orderForm, /discountAmount/);
+assert.match(orderForm, /discountMode/);
+assert.match(orderForm, /sellerShippingSubsidyOverride/);
+assert.match(orderForm, /orderDate/);
+assert.match(orderForm, /orders\.errors\.revertProductionStarted/);
+assert.match(orderForm, /orders\.items\.discountAllocated/);
+assert.match(orderForm, /orders\.items\.productionCost/);
+assert.match(orderSummaryCard, /orders\.summary\.itemsSubtotal/);
+assert.match(orderSummaryCard, /orders\.summary\.channelFees/);
+assert.match(orderSummaryCard, /orders\.summary\.margin/);
+assert.match(orderSummaryCard, /orders\.summary\.netProfit/);
+
+assert.match(orderClientPicker, /role="combobox"/);
+assert.match(orderClientPicker, /role="listbox"/);
+assert.match(orderClientPicker, /orders\.client\.newClient/);
+assert.match(orderClientPicker, /formatDocument/);
+assert.match(orderClientPicker, /formatPhone/);
+assert.match(orderCancelDialog, /unfinishedTicketsForSalesOrder\(/);
+assert.match(orderCancelDialog, /cancellableStages\(/);
+assert.match(orderCancelDialog, /MoveProductionTicket|unfinishedTicketsForSalesOrder/);
+assert.match(orderCancelDialog, /orders\.cancelDialog\.productionAction/);
+assert.match(orderCancelDialog, /orders\.cancelDialog\.actionKeep/);
+assert.match(orderCancelDialog, /orders\.cancelDialog\.actionCancel/);
+
+assert.match(settingsChannels, /LedgerService\.SaveSalesChannel\(/);
+assert.match(settingsChannels, /LedgerService\.DeleteSalesChannel\(/);
+assert.match(settingsChannels, /isDefault/);
+assert.match(settingsChannels, /marketplaceEngineHint/);
+assert.match(settingsChannels, /directEngineHint/);
+assert.match(settingsChannels, /paymentGatewayRate/);
+assert.match(settingsChannels, /fixedFeePerOrder/);
+assert.match(settingsChannels, /anticipationFee/);
+
+assert.match(appSource, /nav\.orders/);
+assert.match(appSource, /nav\.clients/);
+assert.match(appSource, /<OrderForm/);
+assert.match(appSource, /<Clients/);
+
+assert.match(productForm, /LedgerService\.ListSalesChannels\(\)/);
+assert.match(productForm, /LedgerService\.GetDefaultSalesChannel\(\)/);
+assert.match(productForm, /selectSalesChannel/);
+assert.match(productForm, /directChannelFeeSummary/);
+assert.match(productForm, /LedgerService\.CalculateProduct\(/);
+assert.match(productForm, /LedgerService\.GetMarketplaceSnapshot\(/);
+assert.match(productForm, /productForm\.fields\.salesChannel/);
+assert.match(productForm, /productForm\.channel\.fixedFee/);
+assert.match(productForm, /productForm\.channel\.gatewayRate/);
+
+assert.match(productionLane, /order\.salesOrderCode/);
+assert.match(productionLane, /order\.salesOrderId/);
+assert.match(productionLane, /ticket\.salesOrderItemId/);
+assert.match(productionLane, /production\.salesOrderRef/);
+assert.match(productionLane, /production\.ticketSalesOrderRef/);
+
+// --- i18n coverage for new surface -----------------------------------------
+const catalogs = Object.fromEntries(
+  await Promise.all(
+    ["pt-BR", "en", "es"].map(async (locale) => [
+      locale,
+      JSON.parse(
+        await readFile(
+          new URL(`../../src/i18n/locales/${locale}/translation.json`, import.meta.url),
+          "utf8",
+        ),
+      ),
+    ]),
+  ),
+);
+for (const [locale, catalog] of Object.entries(catalogs)) {
+  assert.equal(catalog.nav.orders, locale === "en" ? "Orders" : "Pedidos");
+  assert.equal(catalog.nav.clients, locale === "en" ? "Clients" : "Clientes");
+  assert.ok(catalog.clients.form.nameRequired, `${locale} has the client name error`);
+  assert.ok(catalog.clients.duplicateWarning, `${locale} has the duplicate CPF warning`);
+  assert.ok(catalog.orders.form.confirmedBanner, `${locale} has the confirmed read-only banner`);
+  assert.ok(catalog.orders.errors.revertProductionStarted, `${locale} has the revert block message`);
+  assert.ok(catalog.orders.cancelDialog.moveTickets_one, `${locale} has the cancel ticket move option`);
+  assert.ok(catalog.settings.channels.marketplaceEngineHint, `${locale} explains the marketplace engine`);
+  assert.ok(catalog.settings.channels.isDefault, `${locale} has the default channel label`);
+  assert.ok(catalog.productForm.fields.salesChannel, `${locale} has the simulation channel label`);
+  assert.ok(catalog.productForm.channel.noFees, `${locale} has the direct channel fee label`);
+  assert.ok(catalog.production.salesOrderRef, `${locale} has the lane sales order reference`);
+  assert.ok(catalog.production.ticketSalesOrderRef, `${locale} has the ticket sales order reference`);
+}
+assert.equal(catalogs["pt-BR"].production.order, "Ordem de produção", "production UI uses Ordem de produção");
+assert.equal(catalogs.en.production.order, "Production order", "English production UI uses Production order");
+assert.equal(catalogs.es.production.order, "Orden de producción", "Spanish production UI uses Orden de producción");
+
+console.log("Orders, clients and sales channels frontend scenarios passed");

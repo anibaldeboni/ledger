@@ -18,6 +18,7 @@
     "test:reverse": "node --experimental-strip-types tests/reverse/scenarios.mts",
     "test:theme": "node --experimental-strip-types tests/theme/scenarios.mts",
     "test:money": "node --experimental-strip-types tests/money/scenarios.mts",
+    "test:orders": "node --experimental-strip-types tests/orders/scenarios.mts",
     "preview": "vite preview",
     "test:tooltip": "node --experimental-strip-types tests/tooltip/scenarios.mts"
   },

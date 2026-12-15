@@ -247,7 +247,7 @@ for (const [locale, translations] of locales) {
 }
 assert.equal(
   locales.find(([locale]) => locale === "pt-BR")?.[1].products.createOrderAndAddTooltip,
-  "Criar novo pedido e adicionar item",
+  "Criar nova ordem de produção e adicionar item",
   "the create-order tooltip matches the requested Portuguese copy",
 );
 assert.equal(
