@@ -1,4 +1,4 @@
-import type { QuoteFilamentColor } from "../../bindings/ledger/internal/domain/models";
+import type { ProductFilamentColor } from "../../bindings/ledger/internal/domain/models";
 import { ColorSwatch } from "./color-swatch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
@@ -7,7 +7,7 @@ const MAX_VISIBLE = 4;
 export function FilamentColors({
   filaments,
 }: {
-  filaments: QuoteFilamentColor[] | null;
+  filaments: ProductFilamentColor[] | null;
 }) {
   const list = filaments ?? [];
   if (list.length === 0) {

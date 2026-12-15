@@ -9,15 +9,15 @@ import (
 	"ledger/internal/domain"
 )
 
-func TestProductionServiceKeepsLiveQuoteUntilArchivingAndReportsSnapshot(t *testing.T) {
-	service := newTestQuoteService(t)
-	printer, tariff, filament := seedQuoteService(t, service)
-	quote, err := service.SaveQuote(domain.QuoteEditor{
-		Name:          "Live quote",
+func TestProductionServiceKeepsLiveProductUntilArchivingAndReportsSnapshot(t *testing.T) {
+	service := newTestProductService(t)
+	printer, tariff, filament := seedProductService(t, service)
+	product, err := service.SaveProduct(domain.ProductEditor{
+		Name:          "Live product",
 		PrinterID:     printer.ID,
 		TariffID:      tariff.ID,
 		MarginPercent: 20,
-		Filaments:     []domain.QuoteEditorFilament{{FilamentID: filament.ID, PrintTime: "1h30m", WeightG: 25}},
+		Filaments:     []domain.ProductEditorFilament{{FilamentID: filament.ID, PrintTime: "1h30m", WeightG: 25}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -26,29 +26,29 @@ func TestProductionServiceKeepsLiveQuoteUntilArchivingAndReportsSnapshot(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := service.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := service.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ticket.EstimatedPrintHours != 1.5 || ticket.Filaments[0].WeightG != 25 {
-		t.Fatalf("ticket did not return quote estimates: %+v", ticket)
+		t.Fatalf("ticket did not return product estimates: %+v", ticket)
 	}
 
-	quote.Name = "Updated live quote"
-	quote.Filaments[0].PrintTime = "2h"
-	quote.Filaments[0].WeightG = 40
-	if _, err := service.SaveQuote(quote); err != nil {
+	product.Name = "Updated live product"
+	product.Filaments[0].PrintTime = "2h"
+	product.Filaments[0].WeightG = 40
+	if _, err := service.SaveProduct(product); err != nil {
 		t.Fatal(err)
 	}
 	orders, err := service.ListProductionOrders()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(orders) != 1 || orders[0].Tickets[0].QuoteName != "Updated live quote" || orders[0].Tickets[0].EstimatedPrintHours != 2 || orders[0].Tickets[0].Filaments[0].WeightG != 40 {
-		t.Fatalf("production board did not reflect the edited quote: %+v", orders)
+	if len(orders) != 1 || orders[0].Tickets[0].ProductName != "Updated live product" || orders[0].Tickets[0].EstimatedPrintHours != 2 || orders[0].Tickets[0].Filaments[0].WeightG != 40 {
+		t.Fatalf("production board did not reflect the edited product: %+v", orders)
 	}
-	if err := service.DeleteQuote(quote.ID); err == nil || !strings.Contains(err.Error(), "pedido") {
-		t.Fatalf("deleting an order-linked quote should explain why; got %v", err)
+	if err := service.DeleteProduct(product.ID); err == nil || !strings.Contains(err.Error(), "pedido") {
+		t.Fatalf("deleting an order-linked product should explain why; got %v", err)
 	}
 
 	columns, err := service.ListProductionColumns()
@@ -98,20 +98,20 @@ func TestProductionServiceKeepsLiveQuoteUntilArchivingAndReportsSnapshot(t *test
 		t.Fatalf("report should include one completed order and one cancelled-order count: %+v", report)
 	}
 	if report.Orders[0].EstimatedPrintHours != 2 || len(report.Orders[0].Filaments) != 1 || report.Orders[0].Filaments[0].WeightG != 40 {
-		t.Fatalf("archived order report did not use current quote estimates: %+v", report)
+		t.Fatalf("archived order report did not use current product estimates: %+v", report)
 	}
 
 	archivedSnapshot := archived[0].Tickets[0]
 	reportOrder := report.Orders[0]
-	if err := service.DeleteQuote(quote.ID); err != nil {
-		t.Fatalf("deleting an archived-order quote failed: %v", err)
+	if err := service.DeleteProduct(product.ID); err != nil {
+		t.Fatalf("deleting an archived-order product failed: %v", err)
 	}
 	reportAfterDelete, err := service.GenerateProductionReport(start, end)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(reportOrder, reportAfterDelete.Orders[0]) {
-		t.Fatalf("deleting the quote changed the archived report:\nbefore=%+v\nafter=%+v", reportOrder, reportAfterDelete.Orders[0])
+		t.Fatalf("deleting the product changed the archived report:\nbefore=%+v\nafter=%+v", reportOrder, reportAfterDelete.Orders[0])
 	}
 	archivedAfterDelete, err := service.ListArchivedProductionOrders()
 	if err != nil {
@@ -119,22 +119,22 @@ func TestProductionServiceKeepsLiveQuoteUntilArchivingAndReportsSnapshot(t *test
 	}
 	if len(archivedAfterDelete) != 1 || len(archivedAfterDelete[0].Tickets) != 1 ||
 		!reflect.DeepEqual(archivedSnapshot, archivedAfterDelete[0].Tickets[0]) {
-		t.Fatalf("deleting the quote changed the archive screen: before=%+v after=%+v", archivedSnapshot, archivedAfterDelete)
+		t.Fatalf("deleting the product changed the archive screen: before=%+v after=%+v", archivedSnapshot, archivedAfterDelete)
 	}
-	if _, err := service.GetQuote(quote.ID); err == nil {
-		t.Fatal("quote still exists after deletion")
+	if _, err := service.GetProduct(product.ID); err == nil {
+		t.Fatal("product still exists after deletion")
 	}
 }
 
 func TestProductionReportExposesTicketCommercialsAndFilamentPrice(t *testing.T) {
-	service := newTestQuoteService(t)
-	printer, tariff, filament := seedQuoteService(t, service)
-	quote, err := service.SaveQuote(domain.QuoteEditor{
-		Name:          "Priced quote",
+	service := newTestProductService(t)
+	printer, tariff, filament := seedProductService(t, service)
+	product, err := service.SaveProduct(domain.ProductEditor{
+		Name:          "Priced product",
 		PrinterID:     printer.ID,
 		TariffID:      tariff.ID,
 		MarginPercent: 20,
-		Filaments:     []domain.QuoteEditorFilament{{FilamentID: filament.ID, PrintTime: "1h", WeightG: 100}},
+		Filaments:     []domain.ProductEditorFilament{{FilamentID: filament.ID, PrintTime: "1h", WeightG: 100}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -143,11 +143,11 @@ func TestProductionReportExposesTicketCommercialsAndFilamentPrice(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	produced, err := service.AddProductionTicket(order.ID, quote.ID)
+	produced, err := service.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cancelledTicket, err := service.AddProductionTicket(order.ID, quote.ID)
+	cancelledTicket, err := service.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestProductionReportExposesTicketCommercialsAndFilamentPrice(t *testing.T) 
 }
 
 func TestProductionServiceRejectsInvalidReportRange(t *testing.T) {
-	service := newTestQuoteService(t)
+	service := newTestProductService(t)
 	if _, err := service.GenerateProductionReport("2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z"); err == nil {
 		t.Fatal("report accepted an end time before its start time")
 	}

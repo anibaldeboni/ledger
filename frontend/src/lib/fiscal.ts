@@ -41,7 +41,7 @@ export function fiscalReady(profile: FiscalProfile, rates: FiscalRate[]): boolea
   return fiscalMissing(profile, rates).length === 0;
 }
 
-/** Campos que faltam no snapshot efetivo do orçamento. */
+/** Campos que faltam no snapshot efetivo do produto. */
 export function pricingMissing(pricing: PricingSnapshot): FiscalMissing[] {
   if (!pricing.taxesEnabled) return [];
   if (!pricing.regime) return ["regime"];
@@ -82,7 +82,7 @@ export function hybridActive(pricing: PricingSnapshot): boolean {
   return pricing.taxesEnabled && pricing.regime === REGIME_SIMPLES && pricing.hybridEnabled;
 }
 
-/** Snapshot inicial de um orçamento novo a partir do perfil global. */
+/** Snapshot inicial de um produto novo a partir do perfil global. */
 export function defaultPricing(profile: FiscalProfile, rates: FiscalRate[]): PricingSnapshot {
   const usable = rates.filter((rate) => rate.rate > 0);
   const selected =
@@ -127,7 +127,7 @@ export function pricingWithProfile(
   };
 }
 
-/** Snapshot de orçamentos antigos, sem impostos e sem canal. */
+/** Snapshot de produtos antigos, sem impostos e sem canal. */
 export function emptyPricing(): PricingSnapshot {
   return {
     taxesEnabled: false,
@@ -148,7 +148,7 @@ export function emptyPricing(): PricingSnapshot {
   };
 }
 
-/** Indica se o snapshot veio do perfil/orçamento e não é o zero do backend. */
+/** Indica se o snapshot veio do perfil/produto e não é o zero do backend. */
 export function hasPricingSnapshot(pricing: PricingSnapshot | null | undefined): boolean {
   if (!pricing) return false;
   if (pricing.marketplace) return true;

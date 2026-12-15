@@ -5,31 +5,31 @@ import (
 	"slices"
 )
 
-// QuoteEditor is the Wails form DTO; print times stay in slicer notation here.
-type QuoteEditor struct {
+// ProductEditor is the Wails form DTO; print times stay in slicer notation here.
+type ProductEditor struct {
 	ID            int64                 `json:"id"`
 	Name          string                `json:"name"`
 	PrinterID     int64                 `json:"printerId"`
 	TariffID      int64                 `json:"tariffId"`
 	MarginPercent BasisPoints           `json:"marginPercent"`
-	Filaments     []QuoteEditorFilament `json:"filaments"`
-	FixedCosts    []QuoteFixedCost      `json:"fixedCosts"`
+	Filaments     []ProductEditorFilament `json:"filaments"`
+	FixedCosts    []ProductFixedCost      `json:"fixedCosts"`
 	FinalPrice    Cents                 `json:"finalPrice"`
 	Pricing       PricingSnapshot       `json:"pricing"`
 	CreatedAt     string                `json:"createdAt"`
 	UpdatedAt     string                `json:"updatedAt"`
 }
 
-// QuoteEditorFilament carries the user-entered duration before domain conversion.
-type QuoteEditorFilament struct {
+// ProductEditorFilament carries the user-entered duration before domain conversion.
+type ProductEditorFilament struct {
 	FilamentID int64   `json:"filamentId"`
 	PrintTime  string  `json:"printTime"`
 	WeightG    float64 `json:"weightG"`
 }
 
-// QuoteFromEditor converts a Wails form DTO into the decimal-hour domain model.
-func QuoteFromEditor(editor QuoteEditor) (Quote, error) {
-	quote := Quote{
+// ProductFromEditor converts a Wails form DTO into the decimal-hour domain model.
+func ProductFromEditor(editor ProductEditor) (Product, error) {
+	product := Product{
 		ID:            editor.ID,
 		Name:          editor.Name,
 		PrinterID:     editor.PrinterID,
@@ -44,33 +44,33 @@ func QuoteFromEditor(editor QuoteEditor) (Quote, error) {
 	for i, filament := range editor.Filaments {
 		hours, err := ParsePrintDuration(filament.PrintTime)
 		if err != nil {
-			return Quote{}, fmt.Errorf("filamento %d: %w", i+1, err)
+			return Product{}, fmt.Errorf("filamento %d: %w", i+1, err)
 		}
-		quote.Filaments = append(quote.Filaments, QuoteFilament{
+		product.Filaments = append(product.Filaments, ProductFilament{
 			FilamentID:     filament.FilamentID,
 			PrintTimeHours: hours,
 			WeightG:        filament.WeightG,
 		})
 	}
-	return quote, nil
+	return product, nil
 }
 
-// QuoteEditorFromQuote formats persisted decimal hours for the Wails form.
-func QuoteEditorFromQuote(quote Quote) QuoteEditor {
-	editor := QuoteEditor{
-		ID:            quote.ID,
-		Name:          quote.Name,
-		PrinterID:     quote.PrinterID,
-		TariffID:      quote.TariffID,
-		MarginPercent: quote.MarginPercent,
-		FixedCosts:    slices.Clone(quote.FixedCosts),
-		FinalPrice:    quote.FinalPrice,
-		Pricing:       clonePricingSnapshot(quote.Pricing),
-		CreatedAt:     quote.CreatedAt,
-		UpdatedAt:     quote.UpdatedAt,
+// ProductEditorFromProduct formats persisted decimal hours for the Wails form.
+func ProductEditorFromProduct(product Product) ProductEditor {
+	editor := ProductEditor{
+		ID:            product.ID,
+		Name:          product.Name,
+		PrinterID:     product.PrinterID,
+		TariffID:      product.TariffID,
+		MarginPercent: product.MarginPercent,
+		FixedCosts:    slices.Clone(product.FixedCosts),
+		FinalPrice:    product.FinalPrice,
+		Pricing:       clonePricingSnapshot(product.Pricing),
+		CreatedAt:     product.CreatedAt,
+		UpdatedAt:     product.UpdatedAt,
 	}
-	for _, filament := range quote.Filaments {
-		editor.Filaments = append(editor.Filaments, QuoteEditorFilament{
+	for _, filament := range product.Filaments {
+		editor.Filaments = append(editor.Filaments, ProductEditorFilament{
 			FilamentID: filament.FilamentID,
 			PrintTime:  FormatPrintDuration(filament.PrintTimeHours),
 			WeightG:    filament.WeightG,

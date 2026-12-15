@@ -36,20 +36,20 @@ func (s *LedgerService) ListProductionOrders() ([]domain.ProductionOrder, error)
 	return s.store.ListProductionOrders()
 }
 
-func (s *LedgerService) ListQuoteOrderUsage(quoteID int64) ([]domain.ProductionOrderQuoteUsage, error) {
-	return s.store.ListQuoteOrderUsage(quoteID)
+func (s *LedgerService) ListProductOrderUsage(productID int64) ([]domain.ProductionOrderProductUsage, error) {
+	return s.store.ListProductOrderUsage(productID)
 }
 
 func (s *LedgerService) ListArchivedProductionOrders() ([]domain.ProductionOrder, error) {
 	return s.store.ListArchivedProductionOrders()
 }
 
-func (s *LedgerService) AddProductionTicket(orderID, quoteID int64) (domain.ProductionTicket, error) {
-	return s.store.AddProductionTicket(orderID, quoteID)
+func (s *LedgerService) AddProductionTicket(orderID, productID int64) (domain.ProductionTicket, error) {
+	return s.store.AddProductionTicket(orderID, productID)
 }
 
-func (s *LedgerService) RemoveProductionQuoteFromOrder(orderID, quoteID int64) error {
-	return s.store.RemoveProductionQuoteFromOrder(orderID, quoteID)
+func (s *LedgerService) RemoveProductionProductFromOrder(orderID, productID int64) error {
+	return s.store.RemoveProductionProductFromOrder(orderID, productID)
 }
 
 func (s *LedgerService) MoveProductionTicket(ticketID, columnID int64, note string) error {

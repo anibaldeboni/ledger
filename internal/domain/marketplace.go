@@ -121,7 +121,7 @@ type MarketplaceInputs struct {
 	FreightTableCents Cents  `json:"freightTableCents"`
 }
 
-// MarketplaceSnapshot freezes a version and the product inputs in a quote.
+// MarketplaceSnapshot freezes a version and the product inputs in a product.
 type MarketplaceSnapshot struct {
 	MarketplaceID   int64                    `json:"marketplaceId"`
 	VersionID       int64                    `json:"versionId"`

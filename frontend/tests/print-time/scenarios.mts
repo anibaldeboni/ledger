@@ -12,13 +12,13 @@ for (const duration of invalidDurations) {
   assert.equal(isValidPrintDuration(duration), false, `${JSON.stringify(duration)} should be invalid`);
 }
 
-const quoteForm = readFileSync(new URL("../../src/pages/QuoteForm.tsx", import.meta.url), "utf8");
+const productForm = readFileSync(new URL("../../src/pages/ProductForm.tsx", import.meta.url), "utf8");
 const ptTranslations = JSON.parse(
   readFileSync(new URL("../../src/i18n/locales/pt-BR/translation.json", import.meta.url), "utf8"),
 );
-assert.match(quoteForm, /isValidPrintDuration\(p\.time\)/, "the form should validate duration text");
-assert.match(quoteForm, /TooltipContent>\{t\("quoteForm\.printTimeHint"\)\}<\/TooltipContent>/, "the input should describe accepted durations");
-assert.match(ptTranslations.quoteForm.printTimeHint, /2d6h55m.*1h57m.*2m.*35s/);
-assert.match(quoteForm, /printTime:\s*p\.time/);
+assert.match(productForm, /isValidPrintDuration\(p\.time\)/, "the form should validate duration text");
+assert.match(productForm, /TooltipContent>\{t\("productForm\.printTimeHint"\)\}<\/TooltipContent>/, "the input should describe accepted durations");
+assert.match(ptTranslations.productForm.printTimeHint, /2d6h55m.*1h57m.*2m.*35s/);
+assert.match(productForm, /printTime:\s*p\.time/);
 
 console.log("Print-time validation and form probes passed.");

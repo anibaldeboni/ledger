@@ -16,8 +16,8 @@ import {
 } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import type {
-  ProductionOrderQuoteUsage,
-  QuoteSummary,
+  ProductionOrderProductUsage,
+  ProductSummary,
 } from "../../bindings/ledger/internal/domain/models";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { EmptyState } from "../components/empty-state";
@@ -58,26 +58,26 @@ import { brl, dt, pct } from "../lib/format";
 import { useActionError, useAsync, useSubmission, errText } from "../lib/hooks";
 import {
   filterByName,
-  filterQuotesByName,
-  sortQuotes,
-  type QuoteSort,
+  filterProductsByName,
+  sortProducts,
+  type ProductSort,
 } from "../lib/search";
 import {
-  parseQuotePageSize,
-  quotePageSizes,
-  quoteRange,
-  readQuotePageSize,
-  readQuoteSort,
-  saveQuotePageSize,
-  saveQuoteSort,
-  sliceQuotePage,
-  type QuotePageSize,
-} from "../lib/quotes-pagination";
+  parseProductPageSize,
+  productPageSizes,
+  productRange,
+  readProductPageSize,
+  readProductSort,
+  saveProductPageSize,
+  saveProductSort,
+  sliceProductPage,
+  type ProductPageSize,
+} from "../lib/products-pagination";
 
 function SortButton(props: {
   label: string;
   active: boolean;
-  dir: QuoteSort["dir"];
+  dir: ProductSort["dir"];
   align?: "left" | "right" | "center";
   onClick: () => void;
 }) {
@@ -104,15 +104,15 @@ function SortButton(props: {
       onClick={onClick}
       aria-label={
         active
-          ? t("quotes.sort.active", {
+          ? t("products.sort.active", {
               label,
               direction: t(
                 dir === "asc"
-                  ? "quotes.sort.ascending"
-                  : "quotes.sort.descending",
+                  ? "products.sort.ascending"
+                  : "products.sort.descending",
               ),
             })
-          : t("quotes.sort.by", { label })
+          : t("products.sort.by", { label })
       }
     >
       {label}
@@ -126,7 +126,7 @@ function SortButton(props: {
   );
 }
 
-export default function Quotes({
+export default function Products({
   onNew,
   onEdit,
 }: {
@@ -135,29 +135,29 @@ export default function Quotes({
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
-  const quotes = useAsync(() => LedgerService.ListQuotes(), []);
-  const [pendingDelete, setPendingDelete] = useState<QuoteSummary | null>(null);
+  const products = useAsync(() => LedgerService.ListProducts(), []);
+  const [pendingDelete, setPendingDelete] = useState<ProductSummary | null>(null);
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<QuoteSort>(() => readQuoteSort());
+  const [sort, setSort] = useState<ProductSort>(() => readProductSort());
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(() => readQuotePageSize());
+  const [pageSize, setPageSize] = useState(() => readProductPageSize());
   const listRef = useRef<HTMLDivElement>(null);
   const [actionError, setActionError, clearActionError] = useActionError();
 
-  function toggleSort(key: QuoteSort["key"]) {
+  function toggleSort(key: ProductSort["key"]) {
     setPage(1);
-    const next: QuoteSort =
+    const next: ProductSort =
       sort.key === key
         ? { key, dir: sort.dir === "asc" ? "desc" : "asc" }
         : { key, dir: key === "name" ? "asc" : "desc" };
     setSort(next);
-    saveQuoteSort(next);
+    saveProductSort(next);
   }
 
-  function changePageSize(next: QuotePageSize) {
+  function changePageSize(next: ProductPageSize) {
     setPageSize(next);
     setPage(1);
-    saveQuotePageSize(next);
+    saveProductPageSize(next);
   }
 
   function goToPage(next: number) {
@@ -166,59 +166,59 @@ export default function Quotes({
   }
 
   async function remove() {
-    const quote = pendingDelete;
-    if (!quote) return;
+    const product = pendingDelete;
+    if (!product) return;
     setPendingDelete(null);
     clearActionError();
     try {
-      await LedgerService.DeleteQuote(quote.id);
-      quotes.reload();
+      await LedgerService.DeleteProduct(product.id);
+      products.reload();
     } catch (e) {
       setActionError(e);
     }
   }
 
-  const list = quotes.data ?? [];
-  const filtered = filterQuotesByName(list, search);
-  const rows = sortQuotes(filtered, sort);
-  const range = quoteRange(page, pageSize, rows.length);
-  const visible = sliceQuotePage(rows, range.page, pageSize);
+  const list = products.data ?? [];
+  const filtered = filterProductsByName(list, search);
+  const rows = sortProducts(filtered, sort);
+  const range = productRange(page, pageSize, rows.length);
+  const visible = sliceProductPage(rows, range.page, pageSize);
 
-  const visibleIds = visible.map((quote) => quote.id);
+  const visibleIds = visible.map((product) => product.id);
   const colors = useAsync(async () => {
     if (visibleIds.length === 0) return [];
-    return (await LedgerService.ListQuoteFilaments(visibleIds)) ?? [];
+    return (await LedgerService.ListProductFilaments(visibleIds)) ?? [];
   }, [visibleIds.join(",")]);
-  const colorsByQuote = new Map(
-    (colors.data ?? []).map((entry) => [entry.quoteId, entry.filaments] as const),
+  const colorsByProduct = new Map(
+    (colors.data ?? []).map((entry) => [entry.productId, entry.filaments] as const),
   );
 
   return (
     <Page>
       <PageHeader
-        title={t("quotes.title")}
-        description={t("quotes.description")}
+        title={t("products.title")}
+        description={t("products.description")}
         actions={
           <Button
             type="button"
             variant="cta"
             size="lg"
-            aria-label={t("quotes.create")}
+            aria-label={t("products.create")}
             onClick={onNew}
           >
             <Plus data-icon="inline-start" aria-hidden="true" />
-            {t("quotes.create")}
+            {t("products.create")}
           </Button>
         }
       />
 
       <ListToolbar>
         <Field className="w-full sm:max-w-sm">
-          <FieldLabel htmlFor="quotes-search">{t("quotes.searchLabel")}</FieldLabel>
+          <FieldLabel htmlFor="products-search">{t("products.searchLabel")}</FieldLabel>
           <Input
-            id="quotes-search"
+            id="products-search"
             type="search"
-            placeholder={t("quotes.searchPlaceholder")}
+            placeholder={t("products.searchPlaceholder")}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -228,47 +228,47 @@ export default function Quotes({
         </Field>
       </ListToolbar>
 
-      {quotes.error ? <ErrorBanner>{quotes.error}</ErrorBanner> : null}
+      {products.error ? <ErrorBanner>{products.error}</ErrorBanner> : null}
       {actionError ? <ErrorBanner>{actionError}</ErrorBanner> : null}
 
       {list.length === 0 ? (
         <EmptyState
           icon={Calculator}
-          title={t("quotes.emptyTitle")}
-          description={t("quotes.empty")}
+          title={t("products.emptyTitle")}
+          description={t("products.empty")}
         />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Search}
-          title={t("quotes.noResultsTitle")}
-          description={t("quotes.noResults", { term: search.trim() })}
+          title={t("products.noResultsTitle")}
+          description={t("products.noResults", { term: search.trim() })}
         />
       ) : (
         <TableSurface ref={listRef} className="overflow-hidden">
           <Table className="min-w-[50rem]">
-            <TableCaption className="sr-only">{t("quotes.title")}</TableCaption>
+            <TableCaption className="sr-only">{t("products.title")}</TableCaption>
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
                 <TableHead className="w-[40%]">
                   <SortButton
-                    label={t("quotes.table.name")}
+                    label={t("products.table.name")}
                     active={sort.key === "name"}
                     dir={sort.dir}
                     onClick={() => toggleSort("name")}
                   />
                 </TableHead>
                 <TableHead className="w-28 text-right">
-                  {t("quotes.table.colors")}
+                  {t("products.table.colors")}
                 </TableHead>
                 <TableHead className="w-28 text-right">
-                  {t("quotes.table.margin")}
+                  {t("products.table.margin")}
                 </TableHead>
                 <TableHead className="w-36 text-right">
-                  {t("quotes.table.finalPrice")}
+                  {t("products.table.finalPrice")}
                 </TableHead>
                 <TableHead className="w-40 text-right">
                   <SortButton
-                    label={t("quotes.table.updated")}
+                    label={t("products.table.updated")}
                     active={sort.key === "updated"}
                     dir={sort.dir}
                     align="right"
@@ -285,7 +285,7 @@ export default function Quotes({
                     <MarqueeText text={q.name} />
                   </TableCell>
                   <TableCell className="text-right">
-                    <FilamentColors filaments={colorsByQuote.get(q.id) ?? null} />
+                    <FilamentColors filaments={colorsByProduct.get(q.id) ?? null} />
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {pct(q.marginPercent, locale)}
@@ -298,7 +298,7 @@ export default function Quotes({
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <QuoteOrderPopover quote={q} />
+                      <ProductOrderPopover product={q} />
                       <RowActions
                         label={t("settings.rowActions", { item: q.name })}
                         actions={[
@@ -326,32 +326,32 @@ export default function Quotes({
               className="text-sm tabular-nums text-muted-foreground"
               aria-live="polite"
             >
-              {t("quotes.pagination.range", {
+              {t("products.pagination.range", {
                 start: range.start,
                 end: range.end,
                 total: rows.length,
               })}
             </p>
             <nav
-              aria-label={t("quotes.pagination.label")}
+              aria-label={t("products.pagination.label")}
               className="flex flex-wrap items-center gap-x-4 gap-y-2"
             >
               <div className="flex items-center gap-2">
                 <label
-                  htmlFor="quotes-page-size"
+                  htmlFor="products-page-size"
                   className="text-sm text-muted-foreground"
                 >
-                  {t("quotes.pagination.pageSize")}
+                  {t("products.pagination.pageSize")}
                 </label>
                 <NativeSelect
-                  id="quotes-page-size"
+                  id="products-page-size"
                   className="w-20 text-sm!"
                   value={pageSize}
                   onChange={(e) =>
-                    changePageSize(parseQuotePageSize(e.target.value))
+                    changePageSize(parseProductPageSize(e.target.value))
                   }
                 >
-                  {quotePageSizes.map((size) => (
+                  {productPageSizes.map((size) => (
                     <option key={size} value={size}>
                       {size}
                     </option>
@@ -364,14 +364,14 @@ export default function Quotes({
                     type="button"
                     variant="outline"
                     size="icon-lg"
-                    label={t("quotes.pagination.previous")}
+                    label={t("products.pagination.previous")}
                     disabled={range.page === 1}
                     onClick={() => goToPage(range.page - 1)}
                   >
                     <ChevronLeft aria-hidden="true" />
                   </IconButton>
                   <span className="min-w-24 text-center text-sm tabular-nums text-muted-foreground">
-                    {t("quotes.pagination.page", {
+                    {t("products.pagination.page", {
                       page: range.page,
                       pages: range.pages,
                     })}
@@ -380,7 +380,7 @@ export default function Quotes({
                     type="button"
                     variant="outline"
                     size="icon-lg"
-                    label={t("quotes.pagination.next")}
+                    label={t("products.pagination.next")}
                     disabled={range.page === range.pages}
                     onClick={() => goToPage(range.page + 1)}
                   >
@@ -405,19 +405,19 @@ export default function Quotes({
   );
 }
 
-function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
+function ProductOrderPopover({ product }: { product: ProductSummary }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [countOverrides, setCountOverrides] = useState<Record<number, number>>(
     {},
   );
-  const [usage, setUsage] = useState<ProductionOrderQuoteUsage[] | null>(null);
+  const [usage, setUsage] = useState<ProductionOrderProductUsage[] | null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState<string | null>(null);
   const [failure, setFailure] = useState<{
     action: "add" | "remove";
-    order: ProductionOrderQuoteUsage;
+    order: ProductionOrderProductUsage;
   } | null>(null);
   const [newOrderName, setNewOrderName] = useState("");
   const [status, setStatus] = useState<string | null>(null);
@@ -434,7 +434,7 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
     setUsageLoading(true);
     setUsageError(null);
     try {
-      setUsage((await LedgerService.ListQuoteOrderUsage(quote.id)) ?? []);
+      setUsage((await LedgerService.ListProductOrderUsage(product.id)) ?? []);
     } catch (error) {
       setUsageError(errText(error));
     } finally {
@@ -454,12 +454,12 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
     void loadUsage();
   }
 
-  function countFor(order: ProductionOrderQuoteUsage) {
+  function countFor(order: ProductionOrderProductUsage) {
     return countOverrides[order.id] ?? order.count;
   }
 
   async function changeCount(
-    order: ProductionOrderQuoteUsage,
+    order: ProductionOrderProductUsage,
     delta: 1 | -1,
   ) {
     const current = countFor(order);
@@ -474,11 +474,11 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
     try {
       const done = await runExclusive(async () => {
         if (delta > 0) {
-          await LedgerService.AddProductionTicket(order.id, quote.id);
+          await LedgerService.AddProductionTicket(order.id, product.id);
         } else {
-          await LedgerService.RemoveProductionQuoteFromOrder(
+          await LedgerService.RemoveProductionProductFromOrder(
             order.id,
-            quote.id,
+            product.id,
           );
         }
         return true;
@@ -498,19 +498,19 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
     });
   }
 
-  async function createOrderAndAddQuote(event: FormEvent<HTMLFormElement>) {
+  async function createOrderAndAddProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const title = newOrderName.trim();
     if (!title) return;
     clearActionError();
     setFailure(null);
-    setStatus(t("quotes.creatingOrder"));
+    setStatus(t("products.creatingOrder"));
 
     try {
       const result = await runExclusive(async () => {
         const order = await LedgerService.CreateProductionOrder(title);
         try {
-          await LedgerService.AddProductionTicket(order.id, quote.id);
+          await LedgerService.AddProductionTicket(order.id, product.id);
           return { order };
         } catch (error) {
           return { order, error };
@@ -524,12 +524,12 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
       void loadUsage();
       if ("error" in result) {
         setStatus(
-          t("quotes.createdOrderButAddFailed", { name: result.order.title }),
+          t("products.createdOrderButAddFailed", { name: result.order.title }),
         );
         setActionError(result.error);
         return;
       }
-      setStatus(t("quotes.createdOrderAndAdded", { name: result.order.title }));
+      setStatus(t("products.createdOrderAndAdded", { name: result.order.title }));
     } catch (error) {
       setStatus(null);
       setActionError(error);
@@ -542,7 +542,7 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
         asChild
         variant="outline"
         size="icon-lg"
-        label={t("quotes.addToOrder", { quote: quote.name })}
+        label={t("products.addToOrder", { product: product.name })}
         disabled={busy}
       >
         <PopoverTrigger type="button">
@@ -556,17 +556,17 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
         sideOffset={6}
       >
         <FieldLabel className="text-sm font-semibold">
-          {t("quotes.sendItemToProduction")}
+          {t("products.sendItemToProduction")}
         </FieldLabel>
         <Separator />
         <FieldGroup className="gap-3">
           <Field>
             <Input
-              id={`quote-order-search-${quote.id}`}
-              name={`quote-order-search-${quote.id}`}
+              id={`product-order-search-${product.id}`}
+              name={`product-order-search-${product.id}`}
               type="search"
               autoComplete="off"
-              placeholder={t("quotes.orderSearchPlaceholder")}
+              placeholder={t("products.orderSearchPlaceholder")}
               value={search}
               disabled={busy || usageLoading}
               onChange={(event) => setSearch(event.target.value)}
@@ -575,30 +575,30 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
         </FieldGroup>
 
         <FieldSet className="gap-2">
-          {/* <FieldLegend variant="label">{t("quotes.openOrders")}</FieldLegend> */}
+          {/* <FieldLegend variant="label">{t("products.openOrders")}</FieldLegend> */}
           {usageLoading && openOrders.length === 0 ? (
             <p
               className="text-sm text-muted-foreground"
               role="status"
               aria-live="polite"
             >
-              {t("quotes.loadingOrders")}
+              {t("products.loadingOrders")}
             </p>
           ) : usageError ? (
             <ErrorBanner>{usageError}</ErrorBanner>
           ) : openOrders.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {t("quotes.noOpenOrders")}
+              {t("products.noOpenOrders")}
             </p>
           ) : filteredOrders.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {t("quotes.noMatchingOrders")}
+              {t("products.noMatchingOrders")}
             </p>
           ) : (
             <div className="max-h-48 overflow-y-auto pr-1">
               <FieldGroup className="gap-1">
                 {filteredOrders.map((order) => {
-                  const countId = `quote-${quote.id}-order-${order.id}-count`;
+                  const countId = `product-${product.id}-order-${order.id}-count`;
                   const count = countFor(order);
                   return (
                     <Field
@@ -619,8 +619,8 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
                           variant="ghost"
                           size="icon-sm"
                           className="size-6 hover:text-destructive disabled:text-foreground/50"
-                          label={t("quotes.decreaseExecution", {
-                            quote: quote.name,
+                          label={t("products.decreaseExecution", {
+                            product: product.name,
                             order: order.title,
                           })}
                           disabled={busy || usageLoading || count === 0}
@@ -634,8 +634,8 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
                           inputMode="numeric"
                           readOnly
                           value={count}
-                          aria-label={t("quotes.executionCount", {
-                            quote: quote.name,
+                          aria-label={t("products.executionCount", {
+                            product: product.name,
                             order: order.title,
                           })}
                           className="h-10! w-10 shrink-0 px-0 text-center tabular-nums"
@@ -646,8 +646,8 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
                           variant="ghost"
                           size="icon-sm"
                           className="size-6 hover:text-primary disabled:text-foreground/50"
-                          label={t("quotes.increaseExecution", {
-                            quote: quote.name,
+                          label={t("products.increaseExecution", {
+                            product: product.name,
                             order: order.title,
                           })}
                           disabled={busy || usageLoading}
@@ -664,18 +664,18 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
           )}
         </FieldSet>
         <Separator />
-        <form onSubmit={createOrderAndAddQuote}>
+        <form onSubmit={createOrderAndAddProduct}>
           <FieldGroup className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
             <Field>
-              <FieldLabel htmlFor={`quote-new-order-${quote.id}`}>
-                {t("quotes.createOrderLabel")}
+              <FieldLabel htmlFor={`product-new-order-${product.id}`}>
+                {t("products.createOrderLabel")}
               </FieldLabel>
               <Input
-                id={`quote-new-order-${quote.id}`}
-                name={`quote-new-order-${quote.id}`}
+                id={`product-new-order-${product.id}`}
+                name={`product-new-order-${product.id}`}
                 autoComplete="off"
                 value={newOrderName}
-                placeholder={t("quotes.createOrderPlaceholder")}
+                placeholder={t("products.createOrderPlaceholder")}
                 disabled={busy}
                 required
                 onChange={(event) => {
@@ -690,7 +690,7 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
               variant="default"
               size="icon-lg"
               className="shrink-0"
-              label={t("quotes.createOrderAndAddTooltip")}
+              label={t("products.createOrderAndAddTooltip")}
               disabled={busy || !newOrderName.trim()}
             >
               <BetweenHorizontalStart aria-hidden="true" />
@@ -704,9 +704,9 @@ function QuoteOrderPopover({ quote }: { quote: QuoteSummary }) {
               <p className="font-medium">
                 {t(
                   failure.action === "add"
-                    ? "quotes.addToOrderFailed"
-                    : "quotes.removeFromOrderFailed",
-                  { quote: quote.name, order: failure.order.title },
+                    ? "products.addToOrderFailed"
+                    : "products.removeFromOrderFailed",
+                  { product: product.name, order: failure.order.title },
                 )}
               </p>
             ) : null}

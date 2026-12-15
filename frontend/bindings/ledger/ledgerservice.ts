@@ -3,7 +3,7 @@
 
 /**
  * LedgerService expõe para o frontend (via bindings do Wails) todas as
- * operações de cadastro e orçamento. O zero value não é utilizável; store deve
+ * operações de cadastro e produto. O zero value não é utilizável; store deve
  * vir de store.Open.
  * @module
  */
@@ -20,8 +20,8 @@ export function ActivateMarketplaceVersion(id: number): $CancellablePromise<void
     return $Call.ByID(1660410680, id);
 }
 
-export function AddProductionTicket(orderID: number, quoteID: number): $CancellablePromise<domain$0.ProductionTicket> {
-    return $Call.ByID(1050355496, orderID, quoteID);
+export function AddProductionTicket(orderID: number, productID: number): $CancellablePromise<domain$0.ProductionTicket> {
+    return $Call.ByID(1050355496, orderID, productID);
 }
 
 export function ArchiveProductionOrder(id: number): $CancellablePromise<void> {
@@ -29,10 +29,10 @@ export function ArchiveProductionOrder(id: number): $CancellablePromise<void> {
 }
 
 /**
- * CalculateQuote calcula o orçamento sem salvá-lo (botão Calcular do formulário).
+ * CalculateProduct calcula o produto sem salvá-lo (botão Calcular do formulário).
  */
-export function CalculateQuote(form: domain$0.QuoteEditor): $CancellablePromise<domain$0.Costs> {
-    return $Call.ByID(4227971064, form);
+export function CalculateProduct(form: domain$0.ProductEditor): $CancellablePromise<domain$0.Costs> {
+    return $Call.ByID(256780083, form);
 }
 
 export function CompleteProductionOrder(id: number): $CancellablePromise<void> {
@@ -71,16 +71,16 @@ export function DeletePrinter(id: number): $CancellablePromise<void> {
     return $Call.ByID(108845925, id);
 }
 
+export function DeleteProduct(id: number): $CancellablePromise<void> {
+    return $Call.ByID(3694544554, id);
+}
+
 export function DeleteProductionColumn(id: number): $CancellablePromise<void> {
     return $Call.ByID(4273463158, id);
 }
 
 export function DeleteProductionOrder(id: number): $CancellablePromise<void> {
     return $Call.ByID(2215982908, id);
-}
-
-export function DeleteQuote(id: number): $CancellablePromise<void> {
-    return $Call.ByID(406295829, id);
 }
 
 export function DeleteTariff(id: number): $CancellablePromise<void> {
@@ -114,8 +114,8 @@ export function GetMarketplaceVersion(id: number): $CancellablePromise<domain$0.
     return $Call.ByID(4060674625, id);
 }
 
-export function GetQuote(id: number): $CancellablePromise<domain$0.QuoteEditor> {
-    return $Call.ByID(1944333232, id);
+export function GetProduct(id: number): $CancellablePromise<domain$0.ProductEditor> {
+    return $Call.ByID(1431151627, id);
 }
 
 export function GetSpoolmanURL(): $CancellablePromise<string> {
@@ -158,6 +158,18 @@ export function ListPrinters(): $CancellablePromise<domain$0.Printer[] | null> {
     return $Call.ByID(504919053);
 }
 
+export function ListProductFilaments(productIDs: number[] | null): $CancellablePromise<domain$0.ProductFilaments[] | null> {
+    return $Call.ByID(2050219714, productIDs);
+}
+
+export function ListProductOptions(): $CancellablePromise<domain$0.ProductOption[] | null> {
+    return $Call.ByID(624230843);
+}
+
+export function ListProductOrderUsage(productID: number): $CancellablePromise<domain$0.ProductionOrderProductUsage[] | null> {
+    return $Call.ByID(3944934132, productID);
+}
+
 export function ListProductionColumns(): $CancellablePromise<domain$0.ProductionColumn[] | null> {
     return $Call.ByID(3859598134);
 }
@@ -166,20 +178,8 @@ export function ListProductionOrders(): $CancellablePromise<domain$0.ProductionO
     return $Call.ByID(2064439306);
 }
 
-export function ListQuoteFilaments(quoteIDs: number[] | null): $CancellablePromise<domain$0.QuoteFilaments[] | null> {
-    return $Call.ByID(3614437679, quoteIDs);
-}
-
-export function ListQuoteOptions(): $CancellablePromise<domain$0.QuoteOption[] | null> {
-    return $Call.ByID(2035964602);
-}
-
-export function ListQuoteOrderUsage(quoteID: number): $CancellablePromise<domain$0.ProductionOrderQuoteUsage[] | null> {
-    return $Call.ByID(3384139795, quoteID);
-}
-
-export function ListQuotes(): $CancellablePromise<domain$0.QuoteSummary[] | null> {
-    return $Call.ByID(570138357);
+export function ListProducts(): $CancellablePromise<domain$0.ProductSummary[] | null> {
+    return $Call.ByID(463979812);
 }
 
 export function ListTariffs(): $CancellablePromise<domain$0.Tariff[] | null> {
@@ -190,8 +190,8 @@ export function MoveProductionTicket(ticketID: number, columnID: number, note: s
     return $Call.ByID(4156627934, ticketID, columnID, note);
 }
 
-export function RemoveProductionQuoteFromOrder(orderID: number, quoteID: number): $CancellablePromise<void> {
-    return $Call.ByID(1563096639, orderID, quoteID);
+export function RemoveProductionProductFromOrder(orderID: number, productID: number): $CancellablePromise<void> {
+    return $Call.ByID(2064821838, orderID, productID);
 }
 
 export function ReorderProductionColumns(ids: number[] | null): $CancellablePromise<void> {
@@ -203,10 +203,10 @@ export function RestoreMarketplaceDefaults(): $CancellablePromise<void> {
 }
 
 /**
- * ReverseQuote calcula quanto sobra ao praticar o preço do concorrente.
+ * ReverseProduct calcula quanto sobra ao praticar o preço do concorrente.
  */
-export function ReverseQuote(quoteID: number, competitorPrice: domain$0.Cents): $CancellablePromise<domain$0.ReverseResult> {
-    return $Call.ByID(837735730, quoteID, competitorPrice);
+export function ReverseProduct(productID: number, competitorPrice: domain$0.Cents): $CancellablePromise<domain$0.ReverseResult> {
+    return $Call.ByID(21402341, productID, competitorPrice);
 }
 
 export function SaveCostCategory(c: domain$0.CostCategory): $CancellablePromise<domain$0.CostCategory> {
@@ -233,12 +233,12 @@ export function SavePrinter(p: domain$0.Printer): $CancellablePromise<domain$0.P
     return $Call.ByID(1997871711, p);
 }
 
-export function SaveProductionColumn(column: domain$0.ProductionColumn): $CancellablePromise<domain$0.ProductionColumn> {
-    return $Call.ByID(359791368, column);
+export function SaveProduct(form: domain$0.ProductEditor): $CancellablePromise<domain$0.ProductEditor> {
+    return $Call.ByID(898074252, form);
 }
 
-export function SaveQuote(form: domain$0.QuoteEditor): $CancellablePromise<domain$0.QuoteEditor> {
-    return $Call.ByID(338868535, form);
+export function SaveProductionColumn(column: domain$0.ProductionColumn): $CancellablePromise<domain$0.ProductionColumn> {
+    return $Call.ByID(359791368, column);
 }
 
 export function SaveTariff(t: domain$0.Tariff): $CancellablePromise<domain$0.Tariff> {

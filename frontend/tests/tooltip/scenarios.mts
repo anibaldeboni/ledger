@@ -8,9 +8,9 @@ const wrapper = read("components/icon-button.tsx");
 const main = read("main.tsx");
 const lane = read("pages/ProductionLane.tsx");
 const allPages = [
-  "pages/Quotes.tsx",
+  "pages/Products.tsx",
   "pages/Settings.tsx",
-  "pages/QuoteForm.tsx",
+  "pages/ProductForm.tsx",
   "pages/ProductionStageManager.tsx",
   "pages/ProductionLane.tsx",
 ]
@@ -54,6 +54,6 @@ assert.match(
 );
 assert.doesNotMatch(
   allPages,
-  /title=\{t\(\s*"(?:common\.(?:editItem|deleteItem|confirmDeleteItem)|quotes\.(?:addToOrder|createOrderAndAddTooltip|decreaseExecution|increaseExecution|create)|quoteForm\.(?:addFilament|removeFilament|addCost|removeCost|printTimeHint)|production\.(?:columns|moveTicketLabel|createdAt|updatedAt)|settings\.spoolman)/,
+  /title=\{t\(\s*"(?:common\.(?:editItem|deleteItem|confirmDeleteItem)|products\.(?:addToOrder|createOrderAndAddTooltip|decreaseExecution|increaseExecution|create)|productForm\.(?:addFilament|removeFilament|addCost|removeCost|printTimeHint)|production\.(?:columns|moveTicketLabel|createdAt|updatedAt)|settings\.spoolman)/,
   "no native title tooltip remains in the migrated pages",
 );

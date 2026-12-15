@@ -127,7 +127,7 @@ assert.equal(empty.regime, NO_REGIME);
 assert.equal(empty.failureRate, 0);
 assert.equal(hasPricingSnapshot(empty), false, "snapshot vazio do backend não é um snapshot");
 
-// O zero devolvido pelo backend para orçamentos antigos não é um snapshot.
+// O zero devolvido pelo backend para produtos antigos não é um snapshot.
 const backendLegacy: PricingSnapshot = {
   taxesEnabled: false,
   regime: NO_REGIME,
@@ -147,7 +147,7 @@ const backendLegacy: PricingSnapshot = {
 };
 assert.equal(hasPricingSnapshot(backendLegacy), false, "zero do backend continua vazio");
 
-// Um orçamento taxes-off + venda direta com falha/frete/NCM precisa manter o snapshot.
+// Um produto taxes-off + venda direta com falha/frete/NCM precisa manter o snapshot.
 const taxesOffDirectFailure: PricingSnapshot = {
   ...backendLegacy,
   ncmReduction: NCM_STANDARD,
@@ -158,21 +158,21 @@ assert.equal(hasPricingSnapshot(taxesOffDirectFailure), true, "falha/NCM mantêm
 assert.equal(hasPricingSnapshot(complete), true);
 assert.equal(hasPricingSnapshot(null), false);
 
-// --- Orçamento legado herda o perfil atual -------------------------------------
+// --- Produto legado herda o perfil atual -------------------------------------
 
 const meiProfile = profile({ regime: MEI, dasMonthlyMei: 7600, productiveHoursMonth: 160 });
-const perQuoteLegacy: PricingSnapshot = {
+const perProductLegacy: PricingSnapshot = {
   ...emptyPricing(),
   failureRate: 500,
   ncm: "3926.90.90",
   ncmReduction: NCM_STANDARD,
 };
-const inherited = pricingWithProfile(perQuoteLegacy, meiProfile, rates);
+const inherited = pricingWithProfile(perProductLegacy, meiProfile, rates);
 assert.equal(inherited.regime, MEI, "legado herda o regime do perfil");
 assert.equal(inherited.dasMonthlyMei, 7600);
 assert.equal(inherited.productiveHoursMonth, 160);
 assert.equal(inherited.taxesEnabled, false, "herança não liga impostos sozinha");
-assert.equal(inherited.failureRate, 500, "falha do orçamento é preservada");
+assert.equal(inherited.failureRate, 500, "falha do produto é preservada");
 assert.equal(inherited.ncm, "3926.90.90");
 assert.equal(inherited.ncmReduction, NCM_STANDARD);
 assert.deepEqual(
@@ -181,7 +181,7 @@ assert.deepEqual(
   "legado com perfil completo não pede configuração",
 );
 
-// Um orçamento só com marketplace, com todos os campos fiscais zerados, ainda
+// Um produto só com marketplace, com todos os campos fiscais zerados, ainda
 // é um snapshot: sem isso o formulário cairia no emptyPricing e perderia as
 // regras do marketplace.
 const marketplaceOnly: PricingSnapshot = {

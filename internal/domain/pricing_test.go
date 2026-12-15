@@ -415,8 +415,8 @@ func TestReverse(t *testing.T) {
 		in := baseMEIInput()
 		price := Calculate(in).Selected.FinalPrice
 		r, err := Reverse(ReverseInput{
-			QuoteFinalPrice:    price,
-			QuoteMarginPercent: percent(25),
+			ProductFinalPrice:    price,
+			ProductMarginPercent: percent(25),
 			Pricing:            in.Pricing,
 			CompetitorPrice:    price,
 		})
@@ -438,8 +438,8 @@ func TestReverse(t *testing.T) {
 		in := baseSimplesInput()
 		price := Calculate(in).Selected.FinalPrice
 		r, err := Reverse(ReverseInput{
-			QuoteFinalPrice:    price,
-			QuoteMarginPercent: percent(25),
+			ProductFinalPrice:    price,
+			ProductMarginPercent: percent(25),
 			Pricing:            in.Pricing,
 			CompetitorPrice:    price,
 		})
@@ -461,8 +461,8 @@ func TestReverse(t *testing.T) {
 		in := baseMEIInput()
 		price := Calculate(in).Selected.FinalPrice
 		r, err := Reverse(ReverseInput{
-			QuoteFinalPrice:    price,
-			QuoteMarginPercent: percent(25),
+			ProductFinalPrice:    price,
+			ProductMarginPercent: percent(25),
 			Pricing:            in.Pricing,
 			CompetitorPrice:    brl(5),
 		})
@@ -476,8 +476,8 @@ func TestReverse(t *testing.T) {
 
 	t.Run("Legado sem impostos", func(t *testing.T) {
 		r, err := Reverse(ReverseInput{
-			QuoteFinalPrice:    brl(10),
-			QuoteMarginPercent: percent(25),
+			ProductFinalPrice:    brl(10),
+			ProductMarginPercent: percent(25),
 			Pricing:            PricingSnapshot{},
 			CompetitorPrice:    brl(10),
 		})
@@ -499,8 +499,8 @@ func TestReverseAllowsTaxesOffHybridFlag(t *testing.T) {
 	in.Pricing.TaxesEnabled = false
 	f := Calculate(in).Selected
 	r, err := Reverse(ReverseInput{
-		QuoteFinalPrice:    f.FinalPrice,
-		QuoteMarginPercent: percent(25),
+		ProductFinalPrice:    f.FinalPrice,
+		ProductMarginPercent: percent(25),
 		Pricing:            in.Pricing,
 		CompetitorPrice:    f.FinalPrice,
 	})
@@ -516,8 +516,8 @@ func TestReverseHybridDecomposesCBSAndIBS(t *testing.T) {
 		t.Fatal(selected.Error)
 	}
 	r, err := Reverse(ReverseInput{
-		QuoteFinalPrice:    selected.FinalPrice,
-		QuoteMarginPercent: percent(25),
+		ProductFinalPrice:    selected.FinalPrice,
+		ProductMarginPercent: percent(25),
 		Pricing:            in.Pricing,
 		CompetitorPrice:    selected.FinalPrice,
 	})

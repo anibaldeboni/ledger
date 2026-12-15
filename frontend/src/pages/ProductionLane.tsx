@@ -23,7 +23,7 @@ import type {
   ProductionColumn,
   ProductionOrder,
   ProductionTicket,
-  QuoteOption,
+  ProductOption,
 } from "../../bindings/ledger/internal/domain/models";
 import { brl } from "../lib/format";
 import { getProductionOrderTotal } from "../lib/production-board";
@@ -59,12 +59,12 @@ import {
 type Props = {
   order: ProductionOrder;
   columns: ProductionColumn[];
-  quotes: QuoteOption[];
+  products: ProductOption[];
   locale: string;
   busy: boolean;
   addingTicket: boolean;
   onToggleAddTicket: (orderId: number) => void;
-  onAddTicket: (orderId: number, quoteId: number) => Promise<boolean>;
+  onAddTicket: (orderId: number, productId: number) => Promise<boolean>;
   onMoveTicket: (
     orderId: number,
     ticketId: number,
@@ -83,7 +83,7 @@ type Props = {
 export default function ProductionLane({
   order,
   columns,
-  quotes,
+  products,
   locale,
   busy,
   addingTicket,
@@ -96,21 +96,21 @@ export default function ProductionLane({
   onArchiveOrder,
 }: Props) {
   const { t } = useTranslation();
-  const [quoteId, setQuoteId] = useState("");
+  const [productId, setProductId] = useState("");
   const tickets = order.tickets ?? [];
   const orderTotal = getProductionOrderTotal(order, columns);
 
   async function addTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const selectedQuoteId = Number(quoteId);
-    if (selectedQuoteId && (await onAddTicket(order.id, selectedQuoteId))) {
-      setQuoteId("");
+    const selectedProductId = Number(productId);
+    if (selectedProductId && (await onAddTicket(order.id, selectedProductId))) {
+      setProductId("");
       onToggleAddTicket(order.id);
     }
   }
 
   function toggleTicketForm() {
-    setQuoteId("");
+    setProductId("");
     onToggleAddTicket(order.id);
   }
 
@@ -245,21 +245,21 @@ export default function ProductionLane({
           >
             <FieldGroup className="w-full">
               <Field>
-                <FieldLabel htmlFor={`production-quote-${order.id}`}>
-                  {t("production.quoteToAdd")}
+                <FieldLabel htmlFor={`production-product-${order.id}`}>
+                  {t("production.productToAdd")}
                 </FieldLabel>
                 <NativeSelect
-                  id={`production-quote-${order.id}`}
-                  name={`production-quote-${order.id}`}
-                  value={quoteId}
-                  onChange={(event) => setQuoteId(event.target.value)}
+                  id={`production-product-${order.id}`}
+                  name={`production-product-${order.id}`}
+                  value={productId}
+                  onChange={(event) => setProductId(event.target.value)}
                   disabled={busy}
                   required
                 >
-                  <option value="">{t("production.chooseQuote")}</option>
-                  {quotes.map((quote) => (
-                    <option key={quote.id} value={quote.id}>
-                      {quote.name}
+                  <option value="">{t("production.chooseProduct")}</option>
+                  {products.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {product.name}
                     </option>
                   ))}
                 </NativeSelect>
@@ -272,7 +272,7 @@ export default function ProductionLane({
               <Button
                 type="submit"
                 size="lg"
-                disabled={busy || !quoteId}
+                disabled={busy || !productId}
               >
                 {t("production.addTicket")}
               </Button>
@@ -286,9 +286,9 @@ export default function ProductionLane({
                 {t("common.cancel")}
               </Button>
             </div>
-            {quotes.length === 0 ? (
+            {products.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                {t("production.noQuotes")}
+                {t("production.noProducts")}
               </p>
             ) : null}
           </form>
@@ -414,18 +414,18 @@ function TicketCard({
       {...listeners}
       className={`w-full cursor-grab active:cursor-grabbing ${isDragging ? "opacity-60 select-none" : ""}`}
       role="group"
-      aria-label={t("production.ticketLabel", { quote: ticket.quoteName })}
+      aria-label={t("production.ticketLabel", { product: ticket.productName })}
     >
       <CardHeader>
         <CardTitle role="heading" aria-level={3} className="min-w-0">
-          <MarqueeText text={ticket.quoteName} />
+          <MarqueeText text={ticket.productName} />
         </CardTitle>
         <CardAction>
           <Badge
             variant="secondary"
-            aria-label={t("production.quoteId", { id: ticket.quoteId })}
+            aria-label={t("production.productId", { id: ticket.productId })}
           >
-            #{ticket.quoteId}
+            #{ticket.productId}
           </Badge>
         </CardAction>
         <CardDescription className="flex items-center gap-1.5">
@@ -525,7 +525,7 @@ function TicketCard({
                 variant="ghost"
                 size="icon-lg"
                 label={t("production.moveTicketLabel", {
-                  quote: ticket.quoteName,
+                  product: ticket.productName,
                 })}
                 disabled={busy || movableColumns.length === 0}
               >

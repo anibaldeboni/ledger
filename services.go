@@ -11,7 +11,7 @@ import (
 )
 
 // LedgerService expõe para o frontend (via bindings do Wails) todas as
-// operações de cadastro e orçamento. O zero value não é utilizável; store deve
+// operações de cadastro e produto. O zero value não é utilizável; store deve
 // vir de store.Open.
 type LedgerService struct {
 	store *store.Store
@@ -108,50 +108,50 @@ func (s *LedgerService) ImportSpoolman(url string) (int, error) {
 	return len(filaments), nil
 }
 
-// --- Orçamentos ----------------------------------------------------------------
+// --- Produtos ----------------------------------------------------------------
 
-func (s *LedgerService) ListQuotes() ([]domain.QuoteSummary, error) {
-	return s.store.ListQuotes()
+func (s *LedgerService) ListProducts() ([]domain.ProductSummary, error) {
+	return s.store.ListProducts()
 }
 
-func (s *LedgerService) ListQuoteOptions() ([]domain.QuoteOption, error) {
-	return s.store.ListQuoteOptions()
+func (s *LedgerService) ListProductOptions() ([]domain.ProductOption, error) {
+	return s.store.ListProductOptions()
 }
 
-func (s *LedgerService) ListQuoteFilaments(quoteIDs []int64) ([]domain.QuoteFilaments, error) {
-	return s.store.ListQuoteFilaments(quoteIDs)
+func (s *LedgerService) ListProductFilaments(productIDs []int64) ([]domain.ProductFilaments, error) {
+	return s.store.ListProductFilaments(productIDs)
 }
 
-func (s *LedgerService) GetQuote(id int64) (domain.QuoteEditor, error) {
-	quote, err := s.store.GetQuote(id)
+func (s *LedgerService) GetProduct(id int64) (domain.ProductEditor, error) {
+	product, err := s.store.GetProduct(id)
 	if err != nil {
-		return domain.QuoteEditor{}, err
+		return domain.ProductEditor{}, err
 	}
-	return domain.QuoteEditorFromQuote(quote), nil
+	return domain.ProductEditorFromProduct(product), nil
 }
 
-// CalculateQuote calcula o orçamento sem salvá-lo (botão Calcular do formulário).
-func (s *LedgerService) CalculateQuote(form domain.QuoteEditor) (domain.Costs, error) {
-	quote, err := domain.QuoteFromEditor(form)
+// CalculateProduct calcula o produto sem salvá-lo (botão Calcular do formulário).
+func (s *LedgerService) CalculateProduct(form domain.ProductEditor) (domain.Costs, error) {
+	product, err := domain.ProductFromEditor(form)
 	if err != nil {
 		return domain.Costs{}, err
 	}
-	return s.store.CalculateQuote(&quote)
+	return s.store.CalculateProduct(&product)
 }
 
-func (s *LedgerService) SaveQuote(form domain.QuoteEditor) (domain.QuoteEditor, error) {
-	quote, err := domain.QuoteFromEditor(form)
+func (s *LedgerService) SaveProduct(form domain.ProductEditor) (domain.ProductEditor, error) {
+	product, err := domain.ProductFromEditor(form)
 	if err != nil {
-		return domain.QuoteEditor{}, err
+		return domain.ProductEditor{}, err
 	}
-	if err := s.store.SaveQuote(&quote); err != nil {
-		return domain.QuoteEditor{}, err
+	if err := s.store.SaveProduct(&product); err != nil {
+		return domain.ProductEditor{}, err
 	}
-	return domain.QuoteEditorFromQuote(quote), nil
+	return domain.ProductEditorFromProduct(product), nil
 }
 
-func (s *LedgerService) DeleteQuote(id int64) error {
-	return s.store.DeleteQuote(id)
+func (s *LedgerService) DeleteProduct(id int64) error {
+	return s.store.DeleteProduct(id)
 }
 
 // --- Perfil fiscal -------------------------------------------------------------
@@ -184,17 +184,17 @@ func (s *LedgerService) DeleteFiscalRate(id int64) error {
 
 // --- Simulador reverso ---------------------------------------------------------
 
-// ReverseQuote calcula quanto sobra ao praticar o preço do concorrente.
-func (s *LedgerService) ReverseQuote(quoteID int64, competitorPrice domain.Cents) (domain.ReverseResult, error) {
-	quote, err := s.store.GetQuote(quoteID)
+// ReverseProduct calcula quanto sobra ao praticar o preço do concorrente.
+func (s *LedgerService) ReverseProduct(productID int64, competitorPrice domain.Cents) (domain.ReverseResult, error) {
+	product, err := s.store.GetProduct(productID)
 	if err != nil {
 		return domain.ReverseResult{}, err
 	}
 	return domain.Reverse(domain.ReverseInput{
-		QuoteName:          quote.Name,
-		QuoteFinalPrice:    quote.FinalPrice,
-		QuoteMarginPercent: quote.MarginPercent,
-		Pricing:            quote.Pricing,
+		ProductName:          product.Name,
+		ProductFinalPrice:    product.FinalPrice,
+		ProductMarginPercent: product.MarginPercent,
+		Pricing:            product.Pricing,
 		CompetitorPrice:    competitorPrice,
 	})
 }

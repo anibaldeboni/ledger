@@ -47,8 +47,8 @@ export default function ProductionReportOrderCard({ order, locale }: { order: Pr
             <section className="grid gap-4 rounded-lg bg-muted/30 p-4" key={ticket.ticketId}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h4 className="break-words text-sm font-semibold">{ticket.quoteName}</h4>
-                  <p className="mt-1 text-xs text-muted-foreground">{t("production.quoteId", { id: ticket.quoteId })}</p>
+                  <h4 className="break-words text-sm font-semibold">{ticket.productName}</h4>
+                  <p className="mt-1 text-xs text-muted-foreground">{t("production.productId", { id: ticket.productId })}</p>
                   {ticket.cancelled && ticket.cancellationNote ? (
                     <p className="mt-1 text-xs text-muted-foreground">
                       {t("production.reports.cancellationNote", { note: ticket.cancellationNote })}
@@ -69,7 +69,7 @@ export default function ProductionReportOrderCard({ order, locale }: { order: Pr
               />
               {ticket.stageDurations?.length ? (
                 <Table className="mt-3">
-                  <TableCaption>{t("production.reports.stageTableCaption", { quote: ticket.quoteName })}</TableCaption>
+                  <TableCaption>{t("production.reports.stageTableCaption", { product: ticket.productName })}</TableCaption>
                   <TableHeader>
                     <TableRow>
                       <TableHead scope="col">{t("production.reports.stage")}</TableHead>

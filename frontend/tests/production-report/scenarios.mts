@@ -10,7 +10,7 @@ import {
   buildItemDistribution,
   summarizeProductionReport,
   summarizeReportFilaments,
-  summarizeReportQuotes,
+  summarizeReportProducts,
   summarizeReportStages,
 } from "../../src/lib/production-report-summary.ts";
 
@@ -27,8 +27,8 @@ const labels: ProductionReportCsvLabels = {
     orderDurationSeconds: "Order duration (seconds)",
     orderEstimatedPrintHours: "Order estimated print hours",
     ticketId: "Ticket ID",
-    quoteId: "Quote ID",
-    quoteName: "Quote name",
+    productId: "Product ID",
+    productName: "Product name",
     ticketEstimatedPrintHours: "Ticket estimated print hours",
     stageId: "Stage ID",
     stageName: "Stage name",
@@ -58,8 +58,8 @@ const report: ProductionReport = {
       tickets: [
         {
           ticketId: 70,
-          quoteId: 700,
-          quoteName: 'Bracket, "A"',
+          productId: 700,
+          productName: 'Bracket, "A"',
           columnId: 4,
           agreedPrice: 12000,
           cancelled: false,
@@ -99,8 +99,8 @@ assert.ok(csv.startsWith("\uFEFF"), "CSV is UTF-8 BOM-prefixed for spreadsheet c
 const rows = csv.slice(1).split("\r\n");
 assert.equal(rows.length, 5, "CSV contains one header, one summary, two stage rows, and an empty-ticket order row");
 assert.ok(rows[1].startsWith("Summary,2026-04-30,2026-05-01,2,"), "summary includes inclusive dates and cancelled-order count");
-assert.ok(csv.includes('"Pedido, ""A"""'), "CSV escapes quotes and commas in order titles");
-assert.ok(csv.includes('"Bracket, ""A"""'), "CSV escapes quotes and commas in quote names");
+assert.ok(csv.includes('"Pedido, ""A"""'), "CSV escapes products and commas in order titles");
+assert.ok(csv.includes('"Bracket, ""A"""'), "CSV escapes products and commas in product names");
 assert.ok(csv.includes('"PLA ""White"": 50.5 g (2.25 h)"'), "CSV marks per-ticket filament values as estimates");
 assert.ok(csv.includes("Order estimated filament usage"), "CSV includes order-level filament estimates");
 assert.ok(csv.includes("Ticket estimated filament usage"), "CSV includes per-ticket filament estimates");
@@ -114,9 +114,9 @@ for (const formula of ["=1+1", "+1+1", "-1+1", "@SUM(1,1)", " \t=1+1", "\x01=1+1
   const formulaCsv = buildProductionReportCsv(formulaReport, "2026-04-30", "2026-05-01", labels);
   assert.ok(formulaCsv.includes(`'${formula}`), `CSV text cells must neutralize spreadsheet formula prefix ${formula}`);
 }
-const multilineReport = { ...report, orders: [{ ...emptyOrder, title: 'Name, "quoted"\ncontinued' }] };
+const multilineReport = { ...report, orders: [{ ...emptyOrder, title: 'Name, "productd"\ncontinued' }] };
 const multilineCsv = buildProductionReportCsv(multilineReport, "2026-04-30", "2026-05-01", labels);
-assert.ok(multilineCsv.includes('"Name, ""quoted""\ncontinued"'), "CSV preserves line breaks and escapes quotes in one field");
+assert.ok(multilineCsv.includes('"Name, ""productd""\ncontinued"'), "CSV preserves line breaks and escapes products in one field");
 assert.ok(rows[0].includes("Ticket agreed price"), "CSV header includes the ticket agreed price");
 assert.ok(rows[0].includes("Ticket cancelled"), "CSV header includes the ticket cancelled flag");
 assert.ok(rows[0].includes("Cancellation reason"), "CSV header includes the cancellation reason");
@@ -142,8 +142,8 @@ const summaryReport: ProductionReport = {
       tickets: [
         {
           ticketId: 11,
-          quoteId: 101,
-          quoteName: "Suporte A",
+          productId: 101,
+          productName: "Suporte A",
           columnId: 4,
           agreedPrice: 10000,
           cancelled: false,
@@ -157,8 +157,8 @@ const summaryReport: ProductionReport = {
         },
         {
           ticketId: 12,
-          quoteId: 101,
-          quoteName: "Suporte A",
+          productId: 101,
+          productName: "Suporte A",
           columnId: 5,
           agreedPrice: 5000,
           cancelled: true,
@@ -180,8 +180,8 @@ const summaryReport: ProductionReport = {
       tickets: [
         {
           ticketId: 21,
-          quoteId: 102,
-          quoteName: "Suporte B",
+          productId: 102,
+          productName: "Suporte B",
           columnId: 4,
           agreedPrice: 30000,
           cancelled: false,
@@ -241,11 +241,11 @@ assert.equal(stages[1].columnId, 4);
 assert.equal(stages[1].totalSeconds, 7200);
 assert.equal(stages[1].averageSeconds, 3600);
 
-const quotes = summarizeReportQuotes(summaryReport, 5);
-assert.deepEqual(quotes.map((quote) => quote.quoteId), [102, 101], "quotes are ranked by count then revenue");
-assert.equal(quotes[0].ticketCount, 1);
-assert.equal(quotes[0].revenue, 30000);
-assert.equal(summarizeReportQuotes(summaryReport, 1).length, 1, "quote ranking honors the limit");
+const products = summarizeReportProducts(summaryReport, 5);
+assert.deepEqual(products.map((product) => product.productId), [102, 101], "products are ranked by count then revenue");
+assert.equal(products[0].ticketCount, 1);
+assert.equal(products[0].revenue, 30000);
+assert.equal(summarizeReportProducts(summaryReport, 1).length, 1, "product ranking honors the limit");
 
 const dailyBuckets = buildItemDistribution(summaryReport, "2026-05-04", "2026-05-06", "day", "pt-BR");
 assert.deepEqual(dailyBuckets.map((bucket) => bucket.itemCount), [1, 0, 1], "daily distribution fills empty days");

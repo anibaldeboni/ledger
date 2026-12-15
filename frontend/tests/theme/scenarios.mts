@@ -17,8 +17,8 @@ const input = readFileSync(new URL("../../src/components/ui/input.tsx", import.m
 const nativeSelect = readFileSync(new URL("../../src/components/ui/native-select.tsx", import.meta.url), "utf8");
 const translationLocales = ["pt-BR", "en", "es"];
 const pages = [
-  ["quotes", readFileSync(new URL("../../src/pages/Quotes.tsx", import.meta.url), "utf8")],
-  ["quote form", readFileSync(new URL("../../src/pages/QuoteForm.tsx", import.meta.url), "utf8")],
+  ["products", readFileSync(new URL("../../src/pages/Products.tsx", import.meta.url), "utf8")],
+  ["product form", readFileSync(new URL("../../src/pages/ProductForm.tsx", import.meta.url), "utf8")],
   ["settings", readFileSync(new URL("../../src/pages/Settings.tsx", import.meta.url), "utf8")],
 ];
 const productionPages = [
@@ -140,10 +140,10 @@ for (const selector of ["app", "sidebar", "brand", "nav-item", "language-switche
 }
 
 const legacyClasses = new Set([
-  "page-head", "quotes-head", "page-head-actions", "search-input", "btn",
+  "page-head", "products-head", "page-head-actions", "search-input", "btn",
   "btn-primary", "btn-danger", "btn-ghost", "btn-sm", "btn-icon", "th-sort",
   "error-text", "empty", "field", "row", "list", "list-row", "row-head",
-  "cols-quote", "cols-printer", "cols-tariff", "cols-fil", "cols-cat", "money",
+  "cols-product", "cols-printer", "cols-tariff", "cols-fil", "cols-cat", "money",
   "price", "muted", "actions", "grow", "plate-row", "plate-picker", "chip",
   "toolbar", "hint", "result", "result-line", "result-final", "invalid",
 ]);
@@ -166,8 +166,8 @@ for (const [page, source] of pages) {
 }
 
 for (const selector of [
-  "quotes-head", "page-head-actions", "list", "list-row", "row-head",
-  "cols-quote", "cols-printer", "cols-tariff", "cols-fil", "cols-cat",
+  "products-head", "page-head-actions", "list", "list-row", "row-head",
+  "cols-product", "cols-printer", "cols-tariff", "cols-fil", "cols-cat",
   "price", "result", "result-line", "result-final", "plate-row",
   "plate-picker", "chip", "muted", "toolbar", "grow",
 ]) {

@@ -18,7 +18,7 @@ const (
 )
 
 // migrateMoneyData rewrites the JSON snapshots that SQLite cannot convert with
-// ALTER/CAST: the per-quote pricing snapshot and the legacy sales-channel tiers.
+// ALTER/CAST: the per-product pricing snapshot and the legacy sales-channel tiers.
 // It is idempotent and runs once after migration 000010.
 func migrateMoneyData(db *sql.DB) error {
 	var value string
@@ -36,7 +36,7 @@ func migrateMoneyData(db *sql.DB) error {
 	}
 	defer tx.Rollback()
 
-	if err := migrateQuoteSnapshots(tx); err != nil {
+	if err := migrateProductSnapshots(tx); err != nil {
 		return err
 	}
 	if err := migrateChannelTiers(tx); err != nil {
@@ -84,8 +84,8 @@ type legacyTierV1 struct {
 	SellerFreight float64 `json:"sellerFreight"`
 }
 
-func migrateQuoteSnapshots(tx *sql.Tx) error {
-	rows, err := tx.Query(`SELECT id, pricing_snapshot_json FROM quotes WHERE pricing_snapshot_json <> ''`)
+func migrateProductSnapshots(tx *sql.Tx) error {
+	rows, err := tx.Query(`SELECT id, pricing_snapshot_json FROM products WHERE pricing_snapshot_json <> ''`)
 	if err != nil {
 		return err
 	}
@@ -117,7 +117,7 @@ func migrateQuoteSnapshots(tx *sql.Tx) error {
 	rows.Close()
 
 	for _, item := range updates {
-		if _, err := tx.Exec(`UPDATE quotes SET pricing_snapshot_json = ? WHERE id = ?`, item.raw, item.id); err != nil {
+		if _, err := tx.Exec(`UPDATE products SET pricing_snapshot_json = ? WHERE id = ?`, item.raw, item.id); err != nil {
 			return err
 		}
 	}

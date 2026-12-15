@@ -10,17 +10,17 @@ import { NativeSelect } from "./components/ui/native-select";
 import { usePrefersDark } from "./lib/hooks";
 import { applyTheme, readTheme, resolveTheme, saveTheme, type Theme } from "./lib/theme";
 import ProductionWorkspace from "./pages/ProductionWorkspace";
-import Quotes from "./pages/Quotes";
-import QuoteForm from "./pages/QuoteForm";
+import Products from "./pages/Products";
+import ProductForm from "./pages/ProductForm";
 import ReverseSimulator from "./pages/ReverseSimulator";
 import Settings from "./pages/Settings";
 
 type View =
-  | { page: "quotes" }
+  | { page: "products" }
   | { page: "production" }
   | { page: "reverse" }
   | { page: "settings" }
-  | { page: "form"; quoteId?: number };
+  | { page: "form"; productId?: number };
 
 function NavItem({
   current,
@@ -49,7 +49,7 @@ function NavItem({
 }
 
 export default function App() {
-  const [view, setView] = useState<View>({ page: "quotes" });
+  const [view, setView] = useState<View>({ page: "products" });
   const [theme, setTheme] = useState<Theme>(() => readTheme());
   const { t, i18n } = useTranslation();
   const prefersDark = usePrefersDark();
@@ -86,10 +86,10 @@ export default function App() {
         </div>
         <div className="flex min-w-0 gap-2 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-y-auto md:py-1">
           <NavItem
-            current={view.page === "quotes" || view.page === "form"}
+            current={view.page === "products" || view.page === "form"}
             icon={Calculator}
-            label={t("nav.quotes")}
-            onClick={() => setView({ page: "quotes" })}
+            label={t("nav.products")}
+            onClick={() => setView({ page: "products" })}
           />
           <NavItem
             current={view.page === "production"}
@@ -145,13 +145,13 @@ export default function App() {
       </nav>
       <main id="main-content" className="min-h-0 min-w-0 px-4 py-6 sm:px-6 sm:py-8 md:overflow-y-auto lg:px-8 print:overflow-visible print:p-0">
         <div className={view.page === "production" ? "w-full" : "mx-auto w-full max-w-7xl"}>
-          {view.page === "quotes" ? (
-            <Quotes
+          {view.page === "products" ? (
+            <Products
               onNew={() => setView({ page: "form" })}
-              onEdit={(id) => setView({ page: "form", quoteId: id })}
+              onEdit={(id) => setView({ page: "form", productId: id })}
             />
           ) : view.page === "form" ? (
-            <QuoteForm quoteId={view.quoteId} onBack={() => setView({ page: "quotes" })} />
+            <ProductForm productId={view.productId} onBack={() => setView({ page: "products" })} />
           ) : view.page === "production" ? (
             <ProductionWorkspace />
           ) : view.page === "reverse" ? (

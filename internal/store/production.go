@@ -17,8 +17,8 @@ var (
 	ErrProductionOrderNotComplete      = errors.New("Somente pedidos concluídos podem ser arquivados.")
 	ErrProductionOrderUnavailable      = errors.New("Este pedido não está disponível para produção.")
 	ErrProductionOrderAlreadyCompleted = errors.New("Este pedido já está concluído.")
-	ErrProductionTicketStarted         = errors.New("Este orçamento já está em produção neste pedido e não pode ser removido.")
-	ErrProductionQuoteLinked           = errors.New("Não é possível excluir este orçamento porque ele está vinculado a um pedido.")
+	ErrProductionTicketStarted         = errors.New("Este produto já está em produção neste pedido e não pode ser removido.")
+	ErrProductionProductLinked           = errors.New("Não é possível excluir este produto porque ele está vinculado a um pedido.")
 )
 
 func productionNow() string { return time.Now().UTC().Format(time.RFC3339) }
@@ -271,8 +271,8 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 	}
 	query := fmt.Sprintf(`
 		SELECT o.id, o.title, o.created_at, o.updated_at, o.completed_at, o.archived_at,
-			t.id, t.quote_ref_id, t.column_id, t.created_at, t.updated_at,
-			COALESCE(t.quote_name_snapshot, q.name), t.agreed_price,
+			t.id, t.product_ref_id, t.column_id, t.created_at, t.updated_at,
+			COALESCE(t.product_name_snapshot, q.name), t.agreed_price,
 			COALESCE(t.cancellation_note, ''),
 			COALESCE(sf.filament_id, qf.filament_id), COALESCE(sf.filament_name, f.name),
 			COALESCE(sf.print_time_hours, qf.print_time_hours), COALESCE(sf.weight_g, qf.weight_g),
@@ -280,8 +280,8 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		FROM production_orders o
 		LEFT JOIN production_tickets t ON t.order_id = o.id
 		LEFT JOIN production_ticket_filament_snapshots sf ON sf.ticket_id = t.id
-		LEFT JOIN quotes q ON q.id = t.quote_id
-		LEFT JOIN quote_filaments qf ON qf.quote_id = q.id AND sf.ticket_id IS NULL
+		LEFT JOIN products q ON q.id = t.product_id
+		LEFT JOIN product_filaments qf ON qf.product_id = q.id AND sf.ticket_id IS NULL
 		LEFT JOIN filaments f ON f.id = qf.filament_id
 		LEFT JOIN production_ticket_printed_filaments pf
 			ON pf.ticket_id = t.id AND pf.filament_id = COALESCE(sf.filament_id, qf.filament_id)
@@ -301,8 +301,8 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		var orderID int64
 		var order domain.ProductionOrder
 		var completedAt, archivedAt sql.NullString
-		var ticketID, quoteID, columnID sql.NullInt64
-		var ticketCreatedAt, ticketUpdatedAt, quoteName sql.NullString
+		var ticketID, productID, columnID sql.NullInt64
+		var ticketCreatedAt, ticketUpdatedAt, productName sql.NullString
 		var agreedPrice sql.NullInt64
 		var cancellationNote sql.NullString
 		var filamentID sql.NullInt64
@@ -311,7 +311,7 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 		var printed int64
 		if err := rows.Scan(
 			&orderID, &order.Title, &order.CreatedAt, &order.UpdatedAt, &completedAt, &archivedAt,
-			&ticketID, &quoteID, &columnID, &ticketCreatedAt, &ticketUpdatedAt, &quoteName, &agreedPrice, &cancellationNote,
+			&ticketID, &productID, &columnID, &ticketCreatedAt, &ticketUpdatedAt, &productName, &agreedPrice, &cancellationNote,
 			&filamentID, &filamentLabel, &printTime, &weight, &printed,
 		); err != nil {
 			return nil, err
@@ -333,8 +333,8 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 			ticket := domain.ProductionTicket{
 				ID:               ticketID.Int64,
 				OrderID:          orderID,
-				QuoteID:          quoteID.Int64,
-				QuoteName:        quoteName.String,
+				ProductID:          productID.Int64,
+				ProductName:        productName.String,
 				ColumnID:         columnID.Int64,
 				AgreedPrice:      domain.Cents(agreedPrice.Int64),
 				CancellationNote: cancellationNote.String,
@@ -370,25 +370,25 @@ func (s *Store) listProductionOrders(archived bool) ([]domain.ProductionOrder, e
 	return orders, rows.Err()
 }
 
-// ListQuoteOrderUsage returns the open (not completed, archived, or deleted)
-// orders and how many executions of the given quote each one holds, for the
-// quote list's order popover.
-func (s *Store) ListQuoteOrderUsage(quoteID int64) ([]domain.ProductionOrderQuoteUsage, error) {
+// ListProductOrderUsage returns the open (not completed, archived, or deleted)
+// orders and how many executions of the given product each one holds, for the
+// product list's order popover.
+func (s *Store) ListProductOrderUsage(productID int64) ([]domain.ProductionOrderProductUsage, error) {
 	rows, err := s.db.Query(`
 		SELECT o.id, o.title, COUNT(t.id)
 		FROM production_orders o
-		LEFT JOIN production_tickets t ON t.order_id = o.id AND t.quote_id = ?
+		LEFT JOIN production_tickets t ON t.order_id = o.id AND t.product_id = ?
 		WHERE o.deleted_at IS NULL AND o.archived_at IS NULL AND o.completed_at IS NULL
 		GROUP BY o.id, o.title, o.created_at
-		ORDER BY o.created_at DESC, o.id DESC`, quoteID)
+		ORDER BY o.created_at DESC, o.id DESC`, productID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	out := make([]domain.ProductionOrderQuoteUsage, 0)
+	out := make([]domain.ProductionOrderProductUsage, 0)
 	for rows.Next() {
-		var usage domain.ProductionOrderQuoteUsage
+		var usage domain.ProductionOrderProductUsage
 		if err := rows.Scan(&usage.ID, &usage.Title, &usage.Count); err != nil {
 			return nil, err
 		}
@@ -397,8 +397,8 @@ func (s *Store) ListQuoteOrderUsage(quoteID int64) ([]domain.ProductionOrderQuot
 	return out, rows.Err()
 }
 
-// AddProductionTicket adds one execution of an existing quote to an order.
-func (s *Store) AddProductionTicket(orderID, quoteID int64) (domain.ProductionTicket, error) {
+// AddProductionTicket adds one execution of an existing product to an order.
+func (s *Store) AddProductionTicket(orderID, productID int64) (domain.ProductionTicket, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return domain.ProductionTicket{}, err
@@ -421,14 +421,14 @@ func (s *Store) AddProductionTicket(orderID, quoteID int64) (domain.ProductionTi
 	if err != nil {
 		return domain.ProductionTicket{}, err
 	}
-	quoteName, filaments, printHours, agreedPrice, err := loadProductionQuote(tx, quoteID)
+	productName, filaments, printHours, agreedPrice, err := loadProductionProduct(tx, productID)
 	if err != nil {
 		return domain.ProductionTicket{}, err
 	}
 	now := productionNow()
 	result, err := tx.Exec(`
-		INSERT INTO production_tickets (order_id, quote_id, quote_ref_id, agreed_price, column_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, orderID, quoteID, quoteID, agreedPrice, columnID, now, now)
+		INSERT INTO production_tickets (order_id, product_id, product_ref_id, agreed_price, column_id, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, orderID, productID, productID, agreedPrice, columnID, now, now)
 	if err != nil {
 		return domain.ProductionTicket{}, err
 	}
@@ -448,8 +448,8 @@ func (s *Store) AddProductionTicket(orderID, quoteID int64) (domain.ProductionTi
 	return domain.ProductionTicket{
 		ID:                  ticketID,
 		OrderID:             orderID,
-		QuoteID:             quoteID,
-		QuoteName:           quoteName,
+		ProductID:             productID,
+		ProductName:           productName,
 		ColumnID:            columnID,
 		AgreedPrice:         agreedPrice,
 		EstimatedPrintHours: printHours,
@@ -459,11 +459,11 @@ func (s *Store) AddProductionTicket(orderID, quoteID int64) (domain.ProductionTi
 	}, nil
 }
 
-// RemoveProductionQuoteFromOrder removes one execution of a quote from an
+// RemoveProductionProductFromOrder removes one execution of a product from an
 // order, but only while that execution is still in the entry stage and has no
 // stage time recorded elsewhere; recorded time feeds the production report.
 // It refuses when every remaining execution already left the entry stage.
-func (s *Store) RemoveProductionQuoteFromOrder(orderID, quoteID int64) error {
+func (s *Store) RemoveProductionProductFromOrder(orderID, productID int64) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -493,15 +493,15 @@ func (s *Store) RemoveProductionQuoteFromOrder(orderID, quoteID int64) error {
 	var ticketID int64
 	err = tx.QueryRow(`
 		SELECT t.id FROM production_tickets t
-		WHERE t.order_id = ? AND t.quote_id = ? AND t.column_id = ?
+		WHERE t.order_id = ? AND t.product_id = ? AND t.column_id = ?
 			AND NOT EXISTS (
 				SELECT 1 FROM production_ticket_stage_history h
 				WHERE h.ticket_id = t.id AND h.column_id <> ?
 			)
-		ORDER BY t.id DESC LIMIT 1`, orderID, quoteID, firstColumnID, firstColumnID).Scan(&ticketID)
+		ORDER BY t.id DESC LIMIT 1`, orderID, productID, firstColumnID, firstColumnID).Scan(&ticketID)
 	if errors.Is(err, sql.ErrNoRows) {
 		var linked int
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM production_tickets WHERE order_id = ? AND quote_id = ?`, orderID, quoteID).Scan(&linked); err != nil {
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM production_tickets WHERE order_id = ? AND product_id = ?`, orderID, productID).Scan(&linked); err != nil {
 			return err
 		}
 		if linked > 0 {
@@ -525,18 +525,18 @@ func (s *Store) RemoveProductionQuoteFromOrder(orderID, quoteID int64) error {
 	return tx.Commit()
 }
 
-func loadProductionQuote(tx *sql.Tx, quoteID int64) (string, []domain.ProductionFilamentUsage, float64, domain.Cents, error) {
+func loadProductionProduct(tx *sql.Tx, productID int64) (string, []domain.ProductionFilamentUsage, float64, domain.Cents, error) {
 	var name string
 	var price domain.Cents
-	if err := tx.QueryRow(`SELECT name, final_price FROM quotes WHERE id = ?`, quoteID).Scan(&name, &price); err != nil {
+	if err := tx.QueryRow(`SELECT name, final_price FROM products WHERE id = ?`, productID).Scan(&name, &price); err != nil {
 		return "", nil, 0, 0, err
 	}
 	rows, err := tx.Query(`
 		SELECT qf.filament_id, f.name, qf.print_time_hours, qf.weight_g
-		FROM quote_filaments qf
+		FROM product_filaments qf
 	JOIN filaments f ON f.id = qf.filament_id
-		WHERE qf.quote_id = ?
-		ORDER BY qf.id`, quoteID)
+		WHERE qf.product_id = ?
+		ORDER BY qf.id`, productID)
 	if err != nil {
 		return "", nil, 0, 0, err
 	}
@@ -689,8 +689,8 @@ func markTicketFilamentsPrinted(tx *sql.Tx, ticketID int64, now string) error {
 		SELECT DISTINCT ?, COALESCE(sf.filament_id, qf.filament_id), ?
 		FROM production_tickets t
 		LEFT JOIN production_ticket_filament_snapshots sf ON sf.ticket_id = t.id
-		LEFT JOIN quotes q ON q.id = t.quote_id
-		LEFT JOIN quote_filaments qf ON qf.quote_id = q.id AND sf.ticket_id IS NULL
+		LEFT JOIN products q ON q.id = t.product_id
+		LEFT JOIN product_filaments qf ON qf.product_id = q.id AND sf.ticket_id IS NULL
 		WHERE t.id = ? AND COALESCE(sf.filament_id, qf.filament_id) IS NOT NULL
 		ON CONFLICT(ticket_id, filament_id) DO NOTHING`, ticketID, now, ticketID)
 	return err
@@ -745,7 +745,7 @@ func (s *Store) SetProductionFilamentPrinted(ticketID, filamentID int64, printed
 }
 
 // DeleteProductionOrder soft-deletes an order without removing report history.
-// The tickets stay, but their quote links are released so those quotes can be
+// The tickets stay, but their product links are released so those products can be
 // deleted; deleted orders only reach reports as a cancelled-order count.
 func (s *Store) DeleteProductionOrder(id int64) error {
 	tx, err := s.db.Begin()
@@ -768,7 +768,7 @@ func (s *Store) DeleteProductionOrder(id int64) error {
 	if affected == 0 {
 		return sql.ErrNoRows
 	}
-	if _, err := tx.Exec(`UPDATE production_tickets SET quote_id = NULL WHERE order_id = ?`, id); err != nil {
+	if _, err := tx.Exec(`UPDATE production_tickets SET product_id = NULL WHERE order_id = ?`, id); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -822,7 +822,7 @@ func (s *Store) ArchiveProductionOrder(id int64) error {
 	if !completedAt.Valid {
 		return ErrProductionOrderNotComplete
 	}
-	if err := snapshotProductionQuotes(tx, id); err != nil {
+	if err := snapshotProductionProducts(tx, id); err != nil {
 		return err
 	}
 	now := productionNow()
@@ -832,10 +832,10 @@ func (s *Store) ArchiveProductionOrder(id int64) error {
 	return tx.Commit()
 }
 
-// snapshotProductionQuotes freezes the quote data that the archive screen and
-// reports display, then detaches the tickets so their quotes can be edited or
+// snapshotProductionProducts freezes the product data that the archive screen and
+// reports display, then detaches the tickets so their products can be edited or
 // deleted without changing archived history.
-func snapshotProductionQuotes(tx *sql.Tx, orderID int64) error {
+func snapshotProductionProducts(tx *sql.Tx, orderID int64) error {
 	type filamentSnapshot struct {
 		ticketID int64
 		position int
@@ -849,8 +849,8 @@ func snapshotProductionQuotes(tx *sql.Tx, orderID int64) error {
 	rows, err := tx.Query(`
 		SELECT t.id, qf.filament_id, f.name, qf.print_time_hours, qf.weight_g
 		FROM production_tickets t
-		JOIN quotes q ON q.id = t.quote_id
-		JOIN quote_filaments qf ON qf.quote_id = q.id
+		JOIN products q ON q.id = t.product_id
+		JOIN product_filaments qf ON qf.product_id = q.id
 		JOIN filaments f ON f.id = qf.filament_id
 		WHERE t.order_id = ?
 		ORDER BY t.id, qf.id`, orderID)
@@ -880,7 +880,7 @@ func snapshotProductionQuotes(tx *sql.Tx, orderID int64) error {
 	rows, err = tx.Query(`
 		SELECT t.id, q.name
 		FROM production_tickets t
-		JOIN quotes q ON q.id = t.quote_id
+		JOIN products q ON q.id = t.product_id
 		WHERE t.order_id = ?`, orderID)
 	if err != nil {
 		return err
@@ -909,7 +909,7 @@ func snapshotProductionQuotes(tx *sql.Tx, orderID int64) error {
 	}
 	for _, snapshot := range names {
 		if _, err := tx.Exec(`
-			UPDATE production_tickets SET quote_name_snapshot = ?, quote_id = NULL
+			UPDATE production_tickets SET product_name_snapshot = ?, product_id = NULL
 			WHERE id = ?`, snapshot.name, snapshot.ticketID); err != nil {
 			return err
 		}

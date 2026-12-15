@@ -17,7 +17,7 @@ type productionTicketLocation struct {
 }
 
 // GenerateProductionReport selects completed orders by completion time and
-// reports their full order, ticket, stage, and current quote estimates.
+// reports their full order, ticket, stage, and current product estimates.
 func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.ProductionReport, error) {
 	start, err := time.Parse(time.RFC3339, startAt)
 	if err != nil {
@@ -46,7 +46,7 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 
 	rows, err := tx.Query(`
 		SELECT o.id, o.title, o.created_at, o.completed_at,
-			t.id, t.quote_ref_id, COALESCE(t.quote_name_snapshot, q.name),
+			t.id, t.product_ref_id, COALESCE(t.product_name_snapshot, q.name),
 			COALESCE(t.column_id, 0), COALESCE(t.agreed_price, 0), COALESCE(t.cancellation_note, ''),
 			COALESCE(c.counts_as_cancelled, 0),
 			COALESCE(sf.filament_id, qf.filament_id), COALESCE(sf.filament_name, f.name),
@@ -56,8 +56,8 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 		LEFT JOIN production_tickets t ON t.order_id = o.id
 		LEFT JOIN production_columns c ON c.id = t.column_id
 		LEFT JOIN production_ticket_filament_snapshots sf ON sf.ticket_id = t.id
-		LEFT JOIN quotes q ON q.id = t.quote_id
-		LEFT JOIN quote_filaments qf ON qf.quote_id = q.id AND sf.ticket_id IS NULL
+		LEFT JOIN products q ON q.id = t.product_id
+		LEFT JOIN product_filaments qf ON qf.product_id = q.id AND sf.ticket_id IS NULL
 		LEFT JOIN filaments f ON f.id = COALESCE(sf.filament_id, qf.filament_id)
 		WHERE o.deleted_at IS NULL AND o.completed_at >= ? AND o.completed_at < ?
 		ORDER BY o.completed_at DESC, o.id DESC, t.id, COALESCE(sf.position, qf.id)`, startAt, endAt)
@@ -67,15 +67,15 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 	for rows.Next() {
 		var orderID int64
 		var title, createdAt, completedAt string
-		var ticketID, quoteID, columnID, filamentID sql.NullInt64
+		var ticketID, productID, columnID, filamentID sql.NullInt64
 		var agreedPrice sql.NullInt64
-		var quoteName, cancellationNote, filamentName sql.NullString
+		var productName, cancellationNote, filamentName sql.NullString
 		var cancelled sql.NullInt64
 		var printTime, weight sql.NullFloat64
 		var pricePerKg sql.NullInt64
 		if err := rows.Scan(
 			&orderID, &title, &createdAt, &completedAt,
-			&ticketID, &quoteID, &quoteName,
+			&ticketID, &productID, &productName,
 			&columnID, &agreedPrice, &cancellationNote, &cancelled,
 			&filamentID, &filamentName, &printTime, &weight, &pricePerKg,
 		); err != nil {
@@ -116,8 +116,8 @@ func (s *Store) GenerateProductionReport(startAt, endAt string) (domain.Producti
 		if !ok {
 			ticket := domain.ProductionTicketReport{
 				TicketID:         ticketID.Int64,
-				QuoteID:          quoteID.Int64,
-				QuoteName:        quoteName.String,
+				ProductID:          productID.Int64,
+				ProductName:        productName.String,
 				ColumnID:         columnID.Int64,
 				AgreedPrice:      domain.Cents(agreedPrice.Int64),
 				Cancelled:        cancelled.Int64 != 0,

@@ -13,7 +13,7 @@ type ProductionColumn struct {
 	CompletesOrder        bool   `json:"completesOrder"`
 }
 
-// ProductionFilamentUsage is the current quote estimate for one filament.
+// ProductionFilamentUsage is the current product estimate for one filament.
 // PricePerKg is populated only by production reports, from the current
 // filament catalog price, and is used to estimate material cost. Printed is
 // populated only by the production board, from the per-ticket print marks.
@@ -26,14 +26,14 @@ type ProductionFilamentUsage struct {
 	Printed        bool    `json:"printed"`
 }
 
-// ProductionTicket is one execution of a quote in an order. QuoteName and
-// Filaments follow the live quote until the order is archived, when they are
+// ProductionTicket is one execution of a product in an order. ProductName and
+// Filaments follow the live product until the order is archived, when they are
 // frozen; AgreedPrice is frozen when the ticket is added.
 type ProductionTicket struct {
 	ID                  int64                     `json:"id"`
 	OrderID             int64                     `json:"orderId"`
-	QuoteID             int64                     `json:"quoteId"`
-	QuoteName           string                    `json:"quoteName"`
+	ProductID             int64                     `json:"productId"`
+	ProductName           string                    `json:"productName"`
 	ColumnID            int64                     `json:"columnId"`
 	AgreedPrice         Cents                     `json:"agreedPrice"`
 	EstimatedPrintHours float64                   `json:"estimatedPrintHours"`
@@ -43,7 +43,7 @@ type ProductionTicket struct {
 	UpdatedAt           string                    `json:"updatedAt"`
 }
 
-// ProductionOrder groups quote tickets into one horizontal board lane.
+// ProductionOrder groups product tickets into one horizontal board lane.
 type ProductionOrder struct {
 	ID          int64              `json:"id"`
 	Title       string             `json:"title"`
@@ -54,9 +54,9 @@ type ProductionOrder struct {
 	Tickets     []ProductionTicket `json:"tickets"`
 }
 
-// ProductionOrderQuoteUsage is one open order and how many executions of a
-// quote it holds, used by the quote list to add or remove tickets.
-type ProductionOrderQuoteUsage struct {
+// ProductionOrderProductUsage is one open order and how many executions of a
+// product it holds, used by the product list to add or remove tickets.
+type ProductionOrderProductUsage struct {
 	ID    int64  `json:"id"`
 	Title string `json:"title"`
 	Count int64  `json:"count"`
@@ -70,12 +70,12 @@ type ProductionStageDuration struct {
 	DurationSeconds int64  `json:"durationSeconds"`
 }
 
-// ProductionTicketReport contains one ticket's lifecycle and its quote
+// ProductionTicketReport contains one ticket's lifecycle and its product
 // estimates, which are live until the order is archived and frozen afterwards.
 type ProductionTicketReport struct {
 	TicketID            int64                     `json:"ticketId"`
-	QuoteID             int64                     `json:"quoteId"`
-	QuoteName           string                    `json:"quoteName"`
+	ProductID             int64                     `json:"productId"`
+	ProductName           string                    `json:"productName"`
 	ColumnID            int64                     `json:"columnId"`
 	AgreedPrice         Cents                     `json:"agreedPrice"`
 	Cancelled           bool                      `json:"cancelled"`

@@ -4,18 +4,18 @@ export function filterByName<T>(items: T[], term: string, getName: (item: T) => 
   return items.filter((item) => normalize(getName(item)).includes(needle));
 }
 
-export function filterQuotesByName<T extends { name: string }>(quotes: T[], term: string): T[] {
-  return filterByName(quotes, term, (quote) => quote.name);
+export function filterProductsByName<T extends { name: string }>(products: T[], term: string): T[] {
+  return filterByName(products, term, (product) => product.name);
 }
 
-export type QuoteSort = { key: "name" | "updated"; dir: "asc" | "desc" };
+export type ProductSort = { key: "name" | "updated"; dir: "asc" | "desc" };
 
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base" });
 
 // Ordena sem alterar a lista original; nome segue o alfabeto pt-BR.
-export function sortQuotes<T extends { name: string; updatedAt: string }>(quotes: T[], sort: QuoteSort): T[] {
+export function sortProducts<T extends { name: string; updatedAt: string }>(products: T[], sort: ProductSort): T[] {
   const dir = sort.dir === "asc" ? 1 : -1;
-  return [...quotes].sort((a, b) =>
+  return [...products].sort((a, b) =>
     sort.key === "name"
       ? dir * collator.compare(a.name, b.name)
       : dir * (Date.parse(a.updatedAt) - Date.parse(b.updatedAt)),

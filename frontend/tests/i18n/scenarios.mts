@@ -35,12 +35,12 @@ for (const locale of localeNames) {
   );
 }
 
-assert.equal((catalogs["pt-BR"].nav as Record<string, string>).quotes, "Orçamentos");
-assert.equal((catalogs.en.nav as Record<string, string>).quotes, "Quotes");
-assert.equal((catalogs.es.nav as Record<string, string>).quotes, "Presupuestos");
+assert.equal((catalogs["pt-BR"].nav as Record<string, string>).products, "Produtos");
+assert.equal((catalogs.en.nav as Record<string, string>).products, "Products");
+assert.equal((catalogs.es.nav as Record<string, string>).products, "Productos");
 
 const fixedCostSection = (locale: (typeof localeNames)[number]) =>
-  (catalogs[locale].quoteForm as { sections: Record<string, string> }).sections
+  (catalogs[locale].productForm as { sections: Record<string, string> }).sections
     .fixedCosts;
 assert.equal(fixedCostSection("pt-BR"), "Acabamento e embalagem");
 assert.equal(fixedCostSection("en"), "Finishing and packaging");
@@ -54,7 +54,7 @@ await translator.init({
 });
 for (const locale of localeNames) {
   await translator.changeLanguage(locale);
-  assert.equal(translator.t("nav.quotes"), (catalogs[locale].nav as Record<string, string>).quotes);
+  assert.equal(translator.t("nav.products"), (catalogs[locale].nav as Record<string, string>).products);
 }
 
 for (const locale of localeNames) {

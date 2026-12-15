@@ -116,8 +116,8 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 	assertInt(`SELECT das_monthly_mei FROM fiscal_profile WHERE id = 1`, 7655)
 	assertInt(`SELECT cbs_rate FROM fiscal_profile WHERE id = 1`, 900)
 	assertInt(`SELECT rate FROM fiscal_rates WHERE name = 'Anexo'`, 450)
-	assertInt(`SELECT margin_percent FROM quotes WHERE id = 1`, 2550)
-	assertInt(`SELECT final_price FROM quotes WHERE id = 1`, 12345)
+	assertInt(`SELECT margin_percent FROM products WHERE id = 1`, 2550)
+	assertInt(`SELECT final_price FROM products WHERE id = 1`, 12345)
 
 	var marketplaceID int64
 	if err := s.db.QueryRow(`SELECT id FROM marketplaces WHERE slug = 'legacy-4'`).Scan(&marketplaceID); err != nil {
@@ -145,7 +145,7 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 	}
 
 	var snapshotJSON string
-	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE id = 1`).Scan(&snapshotJSON); err != nil {
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM products WHERE id = 1`).Scan(&snapshotJSON); err != nil {
 		t.Fatal(err)
 	}
 	var snapshot domain.PricingSnapshot
@@ -165,7 +165,7 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 	}
 
 	var directJSON string
-	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Direct'`).Scan(&directJSON); err != nil {
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM products WHERE name = 'Direct'`).Scan(&directJSON); err != nil {
 		t.Fatal(err)
 	}
 	var direct domain.PricingSnapshot
@@ -207,7 +207,7 @@ func TestOpenMigratesMoneyRatesAndSnapshotsToIntegers(t *testing.T) {
 	if err := migrateMoneyData(s.db); err != nil {
 		t.Fatal(err)
 	}
-	assertInt(`SELECT final_price FROM quotes WHERE id = 1`, 12345)
+	assertInt(`SELECT final_price FROM products WHERE id = 1`, 12345)
 }
 
 func TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable(t *testing.T) {
@@ -243,7 +243,7 @@ func TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable(t *testing.T)
 	t.Cleanup(func() { s.Close() })
 
 	var snapshotJSON string
-	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Malformed'`).Scan(&snapshotJSON); err != nil {
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM products WHERE name = 'Malformed'`).Scan(&snapshotJSON); err != nil {
 		t.Fatal(err)
 	}
 	var snapshot domain.PricingSnapshot
@@ -278,11 +278,11 @@ func TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable(t *testing.T)
 		t.Fatalf("legacy marketplace marker = %q", marker)
 	}
 
-	if err := migrateLegacyChannelsAndQuotes(s.db); err != nil {
+	if err := migrateLegacyChannelsAndProducts(s.db); err != nil {
 		t.Fatal(err)
 	}
 	var afterJSON string
-	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Malformed'`).Scan(&afterJSON); err != nil {
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM products WHERE name = 'Malformed'`).Scan(&afterJSON); err != nil {
 		t.Fatal(err)
 	}
 	if afterJSON != snapshotJSON {
@@ -290,7 +290,7 @@ func TestLegacyMarketplaceMigrationKeepsMalformedSnapshotAuditable(t *testing.T)
 	}
 }
 
-func TestLegacyDefaultChannelQuoteResolvesBuiltinMarketplace(t *testing.T) {
+func TestLegacyDefaultChannelProductResolvesBuiltinMarketplace(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "v9-default-channel.db")
 	legacy := legacyV9Migrations(t)
 
@@ -309,7 +309,7 @@ func TestLegacyDefaultChannelQuoteResolvesBuiltinMarketplace(t *testing.T) {
 	exec(`INSERT INTO tariffs (name, kwh_price) VALUES ('T', 1)`)
 	// The v9 schema already seeds a default Shopee channel. It is not migrated
 	// as a custom marketplace because the builtin seed represents it; the
-	// frozen quote snapshot must still point at that builtin instead of a
+	// frozen product snapshot must still point at that builtin instead of a
 	// phantom marketplace id 0.
 	var shopeeChannelID int64
 	if err := v9.db.QueryRow(`SELECT id FROM sales_channels WHERE name = 'Shopee'`).Scan(&shopeeChannelID); err != nil {
@@ -328,7 +328,7 @@ func TestLegacyDefaultChannelQuoteResolvesBuiltinMarketplace(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 
 	var snapshotJSON string
-	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Default channel'`).Scan(&snapshotJSON); err != nil {
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM products WHERE name = 'Default channel'`).Scan(&snapshotJSON); err != nil {
 		t.Fatal(err)
 	}
 	var snapshot domain.PricingSnapshot
@@ -336,7 +336,7 @@ func TestLegacyDefaultChannelQuoteResolvesBuiltinMarketplace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if snapshot.Marketplace == nil {
-		t.Fatal("default channel quote lost its marketplace snapshot")
+		t.Fatal("default channel product lost its marketplace snapshot")
 	}
 	var shopeeID, versionID int64
 	if err := s.db.QueryRow(`SELECT id FROM marketplaces WHERE slug = 'shopee'`).Scan(&shopeeID); err != nil {
@@ -401,7 +401,7 @@ func TestRepairLegacyMarketplaceSnapshotIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Phantom', 1, 1, 1000, 1000, ?, ?, ?)`, now, now, string(phantomJSON))
+	exec(`INSERT INTO products (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Phantom', 1, 1, 1000, 1000, ?, ?, ?)`, now, now, string(phantomJSON))
 
 	unknown := domain.PricingSnapshot{
 		SchemaVersion: domain.PricingSnapshotSchemaVersion,
@@ -419,7 +419,7 @@ func TestRepairLegacyMarketplaceSnapshotIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Unknown', 1, 1, 1000, 1000, ?, ?, ?)`, now, now, string(unknownJSON))
+	exec(`INSERT INTO products (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at, pricing_snapshot_json) VALUES ('Unknown', 1, 1, 1000, 1000, ?, ?, ?)`, now, now, string(unknownJSON))
 
 	if err := repairLegacyMarketplaceSnapshotIDs(s.db); err != nil {
 		t.Fatal(err)
@@ -433,7 +433,7 @@ func TestRepairLegacyMarketplaceSnapshotIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	var fixedJSON string
-	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Phantom'`).Scan(&fixedJSON); err != nil {
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM products WHERE name = 'Phantom'`).Scan(&fixedJSON); err != nil {
 		t.Fatal(err)
 	}
 	var fixed domain.PricingSnapshot
@@ -449,7 +449,7 @@ func TestRepairLegacyMarketplaceSnapshotIDs(t *testing.T) {
 	}
 
 	var droppedJSON string
-	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM quotes WHERE name = 'Unknown'`).Scan(&droppedJSON); err != nil {
+	if err := s.db.QueryRow(`SELECT pricing_snapshot_json FROM products WHERE name = 'Unknown'`).Scan(&droppedJSON); err != nil {
 		t.Fatal(err)
 	}
 	var dropped domain.PricingSnapshot

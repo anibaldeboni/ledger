@@ -69,8 +69,8 @@ export default function ProductionArchive() {
                     {tickets.length ? tickets.map((ticket) => (
                       <article className="grid gap-4 rounded-lg bg-muted/30 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" key={ticket.id}>
                         <div>
-                          <h4 className="break-words text-sm font-semibold">{ticket.quoteName}</h4>
-                          <p className="mt-1 text-xs text-muted-foreground">{t("production.quoteId", { id: ticket.quoteId })}</p>
+                          <h4 className="break-words text-sm font-semibold">{ticket.productName}</h4>
+                          <p className="mt-1 text-xs text-muted-foreground">{t("production.productId", { id: ticket.productId })}</p>
                           {ticket.cancellationNote ? (
                             <p className="mt-1 text-xs text-muted-foreground">
                               <span className="font-medium">{t("production.cancellationReason")}:</span>{" "}

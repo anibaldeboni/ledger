@@ -3,8 +3,8 @@
 export const prefKeys = {
   theme: "ledger-theme",
   language: "ledger-language",
-  quotePageSize: "ledger-quotes-page-size",
-  quoteSort: "ledger-quotes-sort",
+  productPageSize: "ledger-products-page-size",
+  productSort: "ledger-products-sort",
   productionOrderSort: "ledger-production-order-sort",
 } as const;
 

@@ -33,7 +33,7 @@ func Open(path string) (*Store, error) {
 		s.Close()
 		return nil, fmt.Errorf("semear marketplaces: %w", err)
 	}
-	if err := migrateLegacyChannelsAndQuotes(s.db); err != nil {
+	if err := migrateLegacyChannelsAndProducts(s.db); err != nil {
 		s.Close()
 		return nil, fmt.Errorf("migrar canais legados para marketplaces: %w", err)
 	}

@@ -120,7 +120,7 @@ func TestPrinterMaintenanceRoundTrip(t *testing.T) {
 	}
 }
 
-func TestQuotePricingSnapshotRoundTrip(t *testing.T) {
+func TestProductPricingSnapshotRoundTrip(t *testing.T) {
 	s := newTestStore(t)
 
 	printer := domainPrinter()
@@ -148,9 +148,9 @@ func TestQuotePricingSnapshotRoundTrip(t *testing.T) {
 			{GroupKey: "fee_base", Kind: "fee", Calc: "fixed_per_unit", Label: "Taxa Fixa Unitária", AmountCents: cents(4), PerUnit: true, Enabled: true},
 		},
 	}
-	quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-	quote.MarginPercent = bp(25)
-	quote.Pricing = domain.PricingSnapshot{
+	product := domainProduct(printer.ID, tariff.ID, filament.ID, category.ID)
+	product.MarginPercent = bp(25)
+	product.Pricing = domain.PricingSnapshot{
 		TaxesEnabled:         true,
 		Regime:               domain.RegimeMEI,
 		FiscalRateID:         1,
@@ -163,14 +163,14 @@ func TestQuotePricingSnapshotRoundTrip(t *testing.T) {
 		NCMReduction:         domain.NCMStandard,
 		Marketplace:          marketplace,
 	}
-	if err := s.SaveQuote(&quote); err != nil {
+	if err := s.SaveProduct(&product); err != nil {
 		t.Fatal(err)
 	}
-	if quote.FinalPrice <= 0 {
-		t.Fatalf("preço final deveria ser calculado, obtido %v", quote.FinalPrice)
+	if product.FinalPrice <= 0 {
+		t.Fatalf("preço final deveria ser calculado, obtido %v", product.FinalPrice)
 	}
 
-	got, err := s.GetQuote(quote.ID)
+	got, err := s.GetProduct(product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,15 +183,15 @@ func TestQuotePricingSnapshotRoundTrip(t *testing.T) {
 		got.Pricing.Marketplace == nil ||
 		got.Pricing.Marketplace.MarketplaceName != "Shopee" ||
 		len(got.Pricing.Marketplace.Rules) != 2 {
-		t.Fatalf("snapshot do orçamento divergente: %+v", got.Pricing)
+		t.Fatalf("snapshot do produto divergente: %+v", got.Pricing)
 	}
-	if got.FinalPrice != quote.FinalPrice || got.MarginPercent != quote.MarginPercent {
+	if got.FinalPrice != product.FinalPrice || got.MarginPercent != product.MarginPercent {
 		t.Fatalf("preço/margem divergentes: got %v/%v want %v/%v",
-			got.FinalPrice, got.MarginPercent, quote.FinalPrice, quote.MarginPercent)
+			got.FinalPrice, got.MarginPercent, product.FinalPrice, product.MarginPercent)
 	}
 }
 
-func TestSaveQuoteBlocksInvalidPricing(t *testing.T) {
+func TestSaveProductBlocksInvalidPricing(t *testing.T) {
 	s := newTestStore(t)
 
 	printer := domainPrinter()
@@ -211,23 +211,23 @@ func TestSaveQuoteBlocksInvalidPricing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-	quote.Pricing = domain.PricingSnapshot{
+	product := domainProduct(printer.ID, tariff.ID, filament.ID, category.ID)
+	product.Pricing = domain.PricingSnapshot{
 		TaxesEnabled:         true,
 		Regime:               domain.RegimeMEI,
 		ProductiveHoursMonth: 160,
 	}
-	err := s.SaveQuote(&quote)
+	err := s.SaveProduct(&product)
 	if err == nil || !strings.Contains(err.Error(), domain.MissingMEIDasError) {
 		t.Fatalf("erro: esperado %q, obtido %v", domain.MissingMEIDasError, err)
 	}
-	quotes, _ := s.ListQuotes()
-	if len(quotes) != 0 {
-		t.Fatalf("orçamento inválido não deveria persistir: %+v", quotes)
+	products, _ := s.ListProducts()
+	if len(products) != 0 {
+		t.Fatalf("produto inválido não deveria persistir: %+v", products)
 	}
 }
 
-func TestSaveQuoteBlocksDenominator(t *testing.T) {
+func TestSaveProductBlocksDenominator(t *testing.T) {
 	s := newTestStore(t)
 
 	printer := domainPrinter()
@@ -247,26 +247,26 @@ func TestSaveQuoteBlocksDenominator(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-	quote.MarginPercent = bp(90)
-	quote.Pricing.Marketplace = &domain.MarketplaceSnapshot{
+	product := domainProduct(printer.ID, tariff.ID, filament.ID, category.ID)
+	product.MarginPercent = bp(90)
+	product.Pricing.Marketplace = &domain.MarketplaceSnapshot{
 		MarketplaceName: "Canal",
 		Inputs:          domain.MarketplaceInputs{Quantity: 1},
 		Rules: []domain.MarketplaceRule{
 			{GroupKey: "commission_base", Kind: "commission", Calc: "percent", Label: "Comissão Base", RateBP: bp(14), Enabled: true},
 		},
 	}
-	err := s.SaveQuote(&quote)
+	err := s.SaveProduct(&product)
 	if err == nil || !strings.Contains(err.Error(), domain.MarketplaceNoPriceError) {
 		t.Fatalf("erro: esperado %q, obtido %v", domain.MarketplaceNoPriceError, err)
 	}
-	quotes, _ := s.ListQuotes()
-	if len(quotes) != 0 {
-		t.Fatalf("orçamento com denominador inválido não deveria persistir: %+v", quotes)
+	products, _ := s.ListProducts()
+	if len(products) != 0 {
+		t.Fatalf("produto com denominador inválido não deveria persistir: %+v", products)
 	}
 }
 
-func TestQuoteSnapshotKeepsFailureRateForTaxesOffDirect(t *testing.T) {
+func TestProductSnapshotKeepsFailureRateForTaxesOffDirect(t *testing.T) {
 	s := newTestStore(t)
 
 	printer := domainPrinter()
@@ -286,15 +286,15 @@ func TestQuoteSnapshotKeepsFailureRateForTaxesOffDirect(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	q := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
+	q := domainProduct(printer.ID, tariff.ID, filament.ID, category.ID)
 	q.Pricing = domain.PricingSnapshot{
 		TaxesEnabled: false,
 		FailureRate:  bp(5),
 	}
-	if err := s.SaveQuote(&q); err != nil {
+	if err := s.SaveProduct(&q); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.GetQuote(q.ID)
+	got, err := s.GetProduct(q.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

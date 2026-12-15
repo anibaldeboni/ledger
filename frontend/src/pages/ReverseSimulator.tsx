@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CircleAlert, Scale } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
-import type { QuoteEditor, QuoteSummary } from "../../bindings/ledger/internal/domain/models";
+import type { ProductEditor, ProductSummary } from "../../bindings/ledger/internal/domain/models";
 import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
 import { EmptyState } from "../components/empty-state";
@@ -41,23 +41,23 @@ function BreakdownRow({
 export default function ReverseSimulator() {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language;
-  const quotesList = useAsync(async () => (await LedgerService.ListQuotes()) ?? [], []);
-  const [quoteId, setQuoteId] = useState(0);
+  const productsList = useAsync(async () => (await LedgerService.ListProducts()) ?? [], []);
+  const [productId, setProductId] = useState(0);
   const [competitorPrice, setCompetitorPrice] = useState<Cents>(0);
   const [calculating, setCalculating] = useState(false);
   const [calcError, setCalcError, clearCalcError] = useActionError();
-  const [result, setResult] = useState<Awaited<ReturnType<typeof LedgerService.ReverseQuote>> | null>(
+  const [result, setResult] = useState<Awaited<ReturnType<typeof LedgerService.ReverseProduct>> | null>(
     null,
   );
 
-  const selectedQuote = useAsync(
-    () => (quoteId ? LedgerService.GetQuote(quoteId) : Promise.resolve(null)),
-    [quoteId],
+  const selectedProduct = useAsync(
+    () => (productId ? LedgerService.GetProduct(productId) : Promise.resolve(null)),
+    [productId],
   );
-  const quotes: QuoteSummary[] = quotesList.data ?? [];
-  const quote: QuoteEditor | null = selectedQuote.data;
-  const hybrid = quote ? hybridActive(quote.pricing) && !quote.pricing.marketplace : false;
-  const canCalculate = quote !== null && !hybrid && competitorPrice > 0;
+  const products: ProductSummary[] = productsList.data ?? [];
+  const product: ProductEditor | null = selectedProduct.data;
+  const hybrid = product ? hybridActive(product.pricing) && !product.pricing.marketplace : false;
+  const canCalculate = product !== null && !hybrid && competitorPrice > 0;
 
   useEffect(() => {
     if (!canCalculate) {
@@ -72,7 +72,7 @@ export default function ReverseSimulator() {
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          const reversed = await LedgerService.ReverseQuote(quoteId, competitorPrice);
+          const reversed = await LedgerService.ReverseProduct(productId, competitorPrice);
           if (cancelled) return;
           setResult(reversed);
           clearCalcError();
@@ -91,7 +91,7 @@ export default function ReverseSimulator() {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canCalculate, quoteId, competitorPrice]);
+  }, [canCalculate, productId, competitorPrice]);
 
   const header = (
     <PageHeader
@@ -109,17 +109,17 @@ export default function ReverseSimulator() {
     <Page>
       <PageSection>{header}</PageSection>
 
-      {quotesList.error ? <ErrorBanner>{quotesList.error}</ErrorBanner> : null}
-      {selectedQuote.error ? <ErrorBanner>{selectedQuote.error}</ErrorBanner> : null}
+      {productsList.error ? <ErrorBanner>{productsList.error}</ErrorBanner> : null}
+      {selectedProduct.error ? <ErrorBanner>{selectedProduct.error}</ErrorBanner> : null}
       {calcError ? <ErrorBanner>{calcError}</ErrorBanner> : null}
 
-      {quotesList.loading && !quotesList.data ? (
+      {productsList.loading && !productsList.data ? (
         <StatePanel message={t("settings.loading")} busy />
-      ) : quotes.length === 0 ? (
+      ) : products.length === 0 ? (
         <EmptyState
           icon={Scale}
-          title={t("reverse.noQuotes")}
-          description={t("reverse.noQuotesHint")}
+          title={t("reverse.noProducts")}
+          description={t("reverse.noProductsHint")}
         />
       ) : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
@@ -130,14 +130,14 @@ export default function ReverseSimulator() {
             <CardContent className="flex flex-col gap-5">
               <FieldGroup className="grid gap-4 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="reverse-quote">{t("reverse.quote")}</FieldLabel>
+                  <FieldLabel htmlFor="reverse-product">{t("reverse.product")}</FieldLabel>
                   <NativeSelect
-                    id="reverse-quote"
-                    value={quoteId}
-                    onChange={(event) => setQuoteId(Number(event.target.value))}
+                    id="reverse-product"
+                    value={productId}
+                    onChange={(event) => setProductId(Number(event.target.value))}
                   >
                     <option value={0}>{t("common.select")}</option>
-                    {quotes.map((summary) => (
+                    {products.map((summary) => (
                       <option key={summary.id} value={summary.id}>
                         {summary.name} · {brl(summary.finalPrice, locale)}
                       </option>
@@ -155,20 +155,20 @@ export default function ReverseSimulator() {
                 </Field>
               </FieldGroup>
 
-              {quote && hybrid ? (
+              {product && hybrid ? (
                 <p className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-sm">
                   <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                   {t("reverse.hybridUnavailable")}
                 </p>
               ) : null}
-              {quote && !quote.pricing.taxesEnabled ? (
+              {product && !product.pricing.taxesEnabled ? (
                 <p className="text-sm text-muted-foreground">{t("reverse.taxesOff")}</p>
               ) : null}
-              {quote ? (
+              {product ? (
                 <p className="text-sm text-muted-foreground">
-                  {t("reverse.quoteSummary", {
-                    name: quote.name,
-                    price: brl(quote.finalPrice, locale),
+                  {t("reverse.productSummary", {
+                    name: product.name,
+                    price: brl(product.finalPrice, locale),
                   })}
                 </p>
               ) : null}
@@ -228,7 +228,7 @@ export default function ReverseSimulator() {
                     {result.fixedFeeWarning ? (
                       <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-sm">
                         <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                        <p>{t("quoteForm.result.fixedFeeWarning")}</p>
+                        <p>{t("productForm.result.fixedFeeWarning")}</p>
                       </div>
                     ) : null}
                     <dl className="space-y-2">

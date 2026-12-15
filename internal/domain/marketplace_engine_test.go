@@ -190,9 +190,9 @@ func TestReverseUsesMarketplaceSnapshot(t *testing.T) {
 	snapshot.Inputs = MarketplaceInputs{Quantity: 1}
 	pricing := PricingSnapshot{Marketplace: &snapshot}
 	result, err := Reverse(ReverseInput{
-		QuoteName:          "Marketplace",
-		QuoteFinalPrice:    2417,
-		QuoteMarginPercent: 2000,
+		ProductName:          "Marketplace",
+		ProductFinalPrice:    2417,
+		ProductMarginPercent: 2000,
 		Pricing:            pricing,
 		CompetitorPrice:    2417,
 	})

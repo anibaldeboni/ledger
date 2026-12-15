@@ -28,7 +28,7 @@ func main() {
 
 	app := application.New(application.Options{
 		Name:        "ledger",
-		Description: "Orçamentos de impressão 3D",
+		Description: "Produtos de impressão 3D",
 		Services: []application.Service{
 			application.NewService(&LedgerService{store: st}),
 		},
@@ -41,7 +41,7 @@ func main() {
 	})
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "Ledger · Orçamentos 3D",
+		Title:            "Ledger · Produtos 3D",
 		Width:            1400,
 		Height:           900,
 		MinWidth:         900,

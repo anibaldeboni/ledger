@@ -1,4 +1,4 @@
-// Package domain define as entidades e as regras de cálculo de orçamentos
+// Package domain define as entidades e as regras de cálculo de produtos
 // de impressão 3D (portadas do calc3d).
 package domain
 
@@ -38,44 +38,44 @@ type CostCategory struct {
 	DefaultValue Cents  `json:"defaultValue"`
 }
 
-// QuoteFilament é o uso de um filamento no orçamento.
-type QuoteFilament struct {
+// ProductFilament é o uso de um filamento no produto.
+type ProductFilament struct {
 	FilamentID     int64   `json:"filamentId"`
 	PrintTimeHours float64 `json:"printTimeHours"` // horas (quantidade física)
 	WeightG        float64 `json:"weightG"`        // gramas (quantidade física)
 }
 
-// QuoteFixedCost é um custo fixo aplicado ao orçamento.
-type QuoteFixedCost struct {
+// ProductFixedCost é um custo fixo aplicado ao produto.
+type ProductFixedCost struct {
 	CategoryID int64 `json:"categoryId"`
 	Value      Cents `json:"value"`
 }
 
-// Quote é um orçamento salvo. Timestamps em RFC3339.
-type Quote struct {
+// Product é um produto salvo. Timestamps em RFC3339.
+type Product struct {
 	ID            int64            `json:"id"`
 	Name          string           `json:"name"`
 	PrinterID     int64            `json:"printerId"`
 	TariffID      int64            `json:"tariffId"`
 	MarginPercent BasisPoints      `json:"marginPercent"`
-	Filaments     []QuoteFilament  `json:"filaments"`
-	FixedCosts    []QuoteFixedCost `json:"fixedCosts"`
+	Filaments     []ProductFilament  `json:"filaments"`
+	FixedCosts    []ProductFixedCost `json:"fixedCosts"`
 	FinalPrice    Cents            `json:"finalPrice"`
 	Pricing       PricingSnapshot  `json:"pricing"`
 	CreatedAt     string           `json:"createdAt"`
 	UpdatedAt     string           `json:"updatedAt"`
 }
 
-// QuoteFilamentColor identifica um filamento usado no orçamento, para a
+// ProductFilamentColor identifica um filamento usado no produto, para a
 // indicação de cores da listagem.
-type QuoteFilamentColor struct {
+type ProductFilamentColor struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`
 	Color string `json:"color"` // hex; vazio quando o filamento não tem cor
 }
 
-// QuoteSummary é a linha da listagem de orçamentos.
-type QuoteSummary struct {
+// ProductSummary é a linha da listagem de produtos.
+type ProductSummary struct {
 	ID            int64       `json:"id"`
 	Name          string      `json:"name"`
 	FinalPrice    Cents       `json:"finalPrice"`
@@ -83,14 +83,14 @@ type QuoteSummary struct {
 	UpdatedAt     string      `json:"updatedAt"`
 }
 
-// QuoteFilaments são as cores distintas usadas por um orçamento.
-type QuoteFilaments struct {
-	QuoteID   int64                `json:"quoteId"`
-	Filaments []QuoteFilamentColor `json:"filaments"`
+// ProductFilaments são as cores distintas usadas por um produto.
+type ProductFilaments struct {
+	ProductID   int64                `json:"productId"`
+	Filaments []ProductFilamentColor `json:"filaments"`
 }
 
-// QuoteOption é a referência mínima de um orçamento usada por seletores.
-type QuoteOption struct {
+// ProductOption é a referência mínima de um produto usada por seletores.
+type ProductOption struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 }

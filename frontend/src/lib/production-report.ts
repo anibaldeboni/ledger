@@ -14,8 +14,8 @@ export type ProductionReportCsvColumn =
   | "orderEstimatedPrintHours"
   | "orderEstimatedFilaments"
   | "ticketId"
-  | "quoteId"
-  | "quoteName"
+  | "productId"
+  | "productName"
   | "ticketEstimatedPrintHours"
   | "ticketEstimatedFilaments"
   | "stageId"
@@ -46,8 +46,8 @@ const csvColumns: ProductionReportCsvColumn[] = [
   "orderEstimatedPrintHours",
   "orderEstimatedFilaments",
   "ticketId",
-  "quoteId",
-  "quoteName",
+  "productId",
+  "productName",
   "ticketEstimatedPrintHours",
   "ticketEstimatedFilaments",
   "stageId",
@@ -107,8 +107,8 @@ export function buildProductionReportCsv(
       const ticketFields: CsvRow = {
         ...orderFields,
         ticketId: ticket.ticketId,
-        quoteId: ticket.quoteId,
-        quoteName: ticket.quoteName,
+        productId: ticket.productId,
+        productName: ticket.productName,
         ticketEstimatedPrintHours: ticket.estimatedPrintHours,
         ticketEstimatedFilaments: formatFilaments(ticket.filaments),
         ticketAgreedPrice: centsToDecimalString(ticket.agreedPrice),

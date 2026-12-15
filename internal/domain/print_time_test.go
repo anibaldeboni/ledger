@@ -73,37 +73,37 @@ func TestFormatPrintDuration(t *testing.T) {
 	}
 }
 
-func TestQuoteFormConvertsPrintTimes(t *testing.T) {
-	form := QuoteEditor{
+func TestProductFormConvertsPrintTimes(t *testing.T) {
+	form := ProductEditor{
 		Name:       "Teste",
 		PrinterID:  1,
 		TariffID:   2,
-		Filaments:  []QuoteEditorFilament{{FilamentID: 3, PrintTime: "1h57m", WeightG: 20}},
-		FixedCosts: []QuoteFixedCost{{CategoryID: 4, Value: 5}},
+		Filaments:  []ProductEditorFilament{{FilamentID: 3, PrintTime: "1h57m", WeightG: 20}},
+		FixedCosts: []ProductFixedCost{{CategoryID: 4, Value: 5}},
 	}
 
-	quote, err := QuoteFromEditor(form)
+	product, err := ProductFromEditor(form)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if math.Abs(quote.Filaments[0].PrintTimeHours-1.95) > 1e-12 {
-		t.Fatalf("print time = %.12f hours, want 1.95", quote.Filaments[0].PrintTimeHours)
+	if math.Abs(product.Filaments[0].PrintTimeHours-1.95) > 1e-12 {
+		t.Fatalf("print time = %.12f hours, want 1.95", product.Filaments[0].PrintTimeHours)
 	}
-	if quote.Filaments[0].WeightG != 20 || len(quote.FixedCosts) != 1 || quote.FixedCosts[0].Value != 5 {
-		t.Fatalf("other quote values were not preserved: %+v", quote)
+	if product.Filaments[0].WeightG != 20 || len(product.FixedCosts) != 1 || product.FixedCosts[0].Value != 5 {
+		t.Fatalf("other product values were not preserved: %+v", product)
 	}
 
-	got := QuoteEditorFromQuote(quote)
+	got := ProductEditorFromProduct(product)
 	if got.Filaments[0].PrintTime != "1h57m" {
 		t.Fatalf("formatted print time = %q, want 1h57m", got.Filaments[0].PrintTime)
 	}
 }
 
-func TestQuoteFromFormRejectsInvalidPrintTime(t *testing.T) {
-	_, err := QuoteFromEditor(QuoteEditor{
-		Filaments: []QuoteEditorFilament{{FilamentID: 1, PrintTime: "2m1h", WeightG: 10}},
+func TestProductFromFormRejectsInvalidPrintTime(t *testing.T) {
+	_, err := ProductFromEditor(ProductEditor{
+		Filaments: []ProductEditorFilament{{FilamentID: 1, PrintTime: "2m1h", WeightG: 10}},
 	})
 	if err == nil {
-		t.Fatal("QuoteFromForm accepted an invalid print duration")
+		t.Fatal("ProductFromForm accepted an invalid print duration")
 	}
 }

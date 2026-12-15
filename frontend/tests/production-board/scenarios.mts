@@ -33,8 +33,8 @@ function order(
     tickets: ticketColumns.map((columnId, index) => ({
       id: id * 100 + index,
       orderId: id,
-      quoteId: index + 1,
-      quoteName: `Quote ${index + 1}`,
+      productId: index + 1,
+      productName: `Product ${index + 1}`,
       columnId,
       agreedPrice: 10 * (index + 1),
       estimatedPrintHours: 1,
@@ -332,9 +332,9 @@ const laneText = await readFile(new URL("../../src/pages/ProductionLane.tsx", im
 const marqueeText = await readFile(new URL("../../src/components/marquee-text.tsx", import.meta.url), "utf8");
 const settingsText = await readFile(new URL("../../src/pages/ProductionSettings.tsx", import.meta.url), "utf8");
 const stageManagerText = await readFile(new URL("../../src/pages/ProductionStageManager.tsx", import.meta.url), "utf8");
-assert.match(boardText, /LedgerService\.ListQuoteOptions\(\)/, "the board loads lightweight quote references for the ticket picker");
-assert.doesNotMatch(boardText, /LedgerService\.ListQuotes\(\)/, "the board no longer loads full quote summaries with filaments");
-assert.match(laneText, /quotes: QuoteOption\[\]/, "the lane picker receives only quote ids and names");
+assert.match(boardText, /LedgerService\.ListProductOptions\(\)/, "the board loads lightweight product references for the ticket picker");
+assert.doesNotMatch(boardText, /LedgerService\.ListProducts\(\)/, "the board no longer loads full product summaries with filaments");
+assert.match(laneText, /products: ProductOption\[\]/, "the lane picker receives only product ids and names");
 assert.match(laneText, /getProductionOrderTotal\(order,\s*columns\)/, "each production lane derives its total from the frozen agreed prices and stages");
 assert.match(laneText, /t\("production\.orderTotal"\)/, "the order total has a localized visible label");
 assert.match(laneText, /brl\(orderTotal,\s*locale\)/, "the order total uses the app's currency formatter");
@@ -493,13 +493,13 @@ assert.match(
 );
 assert.match(
   ticketCardText,
-  /<CardTitle\b[^>]*className="min-w-0"[\s\S]*?<MarqueeText text=\{ticket\.quoteName\} \/>/,
-  "the long quote name clips inside the card title instead of growing the card",
+  /<CardTitle\b[^>]*className="min-w-0"[\s\S]*?<MarqueeText text=\{ticket\.productName\} \/>/,
+  "the long product name clips inside the card title instead of growing the card",
 );
 assert.match(
   ticketCardText,
-  /<CardAction>[\s\S]*?<Badge\b[\s\S]*?aria-label=\{t\("production\.quoteId", \{ id: ticket\.quoteId \}\)\}[\s\S]*?#\{ticket\.quoteId\}[\s\S]*?<\/CardAction>/,
-  "the quote id moves to a badge on the right of the title",
+  /<CardAction>[\s\S]*?<Badge\b[\s\S]*?aria-label=\{t\("production\.productId", \{ id: ticket\.productId \}\)\}[\s\S]*?#\{ticket\.productId\}[\s\S]*?<\/CardAction>/,
+  "the product id moves to a badge on the right of the title",
 );
 const stylesText = await readFile(new URL("../../src/styles.css", import.meta.url), "utf8");
 assert.match(

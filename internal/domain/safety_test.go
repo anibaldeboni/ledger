@@ -66,10 +66,10 @@ func TestEvaluateMarketplaceSaturatesGross(t *testing.T) {
 	}
 }
 
-func TestQuoteEditorClonesSlices(t *testing.T) {
-	editor := QuoteEditor{
-		Filaments:  []QuoteEditorFilament{{FilamentID: 1, PrintTime: "1h", WeightG: 10}},
-		FixedCosts: []QuoteFixedCost{{CategoryID: 1, Value: 500}},
+func TestProductEditorClonesSlices(t *testing.T) {
+	editor := ProductEditor{
+		Filaments:  []ProductEditorFilament{{FilamentID: 1, PrintTime: "1h", WeightG: 10}},
+		FixedCosts: []ProductFixedCost{{CategoryID: 1, Value: 500}},
 		Pricing: PricingSnapshot{
 			Marketplace: &MarketplaceSnapshot{
 				Fields:       []MarketplaceInputField{{Key: "k", Options: []string{"a", "b"}}},
@@ -78,7 +78,7 @@ func TestQuoteEditorClonesSlices(t *testing.T) {
 			},
 		},
 	}
-	quote, err := QuoteFromEditor(editor)
+	product, err := ProductFromEditor(editor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,17 +86,17 @@ func TestQuoteEditorClonesSlices(t *testing.T) {
 	editor.Pricing.Marketplace.Fields[0].Options[0] = "mutated"
 	editor.Pricing.Marketplace.Rules[0].Label = "mutated"
 	editor.Pricing.Marketplace.WeightTables[0].Rows[0].ID = 99
-	if quote.FixedCosts[0].Value != 500 ||
-		quote.Pricing.Marketplace.Fields[0].Options[0] != "a" ||
-		quote.Pricing.Marketplace.Rules[0].Label != "rule" ||
-		quote.Pricing.Marketplace.WeightTables[0].Rows[0].ID != 1 {
-		t.Fatalf("QuoteFromEditor shared slices with editor: %+v", quote)
+	if product.FixedCosts[0].Value != 500 ||
+		product.Pricing.Marketplace.Fields[0].Options[0] != "a" ||
+		product.Pricing.Marketplace.Rules[0].Label != "rule" ||
+		product.Pricing.Marketplace.WeightTables[0].Rows[0].ID != 1 {
+		t.Fatalf("ProductFromEditor shared slices with editor: %+v", product)
 	}
 
-	back := QuoteEditorFromQuote(quote)
-	quote.FixedCosts[0].Value = 777
-	quote.Pricing.Marketplace.Rules[0].Label = "changed"
+	back := ProductEditorFromProduct(product)
+	product.FixedCosts[0].Value = 777
+	product.Pricing.Marketplace.Rules[0].Label = "changed"
 	if back.FixedCosts[0].Value != 500 || back.Pricing.Marketplace.Rules[0].Label != "rule" {
-		t.Fatalf("QuoteEditorFromQuote shared slices with quote: %+v", back)
+		t.Fatalf("ProductEditorFromProduct shared slices with product: %+v", back)
 	}
 }

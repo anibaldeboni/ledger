@@ -179,7 +179,7 @@ func TestSeedRulesProduceDocumentedSteps(t *testing.T) {
 	}
 }
 
-func TestQuoteFreezesMarketplaceSnapshot(t *testing.T) {
+func TestProductFreezesMarketplaceSnapshot(t *testing.T) {
 	s := newTestStore(t)
 	printer := domainPrinter()
 	if err := s.SavePrinter(&printer); err != nil {
@@ -212,13 +212,13 @@ func TestQuoteFreezesMarketplaceSnapshot(t *testing.T) {
 		Inputs: domain.MarketplaceInputs{Quantity: 1},
 		Fields: version.Inputs, Rules: version.Rules, WeightTables: version.WeightTables,
 	}
-	quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-	quote.MarginPercent = 2000
-	quote.Pricing.Marketplace = &snapshot
-	if err := s.SaveQuote(&quote); err != nil {
+	product := domainProduct(printer.ID, tariff.ID, filament.ID, category.ID)
+	product.MarginPercent = 2000
+	product.Pricing.Marketplace = &snapshot
+	if err := s.SaveProduct(&product); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.GetQuote(quote.ID)
+	got, err := s.GetProduct(product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,6 +229,6 @@ func TestQuoteFreezesMarketplaceSnapshot(t *testing.T) {
 		t.Fatalf("marketplace snapshot did not round-trip: %+v", got.Pricing.Marketplace)
 	}
 	if got.FinalPrice <= 0 {
-		t.Fatalf("marketplace quote final price = %v, want > 0", got.FinalPrice)
+		t.Fatalf("marketplace product final price = %v, want > 0", got.FinalPrice)
 	}
 }

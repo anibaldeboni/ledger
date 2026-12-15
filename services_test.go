@@ -9,7 +9,7 @@ import (
 	"ledger/internal/store"
 )
 
-func newTestQuoteService(t *testing.T) *LedgerService {
+func newTestProductService(t *testing.T) *LedgerService {
 	t.Helper()
 	s, err := store.Open(filepath.Join(t.TempDir(), "ledger.db"))
 	if err != nil {
@@ -23,7 +23,7 @@ func newTestQuoteService(t *testing.T) *LedgerService {
 	return &LedgerService{store: s}
 }
 
-func seedQuoteService(t *testing.T, service *LedgerService) (domain.Printer, domain.Tariff, domain.Filament) {
+func seedProductService(t *testing.T, service *LedgerService) (domain.Printer, domain.Tariff, domain.Filament) {
 	t.Helper()
 	printer := domain.Printer{Name: "Test printer", PurchasePrice: 10000, ResalePrice: 10000, LifespanHours: 1000, PowerWatts: 1000}
 	if err := service.store.SavePrinter(&printer); err != nil {
@@ -40,18 +40,18 @@ func seedQuoteService(t *testing.T, service *LedgerService) (domain.Printer, dom
 	return printer, tariff, filament
 }
 
-func TestQuoteServiceConvertsDurationAtBoundary(t *testing.T) {
-	service := newTestQuoteService(t)
-	printer, tariff, filament := seedQuoteService(t, service)
-	form := domain.QuoteEditor{
+func TestProductServiceConvertsDurationAtBoundary(t *testing.T) {
+	service := newTestProductService(t)
+	printer, tariff, filament := seedProductService(t, service)
+	form := domain.ProductEditor{
 		Name:       "Duration test",
 		PrinterID:  printer.ID,
 		TariffID:   tariff.ID,
-		Filaments:  []domain.QuoteEditorFilament{{FilamentID: filament.ID, PrintTime: "1h57m", WeightG: 1}},
-		FixedCosts: []domain.QuoteFixedCost{},
+		Filaments:  []domain.ProductEditorFilament{{FilamentID: filament.ID, PrintTime: "1h57m", WeightG: 1}},
+		FixedCosts: []domain.ProductFixedCost{},
 	}
 
-	costs, err := service.CalculateQuote(form)
+	costs, err := service.CalculateProduct(form)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,15 +59,15 @@ func TestQuoteServiceConvertsDurationAtBoundary(t *testing.T) {
 		t.Fatalf("energy cost = %v, want 1.95", costs.Energy)
 	}
 
-	saved, err := service.SaveQuote(form)
+	saved, err := service.SaveProduct(form)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if saved.ID == 0 || saved.Filaments[0].PrintTime != "1h57m" {
-		t.Fatalf("SaveQuote returned unexpected form: %+v", saved)
+		t.Fatalf("SaveProduct returned unexpected form: %+v", saved)
 	}
 
-	stored, err := service.store.GetQuote(saved.ID)
+	stored, err := service.store.GetProduct(saved.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,36 +75,36 @@ func TestQuoteServiceConvertsDurationAtBoundary(t *testing.T) {
 		t.Fatalf("stored print time = %.12f hours, want 1.95", stored.Filaments[0].PrintTimeHours)
 	}
 
-	loaded, err := service.GetQuote(saved.ID)
+	loaded, err := service.GetProduct(saved.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if loaded.Filaments[0].PrintTime != "1h57m" {
-		t.Fatalf("GetQuote returned print time %q, want 1h57m", loaded.Filaments[0].PrintTime)
+		t.Fatalf("GetProduct returned print time %q, want 1h57m", loaded.Filaments[0].PrintTime)
 	}
 }
 
-func TestQuoteServiceRejectsInvalidDurationBeforeSaving(t *testing.T) {
-	service := newTestQuoteService(t)
-	_, err := service.SaveQuote(domain.QuoteEditor{
-		Filaments: []domain.QuoteEditorFilament{{FilamentID: 1, PrintTime: "2m1h", WeightG: 10}},
+func TestProductServiceRejectsInvalidDurationBeforeSaving(t *testing.T) {
+	service := newTestProductService(t)
+	_, err := service.SaveProduct(domain.ProductEditor{
+		Filaments: []domain.ProductEditorFilament{{FilamentID: 1, PrintTime: "2m1h", WeightG: 10}},
 	})
 	if err == nil {
-		t.Fatal("SaveQuote accepted an invalid print duration")
+		t.Fatal("SaveProduct accepted an invalid print duration")
 	}
 
-	quotes, err := service.store.ListQuotes()
+	products, err := service.store.ListProducts()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(quotes) != 0 {
-		t.Fatalf("invalid duration persisted %d quote(s)", len(quotes))
+	if len(products) != 0 {
+		t.Fatalf("invalid duration persisted %d product(s)", len(products))
 	}
 }
 
-func TestReverseQuoteService(t *testing.T) {
-	service := newTestQuoteService(t)
-	printer, tariff, filament := seedQuoteService(t, service)
+func TestReverseProductService(t *testing.T) {
+	service := newTestProductService(t)
+	printer, tariff, filament := seedProductService(t, service)
 
 	marketplaces, err := service.ListMarketplaces()
 	if err != nil {
@@ -125,13 +125,13 @@ func TestReverseQuoteService(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	form := domain.QuoteEditor{
+	form := domain.ProductEditor{
 		Name:          "Reverse service",
 		PrinterID:     printer.ID,
 		TariffID:      tariff.ID,
 		MarginPercent: 2500,
-		Filaments:     []domain.QuoteEditorFilament{{FilamentID: filament.ID, PrintTime: "1h", WeightG: 10}},
-		FixedCosts:    []domain.QuoteFixedCost{},
+		Filaments:     []domain.ProductEditorFilament{{FilamentID: filament.ID, PrintTime: "1h", WeightG: 10}},
+		FixedCosts:    []domain.ProductFixedCost{},
 		Pricing: domain.PricingSnapshot{
 			TaxesEnabled:         true,
 			Regime:               domain.RegimeMEI,
@@ -140,17 +140,17 @@ func TestReverseQuoteService(t *testing.T) {
 			Marketplace:          &snapshot,
 		},
 	}
-	saved, err := service.SaveQuote(form)
+	saved, err := service.SaveProduct(form)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	result, err := service.ReverseQuote(saved.ID, saved.FinalPrice)
+	result, err := service.ReverseProduct(saved.ID, saved.FinalPrice)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Reversing at the saved price must reconstruct the same cent-rounded
-	// margin and profit the quote was saved with.
+	// margin and profit the product was saved with.
 	wantProfit := domain.ApplyBP(saved.FinalPrice, saved.MarginPercent)
 	if result.Profit != wantProfit {
 		t.Fatalf("reverse profit = %v, want %v (margin %v on price %v)",

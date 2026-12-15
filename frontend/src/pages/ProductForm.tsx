@@ -14,7 +14,7 @@ import {
   type MarketplaceInputs,
   type PricingSnapshot,
   type Printer,
-  type QuoteEditor,
+  type ProductEditor,
   type Tariff,
 } from "../../bindings/ledger/internal/domain/models";
 import { ColorSwatch } from "../components/color-swatch";
@@ -75,7 +75,7 @@ import { brl, parseNum, pct } from "../lib/format";
 import type { BasisPoints, Cents } from "../lib/money";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
 import { isValidPrintDuration } from "../lib/print-time";
-import { fixedCostValue } from "../lib/quote-fixed-cost";
+import { fixedCostValue } from "../lib/product-fixed-cost";
 import { ArrowLeft, Calculator, ChevronDown, CircleAlert, Plus, Trash2 } from "lucide-react";
 
 /** Um "plate": filamento + tempo + peso. */
@@ -96,7 +96,7 @@ function CostBreakdown({ result, locale }: { result: Costs | null; locale: strin
   if (!result) {
     return (
       <p className="text-sm text-muted-foreground">
-        {t("quoteForm.summary.pending")}
+        {t("productForm.summary.pending")}
       </p>
     );
   }
@@ -106,7 +106,7 @@ function CostBreakdown({ result, locale }: { result: Costs | null; locale: strin
     return (
       <p className="text-sm text-muted-foreground">
         {selected.error === DENOMINATOR_PT
-          ? t("quoteForm.result.denominatorError")
+          ? t("productForm.result.denominatorError")
           : selected.error}
       </p>
     );
@@ -116,20 +116,20 @@ function CostBreakdown({ result, locale }: { result: Costs | null; locale: strin
   const estimatedTaxes = selected.taxes + result.meiDas;
   const feeItems = selected.feeItems ?? [];
   const rows: { label: string; value: number; strong?: boolean }[] = [
-    { label: t("quoteForm.result.filament"), value: result.filament },
-    { label: t("quoteForm.result.energy"), value: result.energy },
-    { label: t("quoteForm.result.amortization"), value: result.amortization },
-    { label: t("quoteForm.result.maintenance"), value: result.maintenance },
-    { label: t("quoteForm.result.extras"), value: result.extras },
-    { label: t("quoteForm.result.failure"), value: result.failure },
+    { label: t("productForm.result.filament"), value: result.filament },
+    { label: t("productForm.result.energy"), value: result.energy },
+    { label: t("productForm.result.amortization"), value: result.amortization },
+    { label: t("productForm.result.maintenance"), value: result.maintenance },
+    { label: t("productForm.result.extras"), value: result.extras },
+    { label: t("productForm.result.failure"), value: result.failure },
   ];
   if (result.meiDas > 0) {
-    rows.push({ label: t("quoteForm.result.meiDas"), value: result.meiDas });
+    rows.push({ label: t("productForm.result.meiDas"), value: result.meiDas });
   }
-  rows.push({ label: t("quoteForm.result.productionCost"), value: result.productionCost, strong: true });
+  rows.push({ label: t("productForm.result.productionCost"), value: result.productionCost, strong: true });
   if (result.credit > 0) {
-    rows.push({ label: t("quoteForm.result.credit"), value: -result.credit });
-    rows.push({ label: t("quoteForm.result.netProductionCost"), value: result.netProductionCost, strong: true });
+    rows.push({ label: t("productForm.result.credit"), value: -result.credit });
+    rows.push({ label: t("productForm.result.netProductionCost"), value: result.netProductionCost, strong: true });
   }
   if (feeItems.length > 0) {
     rows.push(...feeItems.map((item) => ({
@@ -137,54 +137,54 @@ function CostBreakdown({ result, locale }: { result: Costs | null; locale: strin
       value: item.amountCents,
     })));
   } else {
-    rows.push({ label: t("quoteForm.result.commission"), value: selected.commission });
-    rows.push({ label: t("quoteForm.result.fixedFee"), value: selected.fixedFee });
+    rows.push({ label: t("productForm.result.commission"), value: selected.commission });
+    rows.push({ label: t("productForm.result.fixedFee"), value: selected.fixedFee });
     if (selected.freight > 0) {
-      rows.push({ label: t("quoteForm.result.freight"), value: selected.freight });
+      rows.push({ label: t("productForm.result.freight"), value: selected.freight });
     }
   }
   if (selected.das > 0) {
-    rows.push({ label: t("quoteForm.result.das"), value: selected.das });
+    rows.push({ label: t("productForm.result.das"), value: selected.das });
   }
   if (selected.cbs > 0) {
-    rows.push({ label: t("quoteForm.result.cbs"), value: selected.cbs });
+    rows.push({ label: t("productForm.result.cbs"), value: selected.cbs });
   }
   if (selected.ibs > 0) {
-    rows.push({ label: t("quoteForm.result.ibs"), value: selected.ibs });
+    rows.push({ label: t("productForm.result.ibs"), value: selected.ibs });
   }
-  rows.push({ label: t("quoteForm.result.profit"), value: selected.profit });
+  rows.push({ label: t("productForm.result.profit"), value: selected.profit });
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-baseline justify-between gap-4">
-        <span className="text-sm font-medium">{t("quoteForm.result.finalPrice")}</span>
+        <span className="text-sm font-medium">{t("productForm.result.finalPrice")}</span>
         <span className="text-2xl font-semibold tabular-nums text-cta">
           {brl(selected.finalPrice, locale)}
         </span>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <p className="text-xs text-muted-foreground">{t("quoteForm.summary.netProfit")}</p>
+          <p className="text-xs text-muted-foreground">{t("productForm.summary.netProfit")}</p>
           <p className="text-base font-semibold tabular-nums">{brl(selected.profit, locale)}</p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground">{t("quoteForm.summary.realMargin")}</p>
+          <p className="text-xs text-muted-foreground">{t("productForm.summary.realMargin")}</p>
           <p className="text-base font-semibold tabular-nums">
             {pct(selected.realMarginPercent, locale)}
           </p>
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        {t("quoteForm.summary.estimatedTaxes")}: {brl(estimatedTaxes, locale)}
+        {t("productForm.summary.estimatedTaxes")}: {brl(estimatedTaxes, locale)}
       </p>
       <p className="text-sm text-muted-foreground">
-        {t("quoteForm.result.channel", { name: channelName })}
+        {t("productForm.result.channel", { name: channelName })}
       </p>
 
       {selected.fixedFeeWarning ? (
         <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-sm">
           <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <p>{t("quoteForm.result.fixedFeeWarning")}</p>
+          <p>{t("productForm.result.fixedFeeWarning")}</p>
         </div>
       ) : null}
 
@@ -207,7 +207,7 @@ function CostBreakdown({ result, locale }: { result: Costs | null; locale: strin
             size="lg"
             className="w-full justify-between [&[data-state=open]_svg]:rotate-180"
           >
-            {t("quoteForm.summary.breakdown")}
+            {t("productForm.summary.breakdown")}
             <ChevronDown aria-hidden="true" className="transition-transform" />
           </Button>
         </CollapsibleTrigger>
@@ -233,11 +233,11 @@ function CostBreakdown({ result, locale }: { result: Costs | null; locale: strin
   );
 }
 
-export default function QuoteForm({
-  quoteId,
+export default function ProductForm({
+  productId,
   onBack,
 }: {
-  quoteId?: number;
+  productId?: number;
   onBack: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -256,8 +256,8 @@ export default function QuoteForm({
     [],
   );
   const editing = useAsync(
-    () => (quoteId ? LedgerService.GetQuote(quoteId) : Promise.resolve(null)),
-    [quoteId],
+    () => (productId ? LedgerService.GetProduct(productId) : Promise.resolve(null)),
+    [productId],
   );
   const [actionError, setActionError, clearError] = useActionError();
   const [calcError, setCalcError, clearCalcError] = useActionError();
@@ -278,7 +278,7 @@ export default function QuoteForm({
   const [newCat, setNewCat] = useState({ name: "", value: 0 as Cents });
   const [newCatOpen, setNewCatOpen] = useState(false);
 
-  // Pré-preenche a partir do orçamento carregado (edição).
+  // Pré-preenche a partir do produto carregado (edição).
   useEffect(() => {
     const q = editing.data;
     if (!q) return;
@@ -309,16 +309,16 @@ export default function QuoteForm({
 
   }, [editing.data]);
 
-  // Orçamento novo: parte do perfil fiscal global.
+  // Produto novo: parte do perfil fiscal global.
   useEffect(() => {
-    if (quoteId !== undefined || pricing !== null || !lists.data) return;
+    if (productId !== undefined || pricing !== null || !lists.data) return;
     const profile = lists.data[4];
     if (!profile) return;
     const initial = defaultPricing(profile, lists.data[5] ?? []);
     setPricing(initial);
     setFailure(initial.failureRate);
 
-  }, [quoteId, pricing, lists.data]);
+  }, [productId, pricing, lists.data]);
 
   const printers = lists.data?.[0] ?? [];
   const tariffs = lists.data?.[1] ?? [];
@@ -359,8 +359,8 @@ export default function QuoteForm({
     calcError === null;
 
   // Cálculo só é possível com insumos válidos; margem negativa é permitida em
-  // orçamentos já salvos (preço ajustado com prejuízo), nunca em um novo.
-  const canCalculate = margin < 10000 && (margin > 0 || quoteId !== undefined);
+  // produtos já salvos (preço ajustado com prejuízo), nunca em um novo.
+  const canCalculate = margin < 10000 && (margin > 0 || productId !== undefined);
   const calcReady =
     pricingReady && printerId > 0 && tariffId > 0 && platesValid && failureValid && canCalculate;
 
@@ -403,7 +403,7 @@ export default function QuoteForm({
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          const costs = await LedgerService.CalculateQuote(buildQuote());
+          const costs = await LedgerService.CalculateProduct(buildProduct());
           if (cancelled) return;
           setResult(costs);
           if (costs.selected.error) {
@@ -534,10 +534,10 @@ export default function QuoteForm({
 
   }
 
-  function buildQuote(): QuoteEditor {
+  function buildProduct(): ProductEditor {
     const currentPricing = pricing ?? emptyPricing();
     return {
-      id: quoteId ?? 0,
+      id: productId ?? 0,
       name: name.trim(),
       printerId,
       tariffId,
@@ -565,7 +565,7 @@ export default function QuoteForm({
     await runExclusive(async () => {
       clearError();
       try {
-        await LedgerService.SaveQuote(buildQuote());
+        await LedgerService.SaveProduct(buildProduct());
         onBack();
       } catch (e) {
         setActionError(e);
@@ -618,14 +618,14 @@ export default function QuoteForm({
         .map((f) => [f.id, { id: f.id, name: f.name, color: f.color }]),
     ).values(),
   );
-  const saveLabel = quoteId
-    ? t("quoteForm.saveChanges")
-    : t("quoteForm.saveQuote");
+  const saveLabel = productId
+    ? t("productForm.saveChanges")
+    : t("productForm.saveProduct");
   const hint =
     name.trim() === ""
-      ? t("quoteForm.needName")
+      ? t("productForm.needName")
       : !valid
-        ? t("quoteForm.requiredFields")
+        ? t("productForm.requiredFields")
         : null;
   const finalPrice = result && !result.selected.error ? result.selected.finalPrice : null;
 
@@ -640,9 +640,9 @@ export default function QuoteForm({
     if (field.type === "select") {
       return (
         <Field key={field.key}>
-          <FieldLabel htmlFor={`quote-marketplace-${field.key}`}>{field.label}</FieldLabel>
+          <FieldLabel htmlFor={`product-marketplace-${field.key}`}>{field.label}</FieldLabel>
           <NativeSelect
-            id={`quote-marketplace-${field.key}`}
+            id={`product-marketplace-${field.key}`}
             value={String(value)}
             onChange={(event) => updateMarketplaceInput(field.key, event.target.value)}
           >
@@ -656,10 +656,10 @@ export default function QuoteForm({
     if (field.type === "bool") {
       return (
         <Field key={field.key}>
-          <FieldLabel htmlFor={`quote-marketplace-${field.key}`}>{field.label}</FieldLabel>
+          <FieldLabel htmlFor={`product-marketplace-${field.key}`}>{field.label}</FieldLabel>
           <div className="flex h-9 items-center">
             <Switch
-              id={`quote-marketplace-${field.key}`}
+              id={`product-marketplace-${field.key}`}
               checked={Boolean(value)}
               onCheckedChange={(checked) => updateMarketplaceInput(field.key, checked)}
             />
@@ -670,9 +670,9 @@ export default function QuoteForm({
     if (field.type === "decimal") {
       return (
         <Field key={field.key}>
-          <FieldLabel htmlFor={`quote-marketplace-${field.key}`}>{field.label}</FieldLabel>
+          <FieldLabel htmlFor={`product-marketplace-${field.key}`}>{field.label}</FieldLabel>
           <CurrencyInput
-            id={`quote-marketplace-${field.key}`}
+            id={`product-marketplace-${field.key}`}
             value={typeof value === "number" ? value : 0}
             onValueChange={(next) => updateMarketplaceInput(field.key, next)}
           />
@@ -681,9 +681,9 @@ export default function QuoteForm({
     }
     return (
       <Field key={field.key}>
-        <FieldLabel htmlFor={`quote-marketplace-${field.key}`}>{field.label}</FieldLabel>
+        <FieldLabel htmlFor={`product-marketplace-${field.key}`}>{field.label}</FieldLabel>
         <Input
-          id={`quote-marketplace-${field.key}`}
+          id={`product-marketplace-${field.key}`}
           inputMode={field.type === "int" ? "numeric" : "text"}
           value={String(value)}
           onChange={(event) => {
@@ -715,16 +715,16 @@ export default function QuoteForm({
           onClick={onBack}
         >
           <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-          {t("quotes.back")}
+          {t("products.back")}
         </Button>
         <PageHeader
           title={
             <span className="flex items-center gap-2.5">
               <Calculator aria-hidden="true" className="size-6 text-muted-foreground" />
-              {quoteId ? t("quoteForm.title.edit") : t("quoteForm.title.new")}
+              {productId ? t("productForm.title.edit") : t("productForm.title.new")}
             </span>
           }
-          description={t("quoteForm.description")}
+          description={t("productForm.description")}
         />
       </PageSection>
 
@@ -734,7 +734,7 @@ export default function QuoteForm({
       {calcError ? (
         <ErrorBanner>
           {calcError === DENOMINATOR_PT
-            ? t("quoteForm.result.denominatorError")
+            ? t("productForm.result.denominatorError")
             : calcError}
         </ErrorBanner>
       ) : null}
@@ -743,27 +743,27 @@ export default function QuoteForm({
         <div className="flex min-w-0 flex-col gap-5">
           <Card>
             <CardHeader>
-              <CardTitle>{t("quoteForm.sections.setup")}</CardTitle>
+              <CardTitle>{t("productForm.sections.setup")}</CardTitle>
             </CardHeader>
             <CardContent>
               <FieldGroup className="grid gap-4 md:grid-cols-2">
                 <Field className="md:col-span-2">
-                  <FieldLabel htmlFor="quote-name">
-                    {t("quoteForm.fields.quoteName")}
+                  <FieldLabel htmlFor="product-name">
+                    {t("productForm.fields.productName")}
                   </FieldLabel>
                   <Input
-                    id="quote-name"
+                    id="product-name"
                     value={name}
-                    placeholder={t("quoteForm.placeholders.quoteName")}
+                    placeholder={t("productForm.placeholders.productName")}
                     onChange={(e) => setName(e.target.value)}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="quote-printer">
-                    {t("quoteForm.fields.printer")}
+                  <FieldLabel htmlFor="product-printer">
+                    {t("productForm.fields.printer")}
                   </FieldLabel>
                   <NativeSelect
-                    id="quote-printer"
+                    id="product-printer"
                     value={printerId}
                     onChange={(e) => setPrinterId(Number(e.target.value))}
                   >
@@ -776,11 +776,11 @@ export default function QuoteForm({
                   </NativeSelect>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="quote-tariff">
-                    {t("quoteForm.fields.tariff")}
+                  <FieldLabel htmlFor="product-tariff">
+                    {t("productForm.fields.tariff")}
                   </FieldLabel>
                   <NativeSelect
-                    id="quote-tariff"
+                    id="product-tariff"
                     value={tariffId}
                     onChange={(e) => setTariffId(Number(e.target.value))}
                   >
@@ -798,17 +798,17 @@ export default function QuoteForm({
 
           <Card>
             <CardHeader>
-              <CardTitle>{t("quoteForm.sections.tax")}</CardTitle>
+              <CardTitle>{t("productForm.sections.tax")}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm font-medium">{t("quoteForm.fields.taxes")}</p>
-                  <p className="text-sm text-muted-foreground">{t("quoteForm.tax.taxesHint")}</p>
+                  <p className="text-sm font-medium">{t("productForm.fields.taxes")}</p>
+                  <p className="text-sm text-muted-foreground">{t("productForm.tax.taxesHint")}</p>
                 </div>
                 <Switch
-                  id="quote-taxes"
-                  aria-label={t("quoteForm.fields.taxes")}
+                  id="product-taxes"
+                  aria-label={t("productForm.fields.taxes")}
                   checked={taxesOn}
                   disabled={!pricing}
                   onCheckedChange={changeTaxes}
@@ -819,28 +819,28 @@ export default function QuoteForm({
                 <div className="flex flex-col gap-1 rounded-lg bg-muted/40 p-3 text-sm">
                   <p className="flex items-start gap-2">
                     <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                    {t("quoteForm.tax.missing", { fields: missingText })}
+                    {t("productForm.tax.missing", { fields: missingText })}
                   </p>
-                  <p className="text-muted-foreground">{t("quoteForm.tax.missingHint")}</p>
+                  <p className="text-muted-foreground">{t("productForm.tax.missingHint")}</p>
                 </div>
               ) : null}
 
               <p className="text-sm text-muted-foreground">
-                {t("quoteForm.tax.regime")}:{" "}
+                {t("productForm.tax.regime")}:{" "}
                 <span className="font-medium text-foreground">{regimeLabel}</span>
-                {pricing && hybridActive(pricing) ? ` · ${t("quoteForm.tax.hybrid")}` : ""}
+                {pricing && hybridActive(pricing) ? ` · ${t("productForm.tax.hybrid")}` : ""}
               </p>
 
               <FieldGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <Field>
-                  <FieldLabel htmlFor="quote-marketplace">{t("quoteForm.fields.marketplace")}</FieldLabel>
+                  <FieldLabel htmlFor="product-marketplace">{t("productForm.fields.marketplace")}</FieldLabel>
                   <NativeSelect
-                    id="quote-marketplace"
+                    id="product-marketplace"
                     value={marketplaceId}
                     disabled={!pricing}
                     onChange={(e) => void selectMarketplace(Number(e.target.value))}
                   >
-                    <option value={0}>{t("quoteForm.marketplaceNone")}</option>
+                    <option value={0}>{t("productForm.marketplaceNone")}</option>
                     {marketplaces.map((item) => {
                       const active = item.versions?.find((version) => version.active);
                       return (
@@ -856,9 +856,9 @@ export default function QuoteForm({
 
                 {pricing?.regime === TaxRegime.RegimeSimples && !pricing.hybridEnabled ? (
                   <Field>
-                    <FieldLabel htmlFor="quote-rate">{t("quoteForm.fields.rate")}</FieldLabel>
+                    <FieldLabel htmlFor="product-rate">{t("productForm.fields.rate")}</FieldLabel>
                     <NativeSelect
-                      id="quote-rate"
+                      id="product-rate"
                       value={pricing?.fiscalRateId ?? 0}
                       disabled={!pricing}
                       onChange={(e) => changeRate(Number(e.target.value))}
@@ -875,9 +875,9 @@ export default function QuoteForm({
 
 
                 <Field data-invalid={!failureValid || undefined}>
-                  <FieldLabel htmlFor="quote-failure">{t("quoteForm.fields.failure")}</FieldLabel>
+                  <FieldLabel htmlFor="product-failure">{t("productForm.fields.failure")}</FieldLabel>
                   <PercentInput
-                    id="quote-failure"
+                    id="product-failure"
                     aria-invalid={!failureValid || undefined}
                     value={failure}
                     onValueChange={changeFailure}
@@ -894,75 +894,75 @@ export default function QuoteForm({
                     size="lg"
                     className="w-full justify-between [&[data-state=open]_svg]:rotate-180 sm:w-auto"
                   >
-                    {t("quoteForm.tax.advanced")}
+                    {t("productForm.tax.advanced")}
                     <ChevronDown aria-hidden="true" className="transition-transform" />
                   </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <FieldGroup className="mt-4 grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
                     <Field>
-                      <FieldLabel htmlFor="quote-ncm">{t("quoteForm.fields.ncm")}</FieldLabel>
+                      <FieldLabel htmlFor="product-ncm">{t("productForm.fields.ncm")}</FieldLabel>
                       <Input
-                        id="quote-ncm"
+                        id="product-ncm"
                         value={pricing?.ncm ?? ""}
                         onChange={(e) => changeNCM(e.target.value)}
                         placeholder="3926.90.90"
                       />
                     </Field>
                     <Field>
-                      <FieldLabel htmlFor="quote-ncm-reduction">
-                        {t("quoteForm.fields.ncmReduction")}
+                      <FieldLabel htmlFor="product-ncm-reduction">
+                        {t("productForm.fields.ncmReduction")}
                       </FieldLabel>
                       <NativeSelect
-                        id="quote-ncm-reduction"
+                        id="product-ncm-reduction"
                         value={pricing?.ncmReduction ?? NCMReduction.NCMStandard}
                         onChange={(e) => changeNCMReduction(e.target.value as NCMReduction)}
                       >
                         <option value={NCMReduction.NCMStandard}>
-                          {t("quoteForm.options.ncmStandard")}
+                          {t("productForm.options.ncmStandard")}
                         </option>
                         <option value={NCMReduction.NCMReduced60}>
-                          {t("quoteForm.options.ncmReduced60")}
+                          {t("productForm.options.ncmReduced60")}
                         </option>
                         <option value={NCMReduction.NCMExempt}>
-                          {t("quoteForm.options.ncmExempt")}
+                          {t("productForm.options.ncmExempt")}
                         </option>
                       </NativeSelect>
-                      <p className="text-sm text-muted-foreground">{t("quoteForm.tax.ncmHint")}</p>
+                      <p className="text-sm text-muted-foreground">{t("productForm.tax.ncmHint")}</p>
                     </Field>
                   </FieldGroup>
 
                   <div className="mt-4 grid gap-2 rounded-lg bg-muted/30 p-3 text-sm sm:grid-cols-2">
                     <p>
-                      {t("quoteForm.tax.meiDas")}: {brl(pricing?.dasMonthlyMei ?? 0, locale)}
+                      {t("productForm.tax.meiDas")}: {brl(pricing?.dasMonthlyMei ?? 0, locale)}
                     </p>
                     <p>
-                      {t("quoteForm.tax.hours")}:{" "}
+                      {t("productForm.tax.hours")}:{" "}
                       {(pricing?.productiveHoursMonth ?? 0).toLocaleString(locale)}
                     </p>
                     <p>
-                      {t("quoteForm.tax.rateLabel")}:{" "}
+                      {t("productForm.tax.rateLabel")}:{" "}
                       {pricing && pricing.fiscalRate > 0 ? pct(pricing.fiscalRate, locale) : "—"}
                     </p>
                     <p>
-                      {t("quoteForm.tax.cbs")}: {pct(pricing?.cbsRate ?? 0, locale)}
+                      {t("productForm.tax.cbs")}: {pct(pricing?.cbsRate ?? 0, locale)}
                     </p>
                     <p>
-                      {t("quoteForm.tax.ibs")}: {pct(pricing?.ibsRate ?? 0, locale)}
+                      {t("productForm.tax.ibs")}: {pct(pricing?.ibsRate ?? 0, locale)}
                     </p>
                     <p>
-                      {t("quoteForm.tax.reducedDas")}: {pct(pricing?.reducedDasRate ?? 0, locale)}
+                      {t("productForm.tax.reducedDas")}: {pct(pricing?.reducedDasRate ?? 0, locale)}
                     </p>
                     <p>
-                      {t("quoteForm.tax.credit")}: {pct(pricing?.inputCreditPercent ?? 0, locale)}
+                      {t("productForm.tax.credit")}: {pct(pricing?.inputCreditPercent ?? 0, locale)}
                     </p>
                   </div>
 
-                  {quoteId ? (
+                  {productId ? (
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-sm text-muted-foreground">{t("quoteForm.tax.snapshot")}</p>
+                      <p className="text-sm text-muted-foreground">{t("productForm.tax.snapshot")}</p>
                       <Button type="button" variant="outline" size="lg" onClick={refreshPricing}>
-                        {t("quoteForm.tax.refresh")}
+                        {t("productForm.tax.refresh")}
                       </Button>
                     </div>
                   ) : null}
@@ -973,16 +973,16 @@ export default function QuoteForm({
 
           <Card>
             <CardHeader>
-              <CardTitle>{t("quoteForm.sections.filaments")}</CardTitle>
+              <CardTitle>{t("productForm.sections.filaments")}</CardTitle>
             </CardHeader>
             <CardContent>
               <TableSurface className="overflow-hidden">
                 <Table className="min-w-[44rem]">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{t("quoteForm.fields.filament")}</TableHead>
-                      <TableHead className="w-32">{t("quoteForm.fields.duration")}</TableHead>
-                      <TableHead className="w-32">{t("quoteForm.fields.weight")}</TableHead>
+                      <TableHead>{t("productForm.fields.filament")}</TableHead>
+                      <TableHead className="w-32">{t("productForm.fields.duration")}</TableHead>
+                      <TableHead className="w-32">{t("productForm.fields.weight")}</TableHead>
                       <TableHead className="w-14" />
                     </TableRow>
                   </TableHeader>
@@ -1001,8 +1001,8 @@ export default function QuoteForm({
                             <div className="flex min-w-0 items-center gap-2">
                               <ColorSwatch color={fil?.color} />
                               <NativeSelect
-                                id={`quote-filament-${i}`}
-                                aria-label={`${t("quoteForm.fields.filament")} ${i + 1}`}
+                                id={`product-filament-${i}`}
+                                aria-label={`${t("productForm.fields.filament")} ${i + 1}`}
                                 aria-invalid={rowTouched && p.filamentId === 0}
                                 value={p.filamentId}
                                 onChange={(e) =>
@@ -1019,7 +1019,7 @@ export default function QuoteForm({
                                 }
                               >
                                 <option value={0}>
-                                  {t("quoteForm.options.chooseFilament")}
+                                  {t("productForm.options.chooseFilament")}
                                 </option>
                                 {filaments.map((f: Filament) => (
                                   <option key={f.id} value={f.id}>
@@ -1035,8 +1035,8 @@ export default function QuoteForm({
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Input
-                                  id={`quote-duration-${i}`}
-                                  aria-label={`${t("quoteForm.fields.duration")} ${i + 1}`}
+                                  id={`product-duration-${i}`}
+                                  aria-label={`${t("productForm.fields.duration")} ${i + 1}`}
                                   aria-invalid={invalidTime}
                                   value={p.time}
                                   placeholder="1h57m"
@@ -1052,14 +1052,14 @@ export default function QuoteForm({
                                   }
                                 />
                               </TooltipTrigger>
-                              <TooltipContent>{t("quoteForm.printTimeHint")}</TooltipContent>
+                              <TooltipContent>{t("productForm.printTimeHint")}</TooltipContent>
                             </Tooltip>
                           </TableCell>
                           <TableCell>
                             <Input
-                              id={`quote-weight-${i}`}
+                              id={`product-weight-${i}`}
                               inputMode="decimal"
-                              aria-label={`${t("quoteForm.fields.weight")} ${i + 1}`}
+                              aria-label={`${t("productForm.fields.weight")} ${i + 1}`}
                               aria-invalid={invalidWeight}
                               value={p.weight}
                               placeholder="35"
@@ -1080,7 +1080,7 @@ export default function QuoteForm({
                                 type="button"
                                 variant="destructive"
                                 size="icon-lg"
-                                label={`${t("quoteForm.removeFilament")} ${i + 1}`}
+                                label={`${t("productForm.removeFilament")} ${i + 1}`}
                                 onClick={() =>
                                   setPlates((ps) => ps.filter((_, j) => j !== i))
                                 }
@@ -1104,7 +1104,7 @@ export default function QuoteForm({
                           }
                         >
                           <Plus data-icon="inline-start" aria-hidden="true" />
-                          {t("quoteForm.addFilament")}
+                          {t("productForm.addFilament")}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -1113,7 +1113,7 @@ export default function QuoteForm({
               </TableSurface>
               {plates.length === 0 ? (
                 <p className="mt-2 text-sm text-muted-foreground">
-                  {t("quoteForm.needFilament")}
+                  {t("productForm.needFilament")}
                 </p>
               ) : null}
             </CardContent>
@@ -1121,16 +1121,16 @@ export default function QuoteForm({
 
           <Card>
             <CardHeader>
-              <CardTitle>{t("quoteForm.sections.fixedCosts")}</CardTitle>
+              <CardTitle>{t("productForm.sections.fixedCosts")}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <p className="text-sm text-muted-foreground">{t("quoteForm.fixedCostsHint")}</p>
+              <p className="text-sm text-muted-foreground">{t("productForm.fixedCostsHint")}</p>
               <TableSurface className="overflow-hidden">
                 <Table className="min-w-[34rem]">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{t("quoteForm.fields.category")}</TableHead>
-                      <TableHead className="w-32">{t("quoteForm.fields.fixedCost")}</TableHead>
+                      <TableHead>{t("productForm.fields.category")}</TableHead>
+                      <TableHead className="w-32">{t("productForm.fields.fixedCost")}</TableHead>
                       <TableHead className="w-14" />
                     </TableRow>
                   </TableHeader>
@@ -1139,15 +1139,15 @@ export default function QuoteForm({
                       <TableRow key={i}>
                         <TableCell className="whitespace-normal">
                           <NativeSelect
-                            id={`quote-category-${i}`}
-                            aria-label={`${t("quoteForm.fields.category")} ${i + 1}`}
+                            id={`product-category-${i}`}
+                            aria-label={`${t("productForm.fields.category")} ${i + 1}`}
                             value={f.categoryId}
                             onChange={(e) =>
                               pickCategory(i, Number(e.target.value))
                             }
                           >
                             <option value={0}>
-                              {t("quoteForm.options.chooseCategory")}
+                              {t("productForm.options.chooseCategory")}
                             </option>
                             {categories.map((c: CostCategory) => (
                               <option key={c.id} value={c.id}>
@@ -1158,8 +1158,8 @@ export default function QuoteForm({
                         </TableCell>
                         <TableCell>
                           <CurrencyInput
-                            id={`quote-fixed-cost-${i}`}
-                            aria-label={`${t("quoteForm.fields.fixedCost")} ${i + 1}`}
+                            id={`product-fixed-cost-${i}`}
+                            aria-label={`${t("productForm.fields.fixedCost")} ${i + 1}`}
                             value={f.value}
                             placeholder="0,00"
                             onValueChange={(value) =>
@@ -1175,7 +1175,7 @@ export default function QuoteForm({
                               type="button"
                               variant="destructive"
                               size="icon-lg"
-                              label={`${t("quoteForm.removeCost")} ${i + 1}`}
+                              label={`${t("productForm.removeCost")} ${i + 1}`}
                               onClick={() =>
                                 setFixed((fs) => fs.filter((_, j) => j !== i))
                               }
@@ -1198,7 +1198,7 @@ export default function QuoteForm({
                           }
                         >
                           <Plus data-icon="inline-start" aria-hidden="true" />
-                          {t("quoteForm.addCost")}
+                          {t("productForm.addCost")}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -1214,7 +1214,7 @@ export default function QuoteForm({
                     size="lg"
                     className="w-full justify-between [&[data-state=open]_svg]:rotate-180 sm:w-auto"
                   >
-                    {t("quoteForm.fields.newCategory")}
+                    {t("productForm.fields.newCategory")}
                     <ChevronDown
                       aria-hidden="true"
                       className="transition-transform"
@@ -1224,24 +1224,24 @@ export default function QuoteForm({
                 <CollapsibleContent>
                   <FieldGroup className="mt-4 grid gap-4 border-t border-border pt-4 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end">
                     <Field>
-                      <FieldLabel htmlFor="quote-new-category">
-                        {t("quoteForm.fields.newCategory")}
+                      <FieldLabel htmlFor="product-new-category">
+                        {t("productForm.fields.newCategory")}
                       </FieldLabel>
                       <Input
-                        id="quote-new-category"
+                        id="product-new-category"
                         value={newCat.name}
-                        placeholder={t("quoteForm.placeholders.newCategory")}
+                        placeholder={t("productForm.placeholders.newCategory")}
                         onChange={(e) =>
                           setNewCat((c) => ({ ...c, name: e.target.value }))
                         }
                       />
                     </Field>
                     <Field>
-                      <FieldLabel htmlFor="quote-new-category-value">
-                        {t("quoteForm.fields.defaultValue")}
+                      <FieldLabel htmlFor="product-new-category-value">
+                        {t("productForm.fields.defaultValue")}
                       </FieldLabel>
                       <CurrencyInput
-                        id="quote-new-category-value"
+                        id="product-new-category-value"
                         value={newCat.value}
                         placeholder="0,00"
                         onValueChange={(value) => setNewCat((c) => ({ ...c, value }))}
@@ -1254,7 +1254,7 @@ export default function QuoteForm({
                       onClick={createCategory}
                       disabled={!newCat.name.trim() || busy}
                     >
-                      {t("quoteForm.createAndAddCategory")}
+                      {t("productForm.createAndAddCategory")}
                     </Button>
                   </FieldGroup>
                 </CollapsibleContent>
@@ -1264,18 +1264,18 @@ export default function QuoteForm({
 
           <Card>
             <CardHeader>
-              <CardTitle>{t("quoteForm.sections.price")}</CardTitle>
+              <CardTitle>{t("productForm.sections.price")}</CardTitle>
             </CardHeader>
             <CardContent>
               <FieldGroup className="grid gap-4 sm:grid-cols-[14rem_minmax(0,1fr)] sm:items-end">
                 <Field>
-                  <FieldLabel htmlFor="quote-margin">
-                    {t("quoteForm.fields.margin")}
+                  <FieldLabel htmlFor="product-margin">
+                    {t("productForm.fields.margin")}
                   </FieldLabel>
                   <PercentInput
-                    id="quote-margin"
+                    id="product-margin"
                     value={margin}
-                    placeholder={t("quoteForm.placeholders.margin")}
+                    placeholder={t("productForm.placeholders.margin")}
                     onValueChange={changeMargin}
                   />
                 </Field>
@@ -1284,20 +1284,20 @@ export default function QuoteForm({
                     (priceWasAdjusted && !adjustedPriceValid) || undefined
                   }
                 >
-                  <FieldLabel htmlFor="quote-adjusted-price">
-                    {t("quoteForm.fields.adjustedPrice")}
+                  <FieldLabel htmlFor="product-adjusted-price">
+                    {t("productForm.fields.adjustedPrice")}
                   </FieldLabel>
                   <CurrencyInput
-                    id="quote-adjusted-price"
+                    id="product-adjusted-price"
                     value={adjustedPrice}
-                    placeholder={t("quoteForm.placeholders.adjustedPrice")}
+                    placeholder={t("productForm.placeholders.adjustedPrice")}
                     aria-invalid={priceWasAdjusted && !adjustedPriceValid}
                     onValueChange={changeAdjustedPrice}
                   />
                 </Field>
               </FieldGroup>
               <p className="mt-3 text-sm text-muted-foreground">
-                {t("quoteForm.finalPriceFormula")}
+                {t("productForm.finalPriceFormula")}
               </p>
             </CardContent>
           </Card>
@@ -1306,7 +1306,7 @@ export default function QuoteForm({
         <aside className="min-w-0 max-xl:hidden xl:sticky xl:top-6">
           <Card>
             <CardHeader>
-              <CardTitle>{t("quoteForm.summary.title")}</CardTitle>
+              <CardTitle>{t("productForm.summary.title")}</CardTitle>
               {usedColors.length > 0 ? (
                 <CardAction>
                   <FilamentColors filaments={usedColors} />
@@ -1315,7 +1315,7 @@ export default function QuoteForm({
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               {calculating ? (
-                <StatusText code="info">{t("quoteForm.summary.calculating")}</StatusText>
+                <StatusText code="info">{t("productForm.summary.calculating")}</StatusText>
               ) : null}
               {breakdown}
               {hint ? (
@@ -1342,7 +1342,7 @@ export default function QuoteForm({
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-xs text-muted-foreground">
-              {t("quoteForm.result.finalPrice")}
+              {t("productForm.result.finalPrice")}
             </p>
             <p className="truncate text-lg font-semibold tabular-nums text-cta">
               {finalPrice !== null ? brl(finalPrice, locale) : "—"}
@@ -1355,7 +1355,7 @@ export default function QuoteForm({
                 variant="outline"
                 size="lg"
               >
-                {t("quoteForm.summary.title")}
+                {t("productForm.summary.title")}
               </Button>
             </PopoverTrigger>
             <PopoverContent
@@ -1364,7 +1364,7 @@ export default function QuoteForm({
               className="w-96 max-w-[calc(100vw-2rem)]"
             >
               {calculating ? (
-                <StatusText code="info">{t("quoteForm.summary.calculating")}</StatusText>
+                <StatusText code="info">{t("productForm.summary.calculating")}</StatusText>
               ) : null}
               {breakdown}
               {hint ? (

@@ -39,9 +39,9 @@ export type ReportStageSummary = {
   averageSeconds: number;
 };
 
-export type ReportQuoteSummary = {
-  quoteId: number;
-  quoteName: string;
+export type ReportProductSummary = {
+  productId: number;
+  productName: string;
   ticketCount: number;
   revenue: Cents;
 };
@@ -154,26 +154,26 @@ export function summarizeReportStages(report: ProductionReport): ReportStageSumm
   return stages.sort((a, b) => a.position - b.position || a.columnId - b.columnId);
 }
 
-export function summarizeReportQuotes(report: ProductionReport, limit = 5): ReportQuoteSummary[] {
+export function summarizeReportProducts(report: ProductionReport, limit = 5): ReportProductSummary[] {
   const positions = new Map<number, number>();
-  const quotes: ReportQuoteSummary[] = [];
+  const products: ReportProductSummary[] = [];
   for (const { ticket } of producedTickets(report)) {
-    const position = positions.get(ticket.quoteId);
+    const position = positions.get(ticket.productId);
     if (position === undefined) {
-      positions.set(ticket.quoteId, quotes.length);
-      quotes.push({ quoteId: ticket.quoteId, quoteName: ticket.quoteName, ticketCount: 1, revenue: ticket.agreedPrice ?? 0 });
+      positions.set(ticket.productId, products.length);
+      products.push({ productId: ticket.productId, productName: ticket.productName, ticketCount: 1, revenue: ticket.agreedPrice ?? 0 });
     } else {
-      quotes[position].ticketCount += 1;
-      quotes[position].revenue += ticket.agreedPrice ?? 0;
+      products[position].ticketCount += 1;
+      products[position].revenue += ticket.agreedPrice ?? 0;
     }
   }
-  return quotes
+  return products
     .sort(
       (a, b) =>
         b.ticketCount - a.ticketCount ||
         b.revenue - a.revenue ||
-        a.quoteName.localeCompare(b.quoteName) ||
-        a.quoteId - b.quoteId,
+        a.productName.localeCompare(b.productName) ||
+        a.productId - b.productId,
     )
     .slice(0, limit);
 }

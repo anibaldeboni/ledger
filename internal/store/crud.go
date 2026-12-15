@@ -43,7 +43,7 @@ func (s *Store) SavePrinter(p *domain.Printer) error {
 }
 
 func (s *Store) DeletePrinter(id int64) error {
-	return s.deleteInUse("impressora", `SELECT COUNT(*) FROM quotes WHERE printer_id=?`, id,
+	return s.deleteInUse("impressora", `SELECT COUNT(*) FROM products WHERE printer_id=?`, id,
 		`DELETE FROM printers WHERE id=?`)
 }
 
@@ -80,7 +80,7 @@ func (s *Store) SaveTariff(t *domain.Tariff) error {
 }
 
 func (s *Store) DeleteTariff(id int64) error {
-	return s.deleteInUse("bandeira tarifária", `SELECT COUNT(*) FROM quotes WHERE tariff_id=?`, id,
+	return s.deleteInUse("bandeira tarifária", `SELECT COUNT(*) FROM products WHERE tariff_id=?`, id,
 		`DELETE FROM tariffs WHERE id=?`)
 }
 
@@ -155,7 +155,7 @@ func saveFilament(db execer, f *domain.Filament) error {
 }
 
 func (s *Store) DeleteFilament(id int64) error {
-	return s.deleteInUse("filamento", `SELECT COUNT(*) FROM quote_filaments WHERE filament_id=?`, id,
+	return s.deleteInUse("filamento", `SELECT COUNT(*) FROM product_filaments WHERE filament_id=?`, id,
 		`DELETE FROM filaments WHERE id=?`)
 }
 
@@ -192,20 +192,20 @@ func (s *Store) SaveCostCategory(c *domain.CostCategory) error {
 }
 
 func (s *Store) DeleteCostCategory(id int64) error {
-	return s.deleteInUse("categoria de custo", `SELECT COUNT(*) FROM quote_fixed_costs WHERE category_id=?`, id,
+	return s.deleteInUse("categoria de custo", `SELECT COUNT(*) FROM product_fixed_costs WHERE category_id=?`, id,
 		`DELETE FROM cost_categories WHERE id=?`)
 }
 
 // --- Auxiliares ----------------------------------------------------------------
 
-// deleteInUse bloqueia a exclusão de uma entidade referenciada por orçamentos.
+// deleteInUse bloqueia a exclusão de uma entidade referenciada por produtos.
 func (s *Store) deleteInUse(label, countQuery string, id int64, deleteQuery string) error {
 	var n int
 	if err := s.db.QueryRow(countQuery, id).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {
-		return fmt.Errorf("%s está em uso em %d orçamento(s) e não pode ser excluída", label, n)
+		return fmt.Errorf("%s está em uso em %d produto(s) e não pode ser excluída", label, n)
 	}
 	res, err := s.db.Exec(deleteQuery, id)
 	if err != nil {

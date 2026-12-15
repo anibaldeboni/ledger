@@ -15,17 +15,17 @@ function parseSize(raw: string | null): number {
 const storageWith = (value: string | null) => ({ getItem: () => value });
 
 assert.equal(
-  readPref(storageWith("7"), prefKeys.quotePageSize, parseSize, 25),
+  readPref(storageWith("7"), prefKeys.productPageSize, parseSize, 25),
   7,
   "a stored value is read back",
 );
 assert.equal(
-  readPref(storageWith("abc"), prefKeys.quotePageSize, parseSize, 25),
+  readPref(storageWith("abc"), prefKeys.productPageSize, parseSize, 25),
   25,
   "an unparsable value falls back",
 );
 assert.equal(
-  readPref(storageWith(null), prefKeys.quotePageSize, parseSize, 25),
+  readPref(storageWith(null), prefKeys.productPageSize, parseSize, 25),
   25,
   "a missing value falls back",
 );
@@ -43,13 +43,13 @@ assert.equal(
 const writes: Array<[string, string]> = [];
 writePref(
   { setItem: (key, value) => { writes.push([key, value]); } },
-  prefKeys.quoteSort,
+  prefKeys.productSort,
   "name:asc",
 );
-assert.deepEqual(writes, [[prefKeys.quoteSort, "name:asc"]], "writes under the requested key");
+assert.deepEqual(writes, [[prefKeys.productSort, "name:asc"]], "writes under the requested key");
 writePref(
   { setItem: () => { throw new Error("quota exceeded"); } },
-  prefKeys.quoteSort,
+  prefKeys.productSort,
   "name:asc",
 );
 

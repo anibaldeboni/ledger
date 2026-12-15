@@ -66,18 +66,18 @@ func TestOpenMigratesExistingDatabaseWithoutLosingData(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT version FROM schema_migrations`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 11 {
-		t.Fatalf("migration version = %d, want 11", version)
+	if version != 12 {
+		t.Fatalf("migration version = %d, want 12", version)
 	}
 }
 
 func TestStorePerformanceIndexesExist(t *testing.T) {
 	s := newTestStore(t)
 	for _, index := range []string{
-		"idx_quote_filaments_filament",
-		"idx_quote_fixed_costs_category",
-		"idx_quotes_printer",
-		"idx_quotes_tariff",
+		"idx_product_filaments_filament",
+		"idx_product_fixed_costs_category",
+		"idx_products_printer",
+		"idx_products_tariff",
 		"idx_production_tickets_column",
 	} {
 		var count int
@@ -255,7 +255,7 @@ func TestOpenReturnsMigrationFailureWithoutChangingData(t *testing.T) {
 	}
 }
 
-func TestQuoteRoundTrip(t *testing.T) {
+func TestProductRoundTrip(t *testing.T) {
 	s := newTestStore(t)
 
 	// Cadastros
@@ -276,44 +276,44 @@ func TestQuoteRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Orçamento
-	q := domainQuote(printer.ID, tariff.ID, filament.ID, cat.ID)
-	if err := s.SaveQuote(&q); err != nil {
+	// Produto
+	q := domainProduct(printer.ID, tariff.ID, filament.ID, cat.ID)
+	if err := s.SaveProduct(&q); err != nil {
 		t.Fatal(err)
 	}
 	if q.ID == 0 {
-		t.Fatal("SaveQuote deveria atribuir um ID")
+		t.Fatal("SaveProduct deveria atribuir um ID")
 	}
 	if q.FinalPrice <= 0 {
 		t.Fatalf("FinalPrice deveria ser calculado ao salvar, obtido %v", q.FinalPrice)
 	}
 
-	got, err := s.GetQuote(q.ID)
+	got, err := s.GetProduct(q.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Name != q.Name || len(got.Filaments) != 1 || len(got.FixedCosts) != 1 {
-		t.Fatalf("GetQuote divergente: %+v", got)
+		t.Fatalf("GetProduct divergente: %+v", got)
 	}
 	if got.Filaments[0].WeightG != 10 || got.Filaments[0].PrintTimeHours != 1 {
 		t.Fatalf("uso de filamento divergente: %+v", got.Filaments[0])
 	}
 
-	list, err := s.ListQuotes()
+	list, err := s.ListProducts()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(list) != 1 || list[0].ID != q.ID || list[0].FinalPrice != q.FinalPrice {
-		t.Fatalf("ListQuotes divergente: %+v", list)
+		t.Fatalf("ListProducts divergente: %+v", list)
 	}
 
 	// Atualização mantém created_at e substitui usos
 	got.Name = "Editado"
 	got.Filaments = append(got.Filaments, got.Filaments[0])
-	if err := s.SaveQuote(&got); err != nil {
+	if err := s.SaveProduct(&got); err != nil {
 		t.Fatal(err)
 	}
-	again, _ := s.GetQuote(got.ID)
+	again, _ := s.GetProduct(got.ID)
 	if again.Name != "Editado" || len(again.Filaments) != 2 {
 		t.Fatalf("edição divergente: %+v", again)
 	}
@@ -335,16 +335,16 @@ func TestQuoteRoundTrip(t *testing.T) {
 		t.Fatal("DeleteTariff deveria falhar com bandeira em uso")
 	}
 
-	// Excluir o orçamento libera as entidades
-	if err := s.DeleteQuote(got.ID); err != nil {
+	// Excluir o produto libera as entidades
+	if err := s.DeleteProduct(got.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeletePrinter(printer.ID); err != nil {
-		t.Fatalf("DeletePrinter deveria funcionar após excluir orçamento: %v", err)
+		t.Fatalf("DeletePrinter deveria funcionar após excluir produto: %v", err)
 	}
 }
 
-func TestListQuoteFilamentsReturnsColorsForQuotes(t *testing.T) {
+func TestListProductFilamentsReturnsColorsForProducts(t *testing.T) {
 	s := newTestStore(t)
 
 	printer := domainPrinter()
@@ -372,63 +372,63 @@ func TestListQuoteFilamentsReturnsColorsForQuotes(t *testing.T) {
 	// Duas cores em plates distintos, com o mesmo filamento repetido em outro
 	// plate: a consulta por página devolve cada filamento uma única vez, na
 	// ordem dos plates.
-	multi := domainQuote(printer.ID, tariff.ID, red.ID, category.ID)
+	multi := domainProduct(printer.ID, tariff.ID, red.ID, category.ID)
 	multi.Name = "Peça colorida"
-	multi.Filaments = []domain.QuoteFilament{
+	multi.Filaments = []domain.ProductFilament{
 		{FilamentID: red.ID, PrintTimeHours: 1, WeightG: 10},
 		{FilamentID: black.ID, PrintTimeHours: 2, WeightG: 20},
 		{FilamentID: red.ID, PrintTimeHours: 3, WeightG: 30},
 	}
-	if err := s.SaveQuote(&multi); err != nil {
+	if err := s.SaveProduct(&multi); err != nil {
 		t.Fatal(err)
 	}
 
-	empty := domainQuote(printer.ID, tariff.ID, black.ID, category.ID)
+	empty := domainProduct(printer.ID, tariff.ID, black.ID, category.ID)
 	empty.Name = "Sem filamentos"
 	empty.Filaments = nil
-	if err := s.SaveQuote(&empty); err != nil {
+	if err := s.SaveProduct(&empty); err != nil {
 		t.Fatal(err)
 	}
 
-	unpainted := domainQuote(printer.ID, tariff.ID, noColor.ID, category.ID)
+	unpainted := domainProduct(printer.ID, tariff.ID, noColor.ID, category.ID)
 	unpainted.Name = "Filamento sem cor"
-	if err := s.SaveQuote(&unpainted); err != nil {
+	if err := s.SaveProduct(&unpainted); err != nil {
 		t.Fatal(err)
 	}
 
-	list, err := s.ListQuotes()
+	list, err := s.ListProducts()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(list) != 3 {
-		t.Fatalf("ListQuotes deveria devolver um item por orçamento: %+v", list)
+		t.Fatalf("ListProducts deveria devolver um item por produto: %+v", list)
 	}
 
-	byID := make(map[int64]domain.QuoteSummary, len(list))
+	byID := make(map[int64]domain.ProductSummary, len(list))
 	for _, q := range list {
 		byID[q.ID] = q
 	}
 	if got, ok := byID[multi.ID]; !ok || got.FinalPrice <= 0 {
-		t.Fatalf("orçamento colorido ausente ou sem preço: %+v", got)
+		t.Fatalf("produto colorido ausente ou sem preço: %+v", got)
 	}
 
-	colors, err := s.ListQuoteFilaments([]int64{multi.ID, empty.ID, unpainted.ID})
+	colors, err := s.ListProductFilaments([]int64{multi.ID, empty.ID, unpainted.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(colors) != 2 {
-		t.Fatalf("quotes with filaments = %d, want 2: %+v", len(colors), colors)
+		t.Fatalf("products with filaments = %d, want 2: %+v", len(colors), colors)
 	}
-	byQuote := make(map[int64]domain.QuoteFilaments, len(colors))
+	byProduct := make(map[int64]domain.ProductFilaments, len(colors))
 	for _, entry := range colors {
-		byQuote[entry.QuoteID] = entry
+		byProduct[entry.ProductID] = entry
 	}
 
-	want := []domain.QuoteFilamentColor{
+	want := []domain.ProductFilamentColor{
 		{ID: red.ID, Name: "PETG Vermelho", Color: "#ff0000"},
 		{ID: black.ID, Name: "PLA Preto", Color: "#000000"},
 	}
-	got := byQuote[multi.ID]
+	got := byProduct[multi.ID]
 	if len(got.Filaments) != len(want) {
 		t.Fatalf("cores divergentes: %+v", got.Filaments)
 	}
@@ -438,16 +438,16 @@ func TestListQuoteFilamentsReturnsColorsForQuotes(t *testing.T) {
 		}
 	}
 
-	if _, ok := byQuote[empty.ID]; ok {
-		t.Fatalf("orçamento sem filamentos não deveria aparecer: %+v", byQuote[empty.ID])
+	if _, ok := byProduct[empty.ID]; ok {
+		t.Fatalf("produto sem filamentos não deveria aparecer: %+v", byProduct[empty.ID])
 	}
 
-	if got, ok := byQuote[unpainted.ID]; !ok || len(got.Filaments) != 1 || got.Filaments[0].Color != "" {
+	if got, ok := byProduct[unpainted.ID]; !ok || len(got.Filaments) != 1 || got.Filaments[0].Color != "" {
 		t.Fatalf("filamento sem cor deveria manter a cor vazia: %+v", got)
 	}
 }
 
-func TestSaveQuoteUsesAdjustedSalePriceAndRecalculatesMargin(t *testing.T) {
+func TestSaveProductUsesAdjustedSalePriceAndRecalculatesMargin(t *testing.T) {
 	tests := []struct {
 		name        string
 		priceFactor float64
@@ -476,19 +476,19 @@ func TestSaveQuoteUsesAdjustedSalePriceAndRecalculatesMargin(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			quote := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-			quote.MarginPercent = bp(20)
-			costs, err := s.CalculateQuote(&quote)
+			product := domainProduct(printer.ID, tariff.ID, filament.ID, category.ID)
+			product.MarginPercent = bp(20)
+			costs, err := s.CalculateProduct(&product)
 			if err != nil {
 				t.Fatal(err)
 			}
 			wantPrice := domain.Cents(math.Round(float64(costs.ProductionCost) * tc.priceFactor))
-			quote.FinalPrice = wantPrice
+			product.FinalPrice = wantPrice
 
-			if err := s.SaveQuote(&quote); err != nil {
+			if err := s.SaveProduct(&product); err != nil {
 				t.Fatal(err)
 			}
-			got, err := s.GetQuote(quote.ID)
+			got, err := s.GetProduct(product.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -498,12 +498,12 @@ func TestSaveQuoteUsesAdjustedSalePriceAndRecalculatesMargin(t *testing.T) {
 			if got.MarginPercent != tc.wantMargin {
 				t.Errorf("saved margin = %v, want %v", got.MarginPercent, tc.wantMargin)
 			}
-			quotes, err := s.ListQuotes()
+			products, err := s.ListProducts()
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(quotes) != 1 || quotes[0].FinalPrice != wantPrice || quotes[0].MarginPercent != got.MarginPercent {
-				t.Errorf("quote summary = %+v, want price %v and margin %v", quotes, wantPrice, got.MarginPercent)
+			if len(products) != 1 || products[0].FinalPrice != wantPrice || products[0].MarginPercent != got.MarginPercent {
+				t.Errorf("product summary = %+v, want price %v and margin %v", products, wantPrice, got.MarginPercent)
 			}
 		})
 	}
@@ -552,23 +552,23 @@ func domainCategory() domain.CostCategory {
 	return domain.CostCategory{Name: "Mão de Obra", DefaultValue: cents(2)}
 }
 
-func domainQuote(printerID, tariffID, filamentID, categoryID int64) domain.Quote {
-	return domain.Quote{
+func domainProduct(printerID, tariffID, filamentID, categoryID int64) domain.Product {
+	return domain.Product{
 		Name:          "Teste",
 		PrinterID:     printerID,
 		TariffID:      tariffID,
 		MarginPercent: bp(50),
-		Filaments:     []domain.QuoteFilament{{FilamentID: filamentID, PrintTimeHours: 1, WeightG: 10}},
-		FixedCosts:    []domain.QuoteFixedCost{{CategoryID: categoryID, Value: cents(2)}},
+		Filaments:     []domain.ProductFilament{{FilamentID: filamentID, PrintTimeHours: 1, WeightG: 10}},
+		FixedCosts:    []domain.ProductFixedCost{{CategoryID: categoryID, Value: cents(2)}},
 	}
 }
 
-func TestListQuoteOptionsReturnsOrderedReferences(t *testing.T) {
+func TestListProductOptionsReturnsOrderedReferences(t *testing.T) {
 	s := newTestStore(t)
-	first := saveProductionQuote(t, s, "Primeiro")
-	second := saveProductionQuote(t, s, "Segundo")
+	first := saveProductionProduct(t, s, "Primeiro")
+	second := saveProductionProduct(t, s, "Segundo")
 
-	options, err := s.ListQuoteOptions()
+	options, err := s.ListProductOptions()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -576,14 +576,14 @@ func TestListQuoteOptionsReturnsOrderedReferences(t *testing.T) {
 		t.Fatalf("options returned %d entries, want 2: %+v", len(options), options)
 	}
 	if options[0].ID != second.ID || options[0].Name != "Segundo" {
-		t.Fatalf("most recently updated quote should come first: %+v", options)
+		t.Fatalf("most recently updated product should come first: %+v", options)
 	}
 	if options[1].ID != first.ID || options[1].Name != "Primeiro" {
-		t.Fatalf("older quote should come second: %+v", options)
+		t.Fatalf("older product should come second: %+v", options)
 	}
 }
 
-func TestCalculateQuoteReportsMissingReferences(t *testing.T) {
+func TestCalculateProductReportsMissingReferences(t *testing.T) {
 	s := newTestStore(t)
 	printer := domainPrinter()
 	if err := s.SavePrinter(&printer); err != nil {
@@ -602,15 +602,15 @@ func TestCalculateQuoteReportsMissingReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	missingFilament := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-	missingFilament.Filaments = append(missingFilament.Filaments, domain.QuoteFilament{FilamentID: 9999, PrintTimeHours: 1, WeightG: 1})
-	if _, err := s.CalculateQuote(&missingFilament); err == nil || !strings.Contains(err.Error(), "filamento 9999") {
+	missingFilament := domainProduct(printer.ID, tariff.ID, filament.ID, category.ID)
+	missingFilament.Filaments = append(missingFilament.Filaments, domain.ProductFilament{FilamentID: 9999, PrintTimeHours: 1, WeightG: 1})
+	if _, err := s.CalculateProduct(&missingFilament); err == nil || !strings.Contains(err.Error(), "filamento 9999") {
 		t.Fatalf("missing filament error = %v, want the filament id in the message", err)
 	}
 
-	missingCategory := domainQuote(printer.ID, tariff.ID, filament.ID, category.ID)
-	missingCategory.FixedCosts = append(missingCategory.FixedCosts, domain.QuoteFixedCost{CategoryID: 8888, Value: 1})
-	if _, err := s.CalculateQuote(&missingCategory); err == nil || !strings.Contains(err.Error(), "categoria de custo 8888") {
+	missingCategory := domainProduct(printer.ID, tariff.ID, filament.ID, category.ID)
+	missingCategory.FixedCosts = append(missingCategory.FixedCosts, domain.ProductFixedCost{CategoryID: 8888, Value: 1})
+	if _, err := s.CalculateProduct(&missingCategory); err == nil || !strings.Contains(err.Error(), "categoria de custo 8888") {
 		t.Fatalf("missing category error = %v, want the category id in the message", err)
 	}
 }

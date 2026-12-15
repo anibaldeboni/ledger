@@ -25,8 +25,8 @@ const (
 	MissingRegimeError          = "Selecione o regime tributário nas configurações fiscais."
 
 	ReverseInvalidPriceError = "O preço do concorrente deve ser maior que zero."
-	ReverseNoQuotePriceError = "O orçamento não tem preço final para o simulador reverso."
-	ReverseNegativeCostError = "Não foi possível reconstruir o custo de produção deste orçamento."
+	ReverseNoProductPriceError = "O produto não tem preço final para o simulador reverso."
+	ReverseNegativeCostError = "Não foi possível reconstruir o custo de produção deste produto."
 )
 
 // FiscalRate é uma alíquota efetiva do Simples Nacional, nomeada pelo usuário.
@@ -53,7 +53,7 @@ type FiscalProfile struct {
 // Versões abaixo dela passam pela migração de dinheiro (reais/bp).
 const PricingSnapshotSchemaVersion = 2
 
-// PricingSnapshot reúne os parâmetros fiscais e comerciais de um orçamento.
+// PricingSnapshot reúne os parâmetros fiscais e comerciais de um produto.
 type PricingSnapshot struct {
 	SchemaVersion        int                  `json:"schemaVersion,omitempty"`
 	MigrationError       string               `json:"migrationError,omitempty"`

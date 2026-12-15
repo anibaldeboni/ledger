@@ -46,7 +46,7 @@ export interface CostCategory {
 }
 
 /**
- * Costs é o detalhamento de custos e preço do orçamento.
+ * Costs é o detalhamento de custos e preço do produto.
  */
 export interface Costs {
     "filament": Cents;
@@ -227,7 +227,7 @@ export interface MarketplaceRule {
 }
 
 /**
- * MarketplaceSnapshot freezes a version and the product inputs in a quote.
+ * MarketplaceSnapshot freezes a version and the product inputs in a product.
  */
 export interface MarketplaceSnapshot {
     "marketplaceId": number;
@@ -332,7 +332,7 @@ export enum NCMReduction {
 };
 
 /**
- * PricingSnapshot reúne os parâmetros fiscais e comerciais de um orçamento.
+ * PricingSnapshot reúne os parâmetros fiscais e comerciais de um produto.
  */
 export interface PricingSnapshot {
     "schemaVersion"?: number;
@@ -378,6 +378,81 @@ export interface Printer {
 }
 
 /**
+ * ProductEditor is the Wails form DTO; print times stay in slicer notation here.
+ */
+export interface ProductEditor {
+    "id": number;
+    "name": string;
+    "printerId": number;
+    "tariffId": number;
+    "marginPercent": BasisPoints;
+    "filaments": ProductEditorFilament[] | null;
+    "fixedCosts": ProductFixedCost[] | null;
+    "finalPrice": Cents;
+    "pricing": PricingSnapshot;
+    "createdAt": string;
+    "updatedAt": string;
+}
+
+/**
+ * ProductEditorFilament carries the user-entered duration before domain conversion.
+ */
+export interface ProductEditorFilament {
+    "filamentId": number;
+    "printTime": string;
+    "weightG": number;
+}
+
+/**
+ * ProductFilamentColor identifica um filamento usado no produto, para a
+ * indicação de cores da listagem.
+ */
+export interface ProductFilamentColor {
+    "id": number;
+    "name": string;
+
+    /**
+     * hex; vazio quando o filamento não tem cor
+     */
+    "color": string;
+}
+
+/**
+ * ProductFilaments são as cores distintas usadas por um produto.
+ */
+export interface ProductFilaments {
+    "productId": number;
+    "filaments": ProductFilamentColor[] | null;
+}
+
+/**
+ * ProductFixedCost é um custo fixo aplicado ao produto.
+ */
+export interface ProductFixedCost {
+    "categoryId": number;
+    "value": Cents;
+}
+
+/**
+ * ProductOption é a referência mínima de um produto usada por seletores.
+ */
+export interface ProductOption {
+    "id": number;
+    "name": string;
+}
+
+/**
+ * ProductSummary é a linha da listagem de produtos.
+ */
+export interface ProductSummary {
+    "id": number;
+    "name": string;
+    "finalPrice": Cents;
+    "marginPercent": BasisPoints;
+    "updatedAt": string;
+}
+
+/**
  * ProductionColumn is a user-visible Kanban stage. Its name and position are
  * independent from its capabilities, which define what moving a ticket into the
  * stage does. Only the entry capability is unique and required.
@@ -393,7 +468,7 @@ export interface ProductionColumn {
 }
 
 /**
- * ProductionFilamentUsage is the current quote estimate for one filament.
+ * ProductionFilamentUsage is the current product estimate for one filament.
  * PricePerKg is populated only by production reports, from the current
  * filament catalog price, and is used to estimate material cost. Printed is
  * populated only by the production board, from the per-ticket print marks.
@@ -408,7 +483,7 @@ export interface ProductionFilamentUsage {
 }
 
 /**
- * ProductionOrder groups quote tickets into one horizontal board lane.
+ * ProductionOrder groups product tickets into one horizontal board lane.
  */
 export interface ProductionOrder {
     "id": number;
@@ -421,10 +496,10 @@ export interface ProductionOrder {
 }
 
 /**
- * ProductionOrderQuoteUsage is one open order and how many executions of a
- * quote it holds, used by the quote list to add or remove tickets.
+ * ProductionOrderProductUsage is one open order and how many executions of a
+ * product it holds, used by the product list to add or remove tickets.
  */
-export interface ProductionOrderQuoteUsage {
+export interface ProductionOrderProductUsage {
     "id": number;
     "title": string;
     "count": number;
@@ -469,15 +544,15 @@ export interface ProductionStageDuration {
 }
 
 /**
- * ProductionTicket is one execution of a quote in an order. QuoteName and
- * Filaments follow the live quote until the order is archived, when they are
+ * ProductionTicket is one execution of a product in an order. ProductName and
+ * Filaments follow the live product until the order is archived, when they are
  * frozen; AgreedPrice is frozen when the ticket is added.
  */
 export interface ProductionTicket {
     "id": number;
     "orderId": number;
-    "quoteId": number;
-    "quoteName": string;
+    "productId": number;
+    "productName": string;
     "columnId": number;
     "agreedPrice": Cents;
     "estimatedPrintHours": number;
@@ -488,13 +563,13 @@ export interface ProductionTicket {
 }
 
 /**
- * ProductionTicketReport contains one ticket's lifecycle and its quote
+ * ProductionTicketReport contains one ticket's lifecycle and its product
  * estimates, which are live until the order is archived and frozen afterwards.
  */
 export interface ProductionTicketReport {
     "ticketId": number;
-    "quoteId": number;
-    "quoteName": string;
+    "productId": number;
+    "productName": string;
     "columnId": number;
     "agreedPrice": Cents;
     "cancelled": boolean;
@@ -505,87 +580,12 @@ export interface ProductionTicketReport {
 }
 
 /**
- * QuoteEditor is the Wails form DTO; print times stay in slicer notation here.
- */
-export interface QuoteEditor {
-    "id": number;
-    "name": string;
-    "printerId": number;
-    "tariffId": number;
-    "marginPercent": BasisPoints;
-    "filaments": QuoteEditorFilament[] | null;
-    "fixedCosts": QuoteFixedCost[] | null;
-    "finalPrice": Cents;
-    "pricing": PricingSnapshot;
-    "createdAt": string;
-    "updatedAt": string;
-}
-
-/**
- * QuoteEditorFilament carries the user-entered duration before domain conversion.
- */
-export interface QuoteEditorFilament {
-    "filamentId": number;
-    "printTime": string;
-    "weightG": number;
-}
-
-/**
- * QuoteFilamentColor identifica um filamento usado no orçamento, para a
- * indicação de cores da listagem.
- */
-export interface QuoteFilamentColor {
-    "id": number;
-    "name": string;
-
-    /**
-     * hex; vazio quando o filamento não tem cor
-     */
-    "color": string;
-}
-
-/**
- * QuoteFilaments são as cores distintas usadas por um orçamento.
- */
-export interface QuoteFilaments {
-    "quoteId": number;
-    "filaments": QuoteFilamentColor[] | null;
-}
-
-/**
- * QuoteFixedCost é um custo fixo aplicado ao orçamento.
- */
-export interface QuoteFixedCost {
-    "categoryId": number;
-    "value": Cents;
-}
-
-/**
- * QuoteOption é a referência mínima de um orçamento usada por seletores.
- */
-export interface QuoteOption {
-    "id": number;
-    "name": string;
-}
-
-/**
- * QuoteSummary é a linha da listagem de orçamentos.
- */
-export interface QuoteSummary {
-    "id": number;
-    "name": string;
-    "finalPrice": Cents;
-    "marginPercent": BasisPoints;
-    "updatedAt": string;
-}
-
-/**
  * ReverseResult é o resultado do simulador reverso. Taxes é sempre a soma de
  * Das + CBS + IBS; os componentes ficam expostos para que o detalhamento
  * reconcilie com o total.
  */
 export interface ReverseResult {
-    "quoteName": string;
+    "productName": string;
     "regime": TaxRegime;
     "taxesEnabled": boolean;
     "productionCost": Cents;

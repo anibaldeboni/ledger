@@ -11,20 +11,20 @@ import (
 	"ledger/internal/domain"
 )
 
-// ListQuotes devolve os orçamentos (mais recentes primeiro), sem os filamentos:
-// as cores são carregadas só para a página visível por ListQuoteFilaments.
-func (s *Store) ListQuotes() ([]domain.QuoteSummary, error) {
+// ListProducts devolve os produtos (mais recentes primeiro), sem os filamentos:
+// as cores são carregadas só para a página visível por ListProductFilaments.
+func (s *Store) ListProducts() ([]domain.ProductSummary, error) {
 	rows, err := s.db.Query(`
 		SELECT id, name, final_price, margin_percent, updated_at
-		FROM quotes
+		FROM products
 		ORDER BY updated_at DESC, id DESC`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := make([]domain.QuoteSummary, 0)
+	out := make([]domain.ProductSummary, 0)
 	for rows.Next() {
-		var q domain.QuoteSummary
+		var q domain.ProductSummary
 		if err := rows.Scan(&q.ID, &q.Name, &q.FinalPrice, &q.MarginPercent, &q.UpdatedAt); err != nil {
 			return nil, err
 		}
@@ -33,62 +33,62 @@ func (s *Store) ListQuotes() ([]domain.QuoteSummary, error) {
 	return out, rows.Err()
 }
 
-// ListQuoteFilaments devolve, para os orçamentos pedidos, as cores distintas
+// ListProductFilaments devolve, para os produtos pedidos, as cores distintas
 // usadas em cada um, na ordem do primeiro plate que usa cada filamento.
-func (s *Store) ListQuoteFilaments(quoteIDs []int64) ([]domain.QuoteFilaments, error) {
-	if len(quoteIDs) == 0 {
-		return []domain.QuoteFilaments{}, nil
+func (s *Store) ListProductFilaments(productIDs []int64) ([]domain.ProductFilaments, error) {
+	if len(productIDs) == 0 {
+		return []domain.ProductFilaments{}, nil
 	}
-	placeholders := make([]string, len(quoteIDs))
-	args := make([]any, len(quoteIDs))
-	for i, id := range quoteIDs {
+	placeholders := make([]string, len(productIDs))
+	args := make([]any, len(productIDs))
+	for i, id := range productIDs {
 		placeholders[i] = "?"
 		args[i] = id
 	}
 	rows, err := s.db.Query(fmt.Sprintf(`
-		SELECT qf.quote_id, f.id, f.name, f.color
-		FROM quote_filaments qf
+		SELECT qf.product_id, f.id, f.name, f.color
+		FROM product_filaments qf
 		JOIN filaments f ON f.id = qf.filament_id
-		WHERE qf.quote_id IN (%s)
-		ORDER BY qf.quote_id, qf.id`, strings.Join(placeholders, ",")), args...)
+		WHERE qf.product_id IN (%s)
+		ORDER BY qf.product_id, qf.id`, strings.Join(placeholders, ",")), args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	out := make([]domain.QuoteFilaments, 0)
+	out := make([]domain.ProductFilaments, 0)
 	seen := make(map[int64]map[int64]bool)
 	for rows.Next() {
-		var quoteID int64
-		var color domain.QuoteFilamentColor
-		if err := rows.Scan(&quoteID, &color.ID, &color.Name, &color.Color); err != nil {
+		var productID int64
+		var color domain.ProductFilamentColor
+		if err := rows.Scan(&productID, &color.ID, &color.Name, &color.Color); err != nil {
 			return nil, err
 		}
-		if seen[quoteID] == nil {
-			seen[quoteID] = make(map[int64]bool)
-			out = append(out, domain.QuoteFilaments{QuoteID: quoteID, Filaments: []domain.QuoteFilamentColor{}})
+		if seen[productID] == nil {
+			seen[productID] = make(map[int64]bool)
+			out = append(out, domain.ProductFilaments{ProductID: productID, Filaments: []domain.ProductFilamentColor{}})
 		}
-		if seen[quoteID][color.ID] {
+		if seen[productID][color.ID] {
 			continue
 		}
-		seen[quoteID][color.ID] = true
+		seen[productID][color.ID] = true
 		last := &out[len(out)-1]
 		last.Filaments = append(last.Filaments, color)
 	}
 	return out, rows.Err()
 }
 
-// ListQuoteOptions returns the minimal quote references used by selectors.
-func (s *Store) ListQuoteOptions() ([]domain.QuoteOption, error) {
-	rows, err := s.db.Query(`SELECT id, name FROM quotes ORDER BY updated_at DESC, id DESC`)
+// ListProductOptions returns the minimal product references used by selectors.
+func (s *Store) ListProductOptions() ([]domain.ProductOption, error) {
+	rows, err := s.db.Query(`SELECT id, name FROM products ORDER BY updated_at DESC, id DESC`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	options := make([]domain.QuoteOption, 0)
+	options := make([]domain.ProductOption, 0)
 	for rows.Next() {
-		var option domain.QuoteOption
+		var option domain.ProductOption
 		if err := rows.Scan(&option.ID, &option.Name); err != nil {
 			return nil, err
 		}
@@ -97,27 +97,27 @@ func (s *Store) ListQuoteOptions() ([]domain.QuoteOption, error) {
 	return options, rows.Err()
 }
 
-// GetQuote carrega um orçamento com seus filamentos e custos fixos.
-func (s *Store) GetQuote(id int64) (domain.Quote, error) {
-	var q domain.Quote
+// GetProduct carrega um produto com seus filamentos e custos fixos.
+func (s *Store) GetProduct(id int64) (domain.Product, error) {
+	var q domain.Product
 	var pricingJSON string
-	err := s.db.QueryRow(`SELECT id, name, printer_id, tariff_id, margin_percent, final_price, pricing_snapshot_json, created_at, updated_at FROM quotes WHERE id=?`, id).
+	err := s.db.QueryRow(`SELECT id, name, printer_id, tariff_id, margin_percent, final_price, pricing_snapshot_json, created_at, updated_at FROM products WHERE id=?`, id).
 		Scan(&q.ID, &q.Name, &q.PrinterID, &q.TariffID, &q.MarginPercent, &q.FinalPrice, &pricingJSON, &q.CreatedAt, &q.UpdatedAt)
 	if err != nil {
 		return q, err
 	}
 	if pricingJSON != "" {
 		if err := json.Unmarshal([]byte(pricingJSON), &q.Pricing); err != nil {
-			return q, fmt.Errorf("snapshot de preço do orçamento: %w", err)
+			return q, fmt.Errorf("snapshot de preço do produto: %w", err)
 		}
 	}
 
-	rows, err := s.db.Query(`SELECT filament_id, print_time_hours, weight_g FROM quote_filaments WHERE quote_id=? ORDER BY id`, id)
+	rows, err := s.db.Query(`SELECT filament_id, print_time_hours, weight_g FROM product_filaments WHERE product_id=? ORDER BY id`, id)
 	if err != nil {
 		return q, err
 	}
 	for rows.Next() {
-		var qf domain.QuoteFilament
+		var qf domain.ProductFilament
 		if err := rows.Scan(&qf.FilamentID, &qf.PrintTimeHours, &qf.WeightG); err != nil {
 			rows.Close()
 			return q, err
@@ -129,12 +129,12 @@ func (s *Store) GetQuote(id int64) (domain.Quote, error) {
 		return q, err
 	}
 
-	rows, err = s.db.Query(`SELECT category_id, value FROM quote_fixed_costs WHERE quote_id=? ORDER BY id`, id)
+	rows, err = s.db.Query(`SELECT category_id, value FROM product_fixed_costs WHERE product_id=? ORDER BY id`, id)
 	if err != nil {
 		return q, err
 	}
 	for rows.Next() {
-		var fc domain.QuoteFixedCost
+		var fc domain.ProductFixedCost
 		if err := rows.Scan(&fc.CategoryID, &fc.Value); err != nil {
 			rows.Close()
 			return q, err
@@ -145,9 +145,9 @@ func (s *Store) GetQuote(id int64) (domain.Quote, error) {
 	return q, rows.Err()
 }
 
-// SaveQuote inserts or updates a quote, deriving its price from margin unless one is supplied.
-func (s *Store) SaveQuote(q *domain.Quote) error {
-	costs, err := s.CalculateQuote(q)
+// SaveProduct inserts or updates a product, deriving its price from margin unless one is supplied.
+func (s *Store) SaveProduct(q *domain.Product) error {
+	costs, err := s.CalculateProduct(q)
 	if err != nil {
 		return err
 	}
@@ -174,7 +174,7 @@ func (s *Store) SaveQuote(q *domain.Quote) error {
 
 	if q.ID == 0 {
 		q.CreatedAt = now
-		res, err := tx.Exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, pricing_snapshot_json, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`,
+		res, err := tx.Exec(`INSERT INTO products (name, printer_id, tariff_id, margin_percent, final_price, pricing_snapshot_json, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`,
 			q.Name, q.PrinterID, q.TariffID, q.MarginPercent, q.FinalPrice, string(pricingJSON), q.CreatedAt, now)
 		if err != nil {
 			return err
@@ -184,16 +184,16 @@ func (s *Store) SaveQuote(q *domain.Quote) error {
 			return err
 		}
 	} else {
-		if _, err := tx.Exec(`UPDATE quotes SET name=?, printer_id=?, tariff_id=?, margin_percent=?, final_price=?, pricing_snapshot_json=?, updated_at=? WHERE id=?`,
+		if _, err := tx.Exec(`UPDATE products SET name=?, printer_id=?, tariff_id=?, margin_percent=?, final_price=?, pricing_snapshot_json=?, updated_at=? WHERE id=?`,
 			q.Name, q.PrinterID, q.TariffID, q.MarginPercent, q.FinalPrice, string(pricingJSON), now, q.ID); err != nil {
 			return err
 		}
 	}
 
-	if _, err := tx.Exec(`DELETE FROM quote_filaments WHERE quote_id=?`, q.ID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM product_filaments WHERE product_id=?`, q.ID); err != nil {
 		return err
 	}
-	filamentInsert, err := tx.Prepare(`INSERT INTO quote_filaments (quote_id, filament_id, print_time_hours, weight_g) VALUES (?,?,?,?)`)
+	filamentInsert, err := tx.Prepare(`INSERT INTO product_filaments (product_id, filament_id, print_time_hours, weight_g) VALUES (?,?,?,?)`)
 	if err != nil {
 		return err
 	}
@@ -204,10 +204,10 @@ func (s *Store) SaveQuote(q *domain.Quote) error {
 		}
 	}
 
-	if _, err := tx.Exec(`DELETE FROM quote_fixed_costs WHERE quote_id=?`, q.ID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM product_fixed_costs WHERE product_id=?`, q.ID); err != nil {
 		return err
 	}
-	costInsert, err := tx.Prepare(`INSERT INTO quote_fixed_costs (quote_id, category_id, value) VALUES (?,?,?)`)
+	costInsert, err := tx.Prepare(`INSERT INTO product_fixed_costs (product_id, category_id, value) VALUES (?,?,?)`)
 	if err != nil {
 		return err
 	}
@@ -222,20 +222,20 @@ func (s *Store) SaveQuote(q *domain.Quote) error {
 	return tx.Commit()
 }
 
-func (s *Store) DeleteQuote(id int64) error {
+func (s *Store) DeleteProduct(id int64) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	var linked bool
-	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM production_tickets WHERE quote_id = ?)`, id).Scan(&linked); err != nil {
+	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM production_tickets WHERE product_id = ?)`, id).Scan(&linked); err != nil {
 		return err
 	}
 	if linked {
-		return ErrProductionQuoteLinked
+		return ErrProductionProductLinked
 	}
-	res, err := tx.Exec(`DELETE FROM quotes WHERE id=?`, id)
+	res, err := tx.Exec(`DELETE FROM products WHERE id=?`, id)
 	if err != nil {
 		return err
 	}
@@ -249,19 +249,19 @@ func (s *Store) DeleteQuote(id int64) error {
 	return tx.Commit()
 }
 
-// CalculateQuote monta o CalcInput de um orçamento a partir dos cadastros e
+// CalculateProduct monta o CalcInput de um produto a partir dos cadastros e
 // aplica as regras de cálculo.
-func (s *Store) CalculateQuote(q *domain.Quote) (domain.Costs, error) {
+func (s *Store) CalculateProduct(q *domain.Product) (domain.Costs, error) {
 	var p domain.Printer
 	if err := s.db.QueryRow(`SELECT id, name, purchase_price, resale_price, lifespan_hours, power_watts, maintenance_per_hour FROM printers WHERE id=?`, q.PrinterID).
 		Scan(&p.ID, &p.Name, &p.PurchasePrice, &p.ResalePrice, &p.LifespanHours, &p.PowerWatts, &p.MaintenancePerHour); err != nil {
-		return domain.Costs{}, fmt.Errorf("impressora do orçamento: %w", err)
+		return domain.Costs{}, fmt.Errorf("impressora do produto: %w", err)
 	}
 
 	var t domain.Tariff
 	if err := s.db.QueryRow(`SELECT id, name, kwh_price FROM tariffs WHERE id=?`, q.TariffID).
 		Scan(&t.ID, &t.Name, &t.KwhPrice); err != nil {
-		return domain.Costs{}, fmt.Errorf("bandeira tarifária do orçamento: %w", err)
+		return domain.Costs{}, fmt.Errorf("bandeira tarifária do produto: %w", err)
 	}
 
 	in := domain.CalcInput{
@@ -310,7 +310,7 @@ func (s *Store) CalculateQuote(q *domain.Quote) (domain.Costs, error) {
 	for _, qf := range q.Filaments {
 		pricePerKg, ok := prices[qf.FilamentID]
 		if !ok {
-			return domain.Costs{}, fmt.Errorf("filamento %d do orçamento: %w", qf.FilamentID, sql.ErrNoRows)
+			return domain.Costs{}, fmt.Errorf("filamento %d do produto: %w", qf.FilamentID, sql.ErrNoRows)
 		}
 		in.Filaments = append(in.Filaments, domain.FilamentUsage{
 			PricePerKg: pricePerKg,
@@ -353,7 +353,7 @@ func (s *Store) CalculateQuote(q *domain.Quote) (domain.Costs, error) {
 	for _, fc := range q.FixedCosts {
 		name, ok := names[fc.CategoryID]
 		if !ok {
-			return domain.Costs{}, fmt.Errorf("categoria de custo %d do orçamento: %w", fc.CategoryID, sql.ErrNoRows)
+			return domain.Costs{}, fmt.Errorf("categoria de custo %d do produto: %w", fc.CategoryID, sql.ErrNoRows)
 		}
 		in.FixedCosts = append(in.FixedCosts, domain.FixedCost{CategoryName: name, Value: fc.Value})
 	}

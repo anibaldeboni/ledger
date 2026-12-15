@@ -19,7 +19,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm run test:i18n && npm run test:quotes && npm run test:production-board && npm run test:production-report && npm run test:hooks && npm run test:print-time && npm run test:theme
+      - run: npm run test:i18n && npm run test:products && npm run test:production-board && npm run test:production-report && npm run test:hooks && npm run test:print-time && npm run test:theme
       - run: npm run build
       - run: npm audit --audit-level=high
       - uses: actions/upload-artifact@v4

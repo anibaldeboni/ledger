@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../co
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { formatDuration } from "../lib/duration";
 import { brl } from "../lib/format";
-import { summarizeProductionReport, summarizeReportQuotes, summarizeReportStages } from "../lib/production-report-summary";
+import { summarizeProductionReport, summarizeReportProducts, summarizeReportStages } from "../lib/production-report-summary";
 
 export default function ProductionReportSummary({
   report,
@@ -16,7 +16,7 @@ export default function ProductionReportSummary({
   const { t } = useTranslation();
   const summary = summarizeProductionReport(report);
   const stages = summarizeReportStages(report);
-  const quotes = summarizeReportQuotes(report);
+  const products = summarizeReportProducts(report);
 
   return (
     <>
@@ -127,31 +127,31 @@ export default function ProductionReportSummary({
 
         <Card className="print:break-inside-avoid">
           <CardHeader>
-            <CardTitle>{t("production.reports.topQuotesTitle")}</CardTitle>
-            <CardDescription>{t("production.reports.topQuotesCaption")}</CardDescription>
+            <CardTitle>{t("production.reports.topProductsTitle")}</CardTitle>
+            <CardDescription>{t("production.reports.topProductsCaption")}</CardDescription>
           </CardHeader>
           <CardContent>
-            {quotes.length > 0 ? (
+            {products.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead scope="col">{t("production.reports.topQuotesColumn")}</TableHead>
-                    <TableHead scope="col" className="text-right">{t("production.reports.topQuotesCount")}</TableHead>
-                    <TableHead scope="col" className="text-right">{t("production.reports.topQuotesRevenue")}</TableHead>
+                    <TableHead scope="col">{t("production.reports.topProductsColumn")}</TableHead>
+                    <TableHead scope="col" className="text-right">{t("production.reports.topProductsCount")}</TableHead>
+                    <TableHead scope="col" className="text-right">{t("production.reports.topProductsRevenue")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {quotes.map((quote) => (
-                    <TableRow key={quote.quoteId}>
-                      <TableCell className="break-words">{quote.quoteName}</TableCell>
-                      <TableCell className="text-right tabular-nums">{quote.ticketCount.toLocaleString(locale)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{brl(quote.revenue, locale)}</TableCell>
+                  {products.map((product) => (
+                    <TableRow key={product.productId}>
+                      <TableCell className="break-words">{product.productName}</TableCell>
+                      <TableCell className="text-right tabular-nums">{product.ticketCount.toLocaleString(locale)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{brl(product.revenue, locale)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             ) : (
-              <p className="text-sm text-muted-foreground">{t("production.reports.topQuotesEmpty")}</p>
+              <p className="text-sm text-muted-foreground">{t("production.reports.topProductsEmpty")}</p>
             )}
           </CardContent>
         </Card>

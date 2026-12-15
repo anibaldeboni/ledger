@@ -14,7 +14,7 @@ import (
 	"ledger/internal/domain"
 )
 
-func saveProductionQuote(t *testing.T, s *Store, name string) domain.Quote {
+func saveProductionProduct(t *testing.T, s *Store, name string) domain.Product {
 	t.Helper()
 	printer := domain.Printer{Name: "Production printer", PurchasePrice: 100, ResalePrice: 50, LifespanHours: 1000, PowerWatts: 100}
 	if err := s.SavePrinter(&printer); err != nil {
@@ -28,17 +28,17 @@ func saveProductionQuote(t *testing.T, s *Store, name string) domain.Quote {
 	if err := s.SaveFilament(&filament); err != nil {
 		t.Fatal(err)
 	}
-	quote := domain.Quote{
+	product := domain.Product{
 		Name:          name,
 		PrinterID:     printer.ID,
 		TariffID:      tariff.ID,
 		MarginPercent: 20,
-		Filaments:     []domain.QuoteFilament{{FilamentID: filament.ID, PrintTimeHours: 1.5, WeightG: 20}},
+		Filaments:     []domain.ProductFilament{{FilamentID: filament.ID, PrintTimeHours: 1.5, WeightG: 20}},
 	}
-	if err := s.SaveQuote(&quote); err != nil {
+	if err := s.SaveProduct(&product); err != nil {
 		t.Fatal(err)
 	}
-	return quote
+	return product
 }
 
 func columnByCapability(t *testing.T, columns []domain.ProductionColumn, capability string) domain.ProductionColumn {
@@ -240,7 +240,7 @@ func TestProductionColumnCapabilitiesBackfillCreatesEntryForEmptyLegacyBoard(t *
 
 func TestProductionEntryColumnIsRequiredAndSwappedAtomically(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Entry quote")
+	product := saveProductionProduct(t, s, "Entry product")
 	columns, err := s.ListProductionColumns()
 	if err != nil {
 		t.Fatal(err)
@@ -298,7 +298,7 @@ func TestProductionEntryColumnIsRequiredAndSwappedAtomically(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,12 +309,12 @@ func TestProductionEntryColumnIsRequiredAndSwappedAtomically(t *testing.T) {
 
 func TestProductionCapabilitiesDriveStageBehavior(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Capability quote")
+	product := saveProductionProduct(t, s, "Capability product")
 	order, err := s.CreateProductionOrder("Capability order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,12 +411,12 @@ func TestProductionCapabilitiesDriveStageBehavior(t *testing.T) {
 
 func TestProductionCancellationNotePreservedBetweenCancelledStages(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Cancelled note quote")
+	product := saveProductionProduct(t, s, "Cancelled note product")
 	order, err := s.CreateProductionOrder("Cancelled note order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -444,12 +444,12 @@ func TestProductionCancellationNotePreservedBetweenCancelledStages(t *testing.T)
 
 func TestProductionCapabilityCombinationCancelsAndCompletes(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Combined quote")
+	product := saveProductionProduct(t, s, "Combined product")
 	order, err := s.CreateProductionOrder("Combined order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,12 +493,12 @@ func TestProductionCapabilityCombinationCancelsAndCompletes(t *testing.T) {
 
 func TestProductionCompletesOrderCapabilityKeepsCompletedOrderAndReopensOutside(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Reopen quote")
+	product := saveProductionProduct(t, s, "Reopen product")
 	order, err := s.CreateProductionOrder("Reopen order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -561,7 +561,7 @@ func TestProductionCompletesOrderCapabilityKeepsCompletedOrderAndReopensOutside(
 
 func TestProductionUserTextIsStoredLiterally(t *testing.T) {
 	s := newTestStore(t)
-	title := `Order'); DROP TABLE quotes; --`
+	title := `Order'); DROP TABLE products; --`
 	order, err := s.CreateProductionOrder(title)
 	if err != nil {
 		t.Fatal(err)
@@ -569,7 +569,7 @@ func TestProductionUserTextIsStoredLiterally(t *testing.T) {
 	if order.ID == 0 {
 		t.Fatal("production order did not receive an ID")
 	}
-	column := domain.ProductionColumn{Name: `Stage'); DROP TABLE quotes; --`}
+	column := domain.ProductionColumn{Name: `Stage'); DROP TABLE products; --`}
 	if err := s.SaveProductionColumn(&column); err != nil {
 		t.Fatal(err)
 	}
@@ -593,47 +593,47 @@ func TestProductionUserTextIsStoredLiterally(t *testing.T) {
 	if !found {
 		t.Fatalf("custom column name changed during persistence: %+v", columns)
 	}
-	var quoteTable int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'quotes'`).Scan(&quoteTable); err != nil || quoteTable != 1 {
-		t.Fatalf("user text altered the quote table: %d %v", quoteTable, err)
+	var productTable int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'products'`).Scan(&productTable); err != nil || productTable != 1 {
+		t.Fatalf("user text altered the product table: %d %v", productTable, err)
 	}
 }
 
-func TestProductionTicketsUseLiveQuotesAndPreventDeletingLinkedQuotes(t *testing.T) {
+func TestProductionTicketsUseLiveProductsAndPreventDeletingLinkedProducts(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Original quote")
+	product := saveProductionProduct(t, s, "Original product")
 	order, err := s.CreateProductionOrder("Pedido 1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := s.AddProductionTicket(order.ID, quote.ID)
+	first, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := s.AddProductionTicket(order.ID, quote.ID)
+	second, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.ID == second.ID || first.QuoteID != quote.ID || second.QuoteID != quote.ID {
+	if first.ID == second.ID || first.ProductID != product.ID || second.ProductID != product.ID {
 		t.Fatalf("each added execution should be its own linked ticket: first=%+v second=%+v", first, second)
 	}
-	if first.QuoteName != "Original quote" || first.EstimatedPrintHours != 1.5 || len(first.Filaments) != 1 || first.Filaments[0].WeightG != 20 {
-		t.Fatalf("ticket should expose its linked quote's current estimates: %+v", first)
+	if first.ProductName != "Original product" || first.EstimatedPrintHours != 1.5 || len(first.Filaments) != 1 || first.Filaments[0].WeightG != 20 {
+		t.Fatalf("ticket should expose its linked product's current estimates: %+v", first)
 	}
-	agreedPrice := quote.FinalPrice
+	agreedPrice := product.FinalPrice
 	if first.AgreedPrice != agreedPrice || second.AgreedPrice != agreedPrice {
-		t.Fatalf("tickets should freeze the quote price when added: first=%v second=%v want=%v", first.AgreedPrice, second.AgreedPrice, agreedPrice)
+		t.Fatalf("tickets should freeze the product price when added: first=%v second=%v want=%v", first.AgreedPrice, second.AgreedPrice, agreedPrice)
 	}
 
-	quote.Name = "Updated quote"
-	quote.Filaments[0].WeightG = 35
-	quote.Filaments[0].PrintTimeHours = 2.25
-	quote.FinalPrice = 0
-	if err := s.SaveQuote(&quote); err != nil {
+	product.Name = "Updated product"
+	product.Filaments[0].WeightG = 35
+	product.Filaments[0].PrintTimeHours = 2.25
+	product.FinalPrice = 0
+	if err := s.SaveProduct(&product); err != nil {
 		t.Fatal(err)
 	}
-	if quote.FinalPrice == agreedPrice {
-		t.Fatalf("quote price did not change after recalculation: %v", quote.FinalPrice)
+	if product.FinalPrice == agreedPrice {
+		t.Fatalf("product price did not change after recalculation: %v", product.FinalPrice)
 	}
 	orders, err := s.ListProductionOrders()
 	if err != nil {
@@ -642,33 +642,33 @@ func TestProductionTicketsUseLiveQuotesAndPreventDeletingLinkedQuotes(t *testing
 	if len(orders) != 1 || len(orders[0].Tickets) != 2 {
 		t.Fatalf("unexpected production orders: %+v", orders)
 	}
-	if orders[0].Tickets[0].QuoteName != "Updated quote" || orders[0].Tickets[0].EstimatedPrintHours != 2.25 || orders[0].Tickets[0].Filaments[0].WeightG != 35 {
-		t.Fatalf("linked tickets did not reflect the edited quote: %+v", orders[0].Tickets[0])
+	if orders[0].Tickets[0].ProductName != "Updated product" || orders[0].Tickets[0].EstimatedPrintHours != 2.25 || orders[0].Tickets[0].Filaments[0].WeightG != 35 {
+		t.Fatalf("linked tickets did not reflect the edited product: %+v", orders[0].Tickets[0])
 	}
 	if orders[0].Tickets[0].AgreedPrice != agreedPrice || orders[0].Tickets[1].AgreedPrice != agreedPrice {
-		t.Fatalf("recalculating the quote changed agreed ticket prices: %+v want=%v", orders[0].Tickets, agreedPrice)
+		t.Fatalf("recalculating the product changed agreed ticket prices: %+v want=%v", orders[0].Tickets, agreedPrice)
 	}
-	if err := s.DeleteQuote(quote.ID); err == nil || !strings.Contains(err.Error(), "pedido") {
-		t.Fatalf("deleting a linked quote should explain the order reference; got %v", err)
+	if err := s.DeleteProduct(product.ID); err == nil || !strings.Contains(err.Error(), "pedido") {
+		t.Fatalf("deleting a linked product should explain the order reference; got %v", err)
 	}
-	if _, err := s.GetQuote(quote.ID); err != nil {
-		t.Fatalf("linked quote was deleted after rejected deletion: %v", err)
+	if _, err := s.GetProduct(product.ID); err != nil {
+		t.Fatalf("linked product was deleted after rejected deletion: %v", err)
 	}
 
-	unlinked := saveProductionQuote(t, s, "Unlinked quote")
-	if err := s.DeleteQuote(unlinked.ID); err != nil {
-		t.Fatalf("unlinked quote deletion behavior changed: %v", err)
+	unlinked := saveProductionProduct(t, s, "Unlinked product")
+	if err := s.DeleteProduct(unlinked.ID); err != nil {
+		t.Fatalf("unlinked product deletion behavior changed: %v", err)
 	}
 }
 
-func TestArchivedOrderFreezesQuoteSnapshotForReport(t *testing.T) {
+func TestArchivedOrderFreezesProductSnapshotForReport(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Snapshot quote")
+	product := saveProductionProduct(t, s, "Snapshot product")
 	order, err := s.CreateProductionOrder("Snapshot order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -698,17 +698,17 @@ func TestArchivedOrderFreezesQuoteSnapshotForReport(t *testing.T) {
 		t.Fatalf("archived order not available: %+v", archived)
 	}
 	snapshot := archived[0].Tickets[0]
-	if snapshot.QuoteID != quote.ID || snapshot.QuoteName != "Snapshot quote" || snapshot.AgreedPrice != quote.FinalPrice {
-		t.Fatalf("archived ticket did not keep its quote snapshot: %+v", snapshot)
+	if snapshot.ProductID != product.ID || snapshot.ProductName != "Snapshot product" || snapshot.AgreedPrice != product.FinalPrice {
+		t.Fatalf("archived ticket did not keep its product snapshot: %+v", snapshot)
 	}
 	if snapshot.EstimatedPrintHours != 1.5 || len(snapshot.Filaments) != 1 || snapshot.Filaments[0].WeightG != 20 {
 		t.Fatalf("archived ticket did not keep its filament snapshot: %+v", snapshot)
 	}
 
-	quote.Name = "Renamed after archive"
-	quote.FinalPrice = 0
-	quote.Filaments[0].WeightG = 99
-	if err := s.SaveQuote(&quote); err != nil {
+	product.Name = "Renamed after archive"
+	product.FinalPrice = 0
+	product.Filaments[0].WeightG = 99
+	if err := s.SaveProduct(&product); err != nil {
 		t.Fatal(err)
 	}
 	reportAfterEdit, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
@@ -716,50 +716,50 @@ func TestArchivedOrderFreezesQuoteSnapshotForReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(reportBefore, reportAfterEdit) {
-		t.Fatalf("editing the quote changed the archived report:\nbefore=%+v\nafter=%+v", reportBefore, reportAfterEdit)
+		t.Fatalf("editing the product changed the archived report:\nbefore=%+v\nafter=%+v", reportBefore, reportAfterEdit)
 	}
 
-	if err := s.DeleteQuote(quote.ID); err != nil {
-		t.Fatalf("deleting an archived-order quote failed: %v", err)
+	if err := s.DeleteProduct(product.ID); err != nil {
+		t.Fatalf("deleting an archived-order product failed: %v", err)
 	}
 	reportAfterDelete, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(reportBefore, reportAfterDelete) {
-		t.Fatalf("deleting the quote changed the archived report:\nbefore=%+v\nafter=%+v", reportBefore, reportAfterDelete)
+		t.Fatalf("deleting the product changed the archived report:\nbefore=%+v\nafter=%+v", reportBefore, reportAfterDelete)
 	}
 	archivedAfter, err := s.ListArchivedProductionOrders()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(archivedAfter) != 1 || len(archivedAfter[0].Tickets) != 1 || !reflect.DeepEqual(archivedAfter[0].Tickets[0], snapshot) {
-		t.Fatalf("deleting the quote changed the archive screen: before=%+v after=%+v", snapshot, archivedAfter)
+		t.Fatalf("deleting the product changed the archive screen: before=%+v after=%+v", snapshot, archivedAfter)
 	}
-	if _, err := s.GetQuote(quote.ID); err == nil {
-		t.Fatal("quote still exists after deletion")
+	if _, err := s.GetProduct(product.ID); err == nil {
+		t.Fatal("product still exists after deletion")
 	}
 }
 
-func TestQuoteDeletionGuardOnlyBlocksLiveProductionOrders(t *testing.T) {
+func TestProductDeletionGuardOnlyBlocksLiveProductionOrders(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Guard quote")
+	product := saveProductionProduct(t, s, "Guard product")
 	order, err := s.CreateProductionOrder("Guard order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteQuote(quote.ID); !errors.Is(err, ErrProductionQuoteLinked) {
-		t.Fatalf("active order should block quote deletion; got %v", err)
+	if err := s.DeleteProduct(product.ID); !errors.Is(err, ErrProductionProductLinked) {
+		t.Fatalf("active order should block product deletion; got %v", err)
 	}
 	if err := s.CompleteProductionOrder(order.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteQuote(quote.ID); !errors.Is(err, ErrProductionQuoteLinked) {
-		t.Fatalf("completed order still needs its live quote; got %v", err)
+	if err := s.DeleteProduct(product.ID); !errors.Is(err, ErrProductionProductLinked) {
+		t.Fatalf("completed order still needs its live product; got %v", err)
 	}
 	if err := s.DeleteProductionOrder(order.ID); err != nil {
 		t.Fatal(err)
@@ -774,19 +774,19 @@ func TestQuoteDeletionGuardOnlyBlocksLiveProductionOrders(t *testing.T) {
 	if tickets != 1 || history == 0 {
 		t.Fatalf("deleting an order should keep its tickets and history: tickets=%d history=%d", tickets, history)
 	}
-	if err := s.DeleteQuote(quote.ID); err != nil {
-		t.Fatalf("deleted order should release its quote: %v", err)
+	if err := s.DeleteProduct(product.ID); err != nil {
+		t.Fatalf("deleted order should release its product: %v", err)
 	}
 }
 
 func TestProductionTicketStageHistoryAndOccupiedColumnDeletion(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Stage quote")
+	product := saveProductionProduct(t, s, "Stage product")
 	order, err := s.CreateProductionOrder("Stage order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -817,7 +817,7 @@ func TestProductionTicketStageHistoryAndOccupiedColumnDeletion(t *testing.T) {
 	}
 }
 
-func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T) {
+func TestProductionRemoveProductFromOrderRemovesOneUnstartedExecution(t *testing.T) {
 	s := newTestStore(t)
 	columns, err := s.ListProductionColumns()
 	if err != nil {
@@ -826,17 +826,17 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 	firstColumn := columnByCapability(t, columns, "entry")
 	productionColumn := columnByCapability(t, columns, "general")
 
-	quote := saveProductionQuote(t, s, "Toggle quote")
-	bystander := saveProductionQuote(t, s, "Bystander quote")
+	product := saveProductionProduct(t, s, "Toggle product")
+	bystander := saveProductionProduct(t, s, "Bystander product")
 	order, err := s.CreateProductionOrder("Toggle order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := s.AddProductionTicket(order.ID, quote.ID)
+	first, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := s.AddProductionTicket(order.ID, quote.ID)
+	second, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -852,7 +852,7 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 		t.Fatal("a newly added ticket should already record its first stage")
 	}
 
-	if err := s.RemoveProductionQuoteFromOrder(order.ID, quote.ID); err != nil {
+	if err := s.RemoveProductionProductFromOrder(order.ID, product.ID); err != nil {
 		t.Fatalf("removing one unstarted execution should succeed: %v", err)
 	}
 	var firstExists, secondExists, bystanderHistory int
@@ -869,7 +869,7 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 		t.Fatalf("each click should remove exactly one execution: first=%d second=%d", firstExists, secondExists)
 	}
 	if bystanderHistory == 0 {
-		t.Fatal("removing a quote must not touch another quote's history")
+		t.Fatal("removing a product must not touch another product's history")
 	}
 	var removedHistory int
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, second.ID).Scan(&removedHistory); err != nil {
@@ -879,15 +879,15 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 		t.Fatalf("removed ticket kept %d stage-history rows", removedHistory)
 	}
 
-	if err := s.RemoveProductionQuoteFromOrder(order.ID, quote.ID); err != nil {
+	if err := s.RemoveProductionProductFromOrder(order.ID, product.ID); err != nil {
 		t.Fatalf("removing the last unstarted execution should succeed: %v", err)
 	}
 	var linked int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_tickets WHERE order_id = ? AND quote_id = ?`, order.ID, quote.ID).Scan(&linked); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_tickets WHERE order_id = ? AND product_id = ?`, order.ID, product.ID).Scan(&linked); err != nil {
 		t.Fatal(err)
 	}
 	if linked != 0 {
-		t.Fatalf("the quote should be fully unlinked, %d tickets left", linked)
+		t.Fatalf("the product should be fully unlinked, %d tickets left", linked)
 	}
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM production_ticket_stage_history WHERE ticket_id = ?`, first.ID).Scan(&removedHistory); err != nil {
 		t.Fatal(err)
@@ -895,21 +895,21 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 	if removedHistory != 0 {
 		t.Fatalf("removed ticket kept %d stage-history rows", removedHistory)
 	}
-	if err := s.DeleteQuote(quote.ID); err != nil {
-		t.Fatalf("removing the quote from its only order should allow deleting it: %v", err)
+	if err := s.DeleteProduct(product.ID); err != nil {
+		t.Fatalf("removing the product from its only order should allow deleting it: %v", err)
 	}
-	if err := s.RemoveProductionQuoteFromOrder(order.ID, quote.ID); err != nil {
-		t.Fatalf("removing an unlinked quote should be a no-op: %v", err)
+	if err := s.RemoveProductionProductFromOrder(order.ID, product.ID); err != nil {
+		t.Fatalf("removing an unlinked product should be a no-op: %v", err)
 	}
 	orders, err := s.ListProductionOrders()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(orders) != 1 || len(orders[0].Tickets) != 1 || orders[0].Tickets[0].ID != bystanderTicket.ID {
-		t.Fatalf("the no-op removal must not touch other quotes: %+v", orders)
+		t.Fatalf("the no-op removal must not touch other products: %+v", orders)
 	}
 
-	started := saveProductionQuote(t, s, "Started quote")
+	started := saveProductionProduct(t, s, "Started product")
 	startedTicket, err := s.AddProductionTicket(order.ID, started.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -921,7 +921,7 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 	if err := s.MoveProductionTicket(startedTicket.ID, productionColumn.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveProductionQuoteFromOrder(order.ID, started.ID); err != nil {
+	if err := s.RemoveProductionProductFromOrder(order.ID, started.ID); err != nil {
 		t.Fatalf("an unstarted execution should be removable while another is in production: %v", err)
 	}
 	var pendingExists int
@@ -931,13 +931,13 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 	if pendingExists != 0 {
 		t.Fatal("the pending execution should be the one removed")
 	}
-	if err := s.RemoveProductionQuoteFromOrder(order.ID, started.ID); !errors.Is(err, ErrProductionTicketStarted) {
+	if err := s.RemoveProductionProductFromOrder(order.ID, started.ID); !errors.Is(err, ErrProductionTicketStarted) {
 		t.Fatalf("a started execution must be refused with ErrProductionTicketStarted; got %v", err)
 	}
 	if err := s.MoveProductionTicket(startedTicket.ID, firstColumn.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveProductionQuoteFromOrder(order.ID, started.ID); !errors.Is(err, ErrProductionTicketStarted) {
+	if err := s.RemoveProductionProductFromOrder(order.ID, started.ID); !errors.Is(err, ErrProductionTicketStarted) {
 		t.Fatalf("an execution moved back to the first stage still counts as started; got %v", err)
 	}
 	var recorded int
@@ -955,7 +955,7 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 		t.Fatalf("refused removals must keep every ticket: %+v", orders)
 	}
 
-	finished := saveProductionQuote(t, s, "Finished order quote")
+	finished := saveProductionProduct(t, s, "Finished order product")
 	done, err := s.CreateProductionOrder("Finished order")
 	if err != nil {
 		t.Fatal(err)
@@ -966,13 +966,13 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 	if err := s.CompleteProductionOrder(done.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveProductionQuoteFromOrder(done.ID, finished.ID); !errors.Is(err, ErrProductionOrderAlreadyCompleted) {
+	if err := s.RemoveProductionProductFromOrder(done.ID, finished.ID); !errors.Is(err, ErrProductionOrderAlreadyCompleted) {
 		t.Fatalf("completed orders must refuse removal with ErrProductionOrderAlreadyCompleted; got %v", err)
 	}
 	if err := s.ArchiveProductionOrder(done.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveProductionQuoteFromOrder(done.ID, finished.ID); !errors.Is(err, ErrProductionOrderUnavailable) {
+	if err := s.RemoveProductionProductFromOrder(done.ID, finished.ID); !errors.Is(err, ErrProductionOrderUnavailable) {
 		t.Fatalf("archived orders must refuse removal with ErrProductionOrderUnavailable; got %v", err)
 	}
 
@@ -986,22 +986,22 @@ func TestProductionRemoveQuoteFromOrderRemovesOneUnstartedExecution(t *testing.T
 	if err := s.DeleteProductionOrder(deleted.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveProductionQuoteFromOrder(deleted.ID, finished.ID); !errors.Is(err, ErrProductionOrderUnavailable) {
+	if err := s.RemoveProductionProductFromOrder(deleted.ID, finished.ID); !errors.Is(err, ErrProductionOrderUnavailable) {
 		t.Fatalf("soft-deleted orders must refuse removal with ErrProductionOrderUnavailable; got %v", err)
 	}
-	if err := s.RemoveProductionQuoteFromOrder(999999, finished.ID); !errors.Is(err, ErrProductionOrderUnavailable) {
+	if err := s.RemoveProductionProductFromOrder(999999, finished.ID); !errors.Is(err, ErrProductionOrderUnavailable) {
 		t.Fatalf("missing orders must refuse removal with ErrProductionOrderUnavailable; got %v", err)
 	}
 }
 
 func TestProductionOrderSoftDeleteAndArchiveLifecycle(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Lifecycle quote")
+	product := saveProductionProduct(t, s, "Lifecycle product")
 	active, err := s.CreateProductionOrder("Active order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddProductionTicket(active.ID, quote.ID); err != nil {
+	if _, err := s.AddProductionTicket(active.ID, product.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteProductionOrder(active.ID); err != nil {
@@ -1047,12 +1047,12 @@ func TestProductionOrderSoftDeleteAndArchiveLifecycle(t *testing.T) {
 
 func TestProductionReportFiltersCompletionDateAndAggregatesMetrics(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Report quote")
+	product := saveProductionProduct(t, s, "Report product")
 	order, err := s.CreateProductionOrder("Report order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1206,17 +1206,17 @@ func TestProductionReportCountsSoftDeletedOrdersByDeletionDate(t *testing.T) {
 
 func TestProductionReportAggregatesEstimatesAcrossTickets(t *testing.T) {
 	s := newTestStore(t)
-	firstQuote := saveProductionQuote(t, s, "First report quote")
-	secondQuote := saveProductionQuote(t, s, "Second report quote")
+	firstProduct := saveProductionProduct(t, s, "First report product")
+	secondProduct := saveProductionProduct(t, s, "Second report product")
 	order, err := s.CreateProductionOrder("Multi-ticket report order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := s.AddProductionTicket(order.ID, firstQuote.ID)
+	first, err := s.AddProductionTicket(order.ID, firstProduct.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := s.AddProductionTicket(order.ID, secondQuote.ID)
+	second, err := s.AddProductionTicket(order.ID, secondProduct.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1268,26 +1268,27 @@ func TestProductionBoardAndReportQueriesUseIndexes(t *testing.T) {
 	assertProductionPlanUsesIndex(t, s, `SELECT id FROM production_orders WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 20`, "idx_production_orders_active_created")
 	assertProductionPlanUsesIndex(t, s, `SELECT id FROM production_orders WHERE deleted_at IS NULL AND completed_at >= ? AND completed_at < ? ORDER BY completed_at DESC, id DESC`, "idx_production_orders_completed", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z")
 	assertProductionPlanUsesIndex(t, s, `SELECT COUNT(*) FROM production_orders WHERE deleted_at >= ? AND deleted_at < ?`, "idx_production_orders_deleted", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z")
-	assertProductionPlanUsesIndex(t, s, `SELECT id FROM production_tickets WHERE quote_id = ?`, "idx_production_tickets_quote", int64(1))
+	assertProductionPlanUsesIndex(t, s, `SELECT id FROM production_tickets WHERE product_id = ?`, "idx_production_tickets_product", int64(1))
 	assertProductionPlanUsesIndex(t, s, `SELECT id FROM production_tickets WHERE order_id = ? AND column_id = ? ORDER BY id`, "idx_production_tickets_order_column", int64(1), int64(1))
 	assertProductionPlanUsesIndex(t, s, `SELECT id FROM production_ticket_stage_history WHERE ticket_id = ? ORDER BY entered_at, id`, "idx_production_ticket_stage_history_ticket", int64(1))
 	assertProductionPlanUsesIndex(t, s, `SELECT id FROM production_columns WHERE deleted_at IS NULL ORDER BY position, id`, "idx_production_columns_position")
-	assertProductionPlanUsesIndex(t, s, `SELECT id FROM quote_filaments WHERE quote_id = ? ORDER BY id`, "idx_quote_filaments_quote", int64(1))
-	assertProductionPlanUsesIndex(t, s, `SELECT id FROM quote_fixed_costs WHERE quote_id = ? ORDER BY id`, "idx_quote_fixed_costs_quote", int64(1))
-	assertProductionPlanUsesIndex(t, s, `SELECT id FROM quotes ORDER BY updated_at DESC, id DESC`, "idx_quotes_updated_at")
+	assertProductionPlanUsesIndex(t, s, `SELECT id FROM product_filaments WHERE product_id = ? ORDER BY id`, "idx_product_filaments_product", int64(1))
+	assertProductionPlanUsesIndex(t, s, `SELECT id FROM product_fixed_costs WHERE product_id = ? ORDER BY id`, "idx_product_fixed_costs_product", int64(1))
+	assertProductionPlanUsesIndex(t, s, `SELECT id FROM products ORDER BY updated_at DESC, id DESC`, "idx_products_updated_at")
 }
 
 func TestProductionDownMigrationRemovesOnlyProductionData(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Unrelated quote")
+	product := saveProductionProduct(t, s, "Unrelated product")
 	order, err := s.CreateProductionOrder("Rollback order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddProductionTicket(order.ID, quote.ID); err != nil {
+	if _, err := s.AddProductionTicket(order.ID, product.ID); err != nil {
 		t.Fatal(err)
 	}
 	downs := []string{
+		"migrations/000012_rename_quotes_to_products.down.sql",
 		"migrations/000008_store_performance_indexes.down.sql",
 		"migrations/000007_production_cancellation_notes.down.sql",
 		"migrations/000006_production_column_capabilities.down.sql",
@@ -1322,12 +1323,16 @@ func TestProductionDownMigrationRemovesOnlyProductionData(t *testing.T) {
 	if productionTableCount != 0 {
 		t.Fatalf("rollback left %d production tables", productionTableCount)
 	}
-	if _, err := s.GetQuote(quote.ID); err != nil {
-		t.Fatalf("rollback removed unrelated quote data: %v", err)
+	var remaining int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM quotes WHERE id = ?`, product.ID).Scan(&remaining); err != nil {
+		t.Fatal(err)
+	}
+	if remaining != 1 {
+		t.Fatalf("rollback removed unrelated product data: remaining=%d", remaining)
 	}
 }
 
-func TestQuoteSnapshotMigrationBackfillsExistingTickets(t *testing.T) {
+func TestProductSnapshotMigrationBackfillsExistingTickets(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy.db")
 	legacyMigrations := fstest.MapFS{}
 	for _, name := range []string{
@@ -1355,7 +1360,7 @@ func TestQuoteSnapshotMigrationBackfillsExistingTickets(t *testing.T) {
 	exec(`INSERT INTO printers (name, purchase_price, resale_price, lifespan_hours, power_watts) VALUES ('Legacy printer', 100, 50, 1000, 100)`)
 	exec(`INSERT INTO tariffs (name, kwh_price) VALUES ('Legacy tariff', 1)`)
 	exec(`INSERT INTO filaments (name, material, color, price_per_kg, source) VALUES ('Legacy PLA', '', '', 1000, 'manual')`)
-	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at) VALUES ('Legacy quote', 1, 1, 20, 150, ?, ?)`, now, now)
+	exec(`INSERT INTO quotes (name, printer_id, tariff_id, margin_percent, final_price, created_at, updated_at) VALUES ('Legacy product', 1, 1, 20, 150, ?, ?)`, now, now)
 	exec(`INSERT INTO quote_filaments (quote_id, filament_id, print_time_hours, weight_g) VALUES (1, 1, 1.5, 20)`)
 	exec(`INSERT INTO production_orders (title, created_at, updated_at, completed_at, archived_at) VALUES ('Legacy archived', ?, ?, ?, ?)`, now, now, now, now)
 	exec(`INSERT INTO production_orders (title, created_at, updated_at) VALUES ('Legacy active', ?, ?)`, now, now)
@@ -1375,22 +1380,22 @@ func TestQuoteSnapshotMigrationBackfillsExistingTickets(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 
-	assertTicket := func(ticketID, wantQuoteID int64, wantName string) {
+	assertTicket := func(ticketID, wantProductID int64, wantName string) {
 		t.Helper()
-		var quoteID, quoteRefID int64
+		var productID, productRefID int64
 		var agreed domain.Cents
 		var name string
 		if err := s.db.QueryRow(`
-			SELECT COALESCE(quote_id, 0), quote_ref_id, agreed_price, COALESCE(quote_name_snapshot, '')
-			FROM production_tickets WHERE id = ?`, ticketID).Scan(&quoteID, &quoteRefID, &agreed, &name); err != nil {
+			SELECT COALESCE(product_id, 0), product_ref_id, agreed_price, COALESCE(product_name_snapshot, '')
+			FROM production_tickets WHERE id = ?`, ticketID).Scan(&productID, &productRefID, &agreed, &name); err != nil {
 			t.Fatal(err)
 		}
-		if quoteID != wantQuoteID || quoteRefID != 1 || agreed != 15000 || name != wantName {
-			t.Fatalf("ticket %d migrated to quote_id=%d ref=%d agreed=%v name=%q; want quote_id=%d ref=1 agreed=150 name=%q",
-				ticketID, quoteID, quoteRefID, agreed, name, wantQuoteID, wantName)
+		if productID != wantProductID || productRefID != 1 || agreed != 15000 || name != wantName {
+			t.Fatalf("ticket %d migrated to product_id=%d ref=%d agreed=%v name=%q; want product_id=%d ref=1 agreed=150 name=%q",
+				ticketID, productID, productRefID, agreed, name, wantProductID, wantName)
 		}
 	}
-	assertTicket(1, 0, "Legacy quote")
+	assertTicket(1, 0, "Legacy product")
 	assertTicket(2, 1, "")
 	assertTicket(3, 0, "")
 	var legacyNote string
@@ -1437,13 +1442,13 @@ func TestQuoteSnapshotMigrationBackfillsExistingTickets(t *testing.T) {
 		t.Fatalf("legacy archived order missing from report: %+v", report.Orders)
 	}
 	reportTicket := report.Orders[0].Tickets[0]
-	if reportTicket.QuoteID != 1 || reportTicket.QuoteName != "Legacy quote" || reportTicket.EstimatedPrintHours != 1.5 ||
+	if reportTicket.ProductID != 1 || reportTicket.ProductName != "Legacy product" || reportTicket.EstimatedPrintHours != 1.5 ||
 		len(reportTicket.Filaments) != 1 || reportTicket.Filaments[0].Name != "Legacy PLA" || reportTicket.Filaments[0].WeightG != 20 {
 		t.Fatalf("legacy report ticket = %+v", reportTicket)
 	}
 
-	if err := s.DeleteQuote(1); !errors.Is(err, ErrProductionQuoteLinked) {
-		t.Fatalf("active legacy ticket should still block quote deletion; got %v", err)
+	if err := s.DeleteProduct(1); !errors.Is(err, ErrProductionProductLinked) {
+		t.Fatalf("active legacy ticket should still block product deletion; got %v", err)
 	}
 	postOrder, err := s.CreateProductionOrder("Post-migration order")
 	if err != nil {
@@ -1462,15 +1467,15 @@ func TestQuoteSnapshotMigrationBackfillsExistingTickets(t *testing.T) {
 	if err := s.DeleteProductionOrder(postOrder.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteQuote(1); err != nil {
-		t.Fatalf("deleted legacy order should release its quote: %v", err)
+	if err := s.DeleteProduct(1); err != nil {
+		t.Fatalf("deleted legacy order should release its product: %v", err)
 	}
 	after, err := s.GenerateProductionReport("2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(report.Orders, after.Orders) {
-		t.Fatalf("deleting the legacy quote changed the report orders:\nbefore=%+v\nafter=%+v", report.Orders, after.Orders)
+		t.Fatalf("deleting the legacy product changed the report orders:\nbefore=%+v\nafter=%+v", report.Orders, after.Orders)
 	}
 }
 
@@ -1500,12 +1505,12 @@ func assertProductionPlanUsesIndex(t *testing.T, s *Store, query, index string, 
 
 func TestProductionReadViewsDoNotMutateDatabase(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Read-only report quote")
+	product := saveProductionProduct(t, s, "Read-only report product")
 	order, err := s.CreateProductionOrder("Read-only archived order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddProductionTicket(order.ID, quote.ID); err != nil {
+	if _, err := s.AddProductionTicket(order.ID, product.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.CompleteProductionOrder(order.ID); err != nil {
@@ -1550,21 +1555,21 @@ func hashProductionDatabase(t *testing.T, s *Store) [32]byte {
 
 func TestProductionPrintedFilamentsFollowStagesAndManualToggle(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Printed quote")
+	product := saveProductionProduct(t, s, "Printed product")
 	extra := domain.Filament{Name: "Production PETG", PricePerKg: 1000}
 	if err := s.SaveFilament(&extra); err != nil {
 		t.Fatal(err)
 	}
-	quote, err := s.GetQuote(quote.ID)
+	product, err := s.GetProduct(product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	firstID := quote.Filaments[0].FilamentID
-	quote.Filaments = append(quote.Filaments,
-		domain.QuoteFilament{FilamentID: firstID, PrintTimeHours: 0.5, WeightG: 10},
-		domain.QuoteFilament{FilamentID: extra.ID, PrintTimeHours: 1, WeightG: 30},
+	firstID := product.Filaments[0].FilamentID
+	product.Filaments = append(product.Filaments,
+		domain.ProductFilament{FilamentID: firstID, PrintTimeHours: 0.5, WeightG: 10},
+		domain.ProductFilament{FilamentID: extra.ID, PrintTimeHours: 1, WeightG: 30},
 	)
-	if err := s.SaveQuote(&quote); err != nil {
+	if err := s.SaveProduct(&product); err != nil {
 		t.Fatal(err)
 	}
 	secondID := extra.ID
@@ -1573,7 +1578,7 @@ func TestProductionPrintedFilamentsFollowStagesAndManualToggle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1610,7 +1615,7 @@ func TestProductionPrintedFilamentsFollowStagesAndManualToggle(t *testing.T) {
 		}
 		got := boardTicket(t, orders).Filaments
 		if len(got) != 2 {
-			t.Fatalf("duplicate quote lines were not merged into 2 filaments: %+v", got)
+			t.Fatalf("duplicate product lines were not merged into 2 filaments: %+v", got)
 		}
 		assertFilamentState(t, state(t, got), want)
 	}
@@ -1654,16 +1659,16 @@ func TestProductionPrintedFilamentsFollowStagesAndManualToggle(t *testing.T) {
 	}
 	assertBoardState(t, map[int64]bool{firstID: true, secondID: true})
 
-	// Editing the live quote keeps the marks, which are keyed by filament.
-	edited, err := s.GetQuote(quote.ID)
+	// Editing the live product keeps the marks, which are keyed by filament.
+	edited, err := s.GetProduct(product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited.Filaments = []domain.QuoteFilament{
+	edited.Filaments = []domain.ProductFilament{
 		{FilamentID: firstID, PrintTimeHours: 2, WeightG: 45},
 		{FilamentID: secondID, PrintTimeHours: 1, WeightG: 30},
 	}
-	if err := s.SaveQuote(&edited); err != nil {
+	if err := s.SaveProduct(&edited); err != nil {
 		t.Fatal(err)
 	}
 	assertBoardState(t, map[int64]bool{firstID: true, secondID: true})
@@ -1733,16 +1738,16 @@ func TestProductionPrintedFilamentSurvivesReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	quote := saveProductionQuote(t, s, "Persisted marks")
+	product := saveProductionProduct(t, s, "Persisted marks")
 	order, err := s.CreateProductionOrder("Persisted order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	filamentID := quote.Filaments[0].FilamentID
+	filamentID := product.Filaments[0].FilamentID
 	if err := s.SetProductionFilamentPrinted(ticket.ID, filamentID, true); err != nil {
 		t.Fatal(err)
 	}
@@ -1767,21 +1772,21 @@ func TestProductionPrintedFilamentSurvivesReopen(t *testing.T) {
 
 func TestProductionPrintedMarksCascadeAndFreezeIntoArchive(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Cascade quote")
-	filamentID := quote.Filaments[0].FilamentID
+	product := saveProductionProduct(t, s, "Cascade product")
+	filamentID := product.Filaments[0].FilamentID
 
 	order, err := s.CreateProductionOrder("Cascade order")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := s.AddProductionTicket(order.ID, quote.ID)
+	ticket, err := s.AddProductionTicket(order.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetProductionFilamentPrinted(ticket.ID, filamentID, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveProductionQuoteFromOrder(order.ID, quote.ID); err != nil {
+	if err := s.RemoveProductionProductFromOrder(order.ID, product.ID); err != nil {
 		t.Fatal(err)
 	}
 	var marks int
@@ -1796,7 +1801,7 @@ func TestProductionPrintedMarksCascadeAndFreezeIntoArchive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	archivedTicket, err := s.AddProductionTicket(archivedOrder.ID, quote.ID)
+	archivedTicket, err := s.AddProductionTicket(archivedOrder.ID, product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1813,7 +1818,7 @@ func TestProductionPrintedMarksCascadeAndFreezeIntoArchive(t *testing.T) {
 	if err := s.ArchiveProductionOrder(archivedOrder.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteQuote(quote.ID); err != nil {
+	if err := s.DeleteProduct(product.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteFilament(filamentID); err != nil {
@@ -1830,10 +1835,10 @@ func TestProductionPrintedMarksCascadeAndFreezeIntoArchive(t *testing.T) {
 	}
 }
 
-func TestListQuoteOrderUsageCountsTicketsPerOpenOrder(t *testing.T) {
+func TestListProductOrderUsageCountsTicketsPerOpenOrder(t *testing.T) {
 	s := newTestStore(t)
-	quote := saveProductionQuote(t, s, "Usage quote")
-	other := saveProductionQuote(t, s, "Other quote")
+	product := saveProductionProduct(t, s, "Usage product")
+	other := saveProductionProduct(t, s, "Other product")
 
 	first, err := s.CreateProductionOrder("First order")
 	if err != nil {
@@ -1844,7 +1849,7 @@ func TestListQuoteOrderUsageCountsTicketsPerOpenOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []int64{first.ID, first.ID} {
-		if _, err := s.AddProductionTicket(id, quote.ID); err != nil {
+		if _, err := s.AddProductionTicket(id, product.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1859,7 +1864,7 @@ func TestListQuoteOrderUsageCountsTicketsPerOpenOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddProductionTicket(completed.ID, quote.ID); err != nil {
+	if _, err := s.AddProductionTicket(completed.ID, product.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.CompleteProductionOrder(completed.ID); err != nil {
@@ -1870,7 +1875,7 @@ func TestListQuoteOrderUsageCountsTicketsPerOpenOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddProductionTicket(archived.ID, quote.ID); err != nil {
+	if _, err := s.AddProductionTicket(archived.ID, product.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.CompleteProductionOrder(archived.ID); err != nil {
@@ -1884,14 +1889,14 @@ func TestListQuoteOrderUsageCountsTicketsPerOpenOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddProductionTicket(deleted.ID, quote.ID); err != nil {
+	if _, err := s.AddProductionTicket(deleted.ID, product.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteProductionOrder(deleted.ID); err != nil {
 		t.Fatal(err)
 	}
 
-	usage, err := s.ListQuoteOrderUsage(quote.ID)
+	usage, err := s.ListProductOrderUsage(product.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

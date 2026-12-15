@@ -4,9 +4,9 @@ import "errors"
 
 // ReverseInput reúne os dados do simulador reverso.
 type ReverseInput struct {
-	QuoteName          string
-	QuoteFinalPrice    Cents
-	QuoteMarginPercent BasisPoints
+	ProductName          string
+	ProductFinalPrice    Cents
+	ProductMarginPercent BasisPoints
 	Pricing            PricingSnapshot
 	CompetitorPrice    Cents
 }
@@ -15,7 +15,7 @@ type ReverseInput struct {
 // Das + CBS + IBS; os componentes ficam expostos para que o detalhamento
 // reconcilie com o total.
 type ReverseResult struct {
-	QuoteName         string      `json:"quoteName"`
+	ProductName         string      `json:"productName"`
 	Regime            TaxRegime   `json:"regime"`
 	TaxesEnabled      bool        `json:"taxesEnabled"`
 	ProductionCost    Cents       `json:"productionCost"`
@@ -37,8 +37,8 @@ type ReverseResult struct {
 // Reverse reconstrói o C3D a partir do preço/margem salvos e calcula o lucro
 // com o preço do concorrente usando o snapshot do marketplace (ou venda direta).
 func Reverse(in ReverseInput) (ReverseResult, error) {
-	if in.QuoteFinalPrice <= 0 {
-		return ReverseResult{}, errors.New(ReverseNoQuotePriceError)
+	if in.ProductFinalPrice <= 0 {
+		return ReverseResult{}, errors.New(ReverseNoProductPriceError)
 	}
 	if in.CompetitorPrice <= 0 {
 		return ReverseResult{}, errors.New(ReverseInvalidPriceError)
@@ -59,11 +59,11 @@ func reverseMarketplace(in ReverseInput, snapshot MarketplaceSnapshot) (ReverseR
 	if quantity <= 0 {
 		quantity = 1
 	}
-	quoteResult := EvaluateMarketplace(snapshot, inputs, in.QuoteFinalPrice)
-	quoteDas, quoteCBS, quoteIBS := marketplaceTaxParts(quoteResult.GrossCents, in.Pricing)
-	quoteTaxes := Cents(satAdd(satAdd(int64(quoteDas), int64(quoteCBS)), int64(quoteIBS)))
-	quoteProfit := ApplyBP(marketplaceBase(quoteResult.GrossCents, in.Pricing), in.QuoteMarginPercent)
-	cost := Cents(satSub(satSub(satSub(int64(quoteResult.GrossCents), int64(quoteResult.FeesCents)), int64(quoteTaxes)), int64(quoteProfit)))
+	productResult := EvaluateMarketplace(snapshot, inputs, in.ProductFinalPrice)
+	productDas, productCBS, productIBS := marketplaceTaxParts(productResult.GrossCents, in.Pricing)
+	productTaxes := Cents(satAdd(satAdd(int64(productDas), int64(productCBS)), int64(productIBS)))
+	productProfit := ApplyBP(marketplaceBase(productResult.GrossCents, in.Pricing), in.ProductMarginPercent)
+	cost := Cents(satSub(satSub(satSub(int64(productResult.GrossCents), int64(productResult.FeesCents)), int64(productTaxes)), int64(productProfit)))
 	if cost < 0 {
 		return ReverseResult{}, errors.New(ReverseNegativeCostError)
 	}
@@ -82,7 +82,7 @@ func reverseMarketplace(in ReverseInput, snapshot MarketplaceSnapshot) (ReverseR
 		fixedFeePercent = BasisPoints(MulDiv(int64(fixedFee), BasisPointsScale, int64(result.GrossCents)))
 	}
 	return ReverseResult{
-		QuoteName:         in.QuoteName,
+		ProductName:         in.ProductName,
 		Regime:            in.Pricing.Regime,
 		TaxesEnabled:      in.Pricing.TaxesEnabled,
 		ProductionCost:    cost / Cents(quantity),

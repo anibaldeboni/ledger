@@ -18,7 +18,7 @@ const (
 	// not be fully migrated; LegacySnapshot keeps the raw value for audit.
 	migrationErrorLegacySnapshotUnmigratable = "legacy_snapshot_unmigratable"
 	// migrationErrorLegacyChannelUnresolved marks a legacy channel that no
-	// marketplace could represent; the quote degrades to a safe direct sale.
+	// marketplace could represent; the product degrades to a safe direct sale.
 	migrationErrorLegacyChannelUnresolved = "legacy_channel_unresolved"
 	// legacyMarketplaceSnapshotRepairKey gates the one-time repair of frozen
 	// snapshots written with a phantom marketplace id 0.
@@ -40,10 +40,10 @@ type legacyChannelSnapshot struct {
 	Tiers             []legacyTier       `json:"tiers"`
 }
 
-// migrateLegacyChannelsAndQuotes converts the flat sales_channels model and
-// every old quote snapshot into marketplaces/rules, then drops the legacy table.
+// migrateLegacyChannelsAndProducts converts the flat sales_channels model and
+// every old product snapshot into marketplaces/rules, then drops the legacy table.
 // It runs once after the marketplace schema exists.
-func migrateLegacyChannelsAndQuotes(db *sql.DB) error {
+func migrateLegacyChannelsAndProducts(db *sql.DB) error {
 	var value string
 	err := db.QueryRow(`SELECT value FROM schema_meta WHERE key = ?`, legacyMarketplaceMigrationKey).Scan(&value)
 	if err == nil && value == "done" {
@@ -62,7 +62,7 @@ func migrateLegacyChannelsAndQuotes(db *sql.DB) error {
 			return err
 		}
 	}
-	if err := migrateLegacyQuoteSnapshots(db); err != nil {
+	if err := migrateLegacyProductSnapshots(db); err != nil {
 		return err
 	}
 	if hasLegacy {
@@ -185,8 +185,8 @@ func isDefaultLegacyChannel(channel legacyChannelSnapshot) bool {
 	return false
 }
 
-func migrateLegacyQuoteSnapshots(db *sql.DB) error {
-	rows, err := db.Query(`SELECT id, pricing_snapshot_json, created_at FROM quotes WHERE pricing_snapshot_json <> ''`)
+func migrateLegacyProductSnapshots(db *sql.DB) error {
+	rows, err := db.Query(`SELECT id, pricing_snapshot_json, created_at FROM products WHERE pricing_snapshot_json <> ''`)
 	if err != nil {
 		return err
 	}
@@ -281,7 +281,7 @@ func migrateLegacyQuoteSnapshots(db *sql.DB) error {
 	rows.Close()
 
 	for _, item := range updates {
-		if _, err := db.Exec(`UPDATE quotes SET pricing_snapshot_json = ? WHERE id = ?`, item.raw, item.id); err != nil {
+		if _, err := db.Exec(`UPDATE products SET pricing_snapshot_json = ? WHERE id = ?`, item.raw, item.id); err != nil {
 			return err
 		}
 	}
@@ -332,7 +332,7 @@ func builtinMarketplaceByName(db *sql.DB, name string) (marketplaceID, versionID
 }
 
 // repairLegacyMarketplaceSnapshotIDs fixes frozen snapshots written by the
-// first migration pass with MarketplaceID 0: the quote form read that as "no
+// first migration pass with MarketplaceID 0: the product form read that as "no
 // marketplace" while the backend still applied their rules. Known builtin
 // names get their identity back; an unresolvable snapshot becomes a safe direct
 // sale with the raw payload kept for audit.
@@ -346,7 +346,7 @@ func repairLegacyMarketplaceSnapshotIDs(db *sql.DB) error {
 		return err
 	}
 
-	rows, err := db.Query(`SELECT id, pricing_snapshot_json FROM quotes WHERE pricing_snapshot_json <> ''`)
+	rows, err := db.Query(`SELECT id, pricing_snapshot_json FROM products WHERE pricing_snapshot_json <> ''`)
 	if err != nil {
 		return err
 	}
@@ -398,7 +398,7 @@ func repairLegacyMarketplaceSnapshotIDs(db *sql.DB) error {
 	rows.Close()
 
 	for _, item := range updates {
-		if _, err := db.Exec(`UPDATE quotes SET pricing_snapshot_json = ? WHERE id = ?`, item.raw, item.id); err != nil {
+		if _, err := db.Exec(`UPDATE products SET pricing_snapshot_json = ? WHERE id = ?`, item.raw, item.id); err != nil {
 			return err
 		}
 	}

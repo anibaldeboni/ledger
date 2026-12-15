@@ -23,7 +23,7 @@ type FixedCost struct {
 	Value        Cents
 }
 
-// CalcInput reúne as entradas do cálculo de um orçamento.
+// CalcInput reúne as entradas do cálculo de um produto.
 type CalcInput struct {
 	PrinterPowerW      float64
 	PrinterPurchase    Cents
@@ -38,7 +38,7 @@ type CalcInput struct {
 	Pricing            PricingSnapshot
 }
 
-// Costs é o detalhamento de custos e preço do orçamento.
+// Costs é o detalhamento de custos e preço do produto.
 type Costs struct {
 	Filament          Cents          `json:"filament"`
 	Energy            Cents          `json:"energy"`

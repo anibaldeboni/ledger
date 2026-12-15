@@ -140,13 +140,13 @@ assert.equal(rejected, true);
 assert.equal(afterFailure, "retry succeeded");
 submissionRenderer.unmount();
 
-// Keep the one-line quote-delete error path covered without importing Wails IPC.
-const quotes = readFileSync(new URL("../../src/pages/Quotes.tsx", import.meta.url), "utf8");
-assert.match(quotes, /catch \(e\) \{\s*setActionError\(e\);/);
+// Keep the one-line product-delete error path covered without importing Wails IPC.
+const products = readFileSync(new URL("../../src/pages/Products.tsx", import.meta.url), "utf8");
+assert.match(products, /catch \(e\) \{\s*setActionError\(e\);/);
 assert.match(
-  quotes,
+  products,
   /<ErrorBanner>\{actionError\}<\/ErrorBanner>/,
-  "quote action failures use the shared page-level error banner",
+  "product action failures use the shared page-level error banner",
 );
 
 // Every insert-capable settings section and the inline category form must use the guard.
@@ -169,10 +169,10 @@ for (const source of settingsSections) {
   );
 }
 const settings = readFileSync(new URL("../../src/pages/Settings.tsx", import.meta.url), "utf8");
-const quoteForm = readFileSync(new URL("../../src/pages/QuoteForm.tsx", import.meta.url), "utf8");
-assert.match(quoteForm, /const \{ busy, run: runExclusive \} = useSubmission\(\);/);
-assert.match(quoteForm, /await runExclusive\(async \(\) => \{/);
-assert.match(quoteForm, /disabled=\{!newCat\.name\.trim\(\) \|\| busy\}/);
+const productForm = readFileSync(new URL("../../src/pages/ProductForm.tsx", import.meta.url), "utf8");
+assert.match(productForm, /const \{ busy, run: runExclusive \} = useSubmission\(\);/);
+assert.match(productForm, /await runExclusive\(async \(\) => \{/);
+assert.match(productForm, /disabled=\{!newCat\.name\.trim\(\) \|\| busy\}/);
 
 // Importing from Spoolman refreshes the independently loaded filament list.
 assert.match(settings, /useAsync\(async \(\) => \(await LedgerService\.ListFilaments\(\)\) \?\? \[\], \[\]\)/);
@@ -180,11 +180,11 @@ assert.match(settings, /<SpoolmanSection list=\{spoolman\} onImported=\{filament
 const spoolman = settingsSections[3];
 assert.match(spoolman, /const count = await LedgerService\.ImportSpoolman\(value\.trim\(\)\);\s+onImported\(\);/);
 
-// Search by quote name filters from the third typed character on, ignoring
+// Search by product name filters from the third typed character on, ignoring
 // case and accents; shorter or blank terms keep the full list.
-const { filterQuotesByName } = await import("../../src/lib/search.ts");
-const quoteNames = [{ name: "Suporte de fone" }, { name: "Vaso Geométrico" }, { name: "Caixa" }];
-const names = (term: string) => filterQuotesByName(quoteNames, term).map((q) => q.name);
+const { filterProductsByName } = await import("../../src/lib/search.ts");
+const productNames = [{ name: "Suporte de fone" }, { name: "Vaso Geométrico" }, { name: "Caixa" }];
+const names = (term: string) => filterProductsByName(productNames, term).map((q) => q.name);
 assert.deepEqual(names(""), ["Suporte de fone", "Vaso Geométrico", "Caixa"]);
 assert.equal(names("su").length, 3);
 assert.deepEqual(names("sup"), ["Suporte de fone"]);
@@ -193,27 +193,27 @@ assert.deepEqual(names("geometrico"), ["Vaso Geométrico"]);
 assert.deepEqual(names("  vas  "), ["Vaso Geométrico"]);
 assert.deepEqual(names("xyz"), []);
 assert.match(
-  quotes,
-  /import\s*\{[\s\S]*?\bfilterQuotesByName\b[\s\S]*?\bsortQuotes\b[\s\S]*?type QuoteSort[\s\S]*?\}\s*from "\.\.\/lib\/search";/,
+  products,
+  /import\s*\{[\s\S]*?\bfilterProductsByName\b[\s\S]*?\bsortProducts\b[\s\S]*?type ProductSort[\s\S]*?\}\s*from "\.\.\/lib\/search";/,
 );
-assert.match(quotes, /<Input[^>]*type="search"/, "quote search uses the shared input component");
+assert.match(products, /<Input[^>]*type="search"/, "product search uses the shared input component");
 
 // Sorting by name and updated date toggles asc/desc without mutating the list.
-const { sortQuotes } = await import("../../src/lib/search.ts");
+const { sortProducts } = await import("../../src/lib/search.ts");
 const sortable = [
   { name: "banana", updatedAt: "2026-01-01T10:00:00Z" },
   { name: "Ábaco", updatedAt: "2026-03-01T10:00:00Z" },
   { name: "caixa", updatedAt: "2026-02-01T10:00:00Z" },
 ];
 const sortedNames = (key: "name" | "updated", dir: "asc" | "desc") =>
-  sortQuotes(sortable, { key, dir }).map((q) => q.name);
+  sortProducts(sortable, { key, dir }).map((q) => q.name);
 assert.deepEqual(sortedNames("name", "asc"), ["Ábaco", "banana", "caixa"]);
 assert.deepEqual(sortedNames("name", "desc"), ["caixa", "banana", "Ábaco"]);
 assert.deepEqual(sortedNames("updated", "asc"), ["banana", "caixa", "Ábaco"]);
 assert.deepEqual(sortedNames("updated", "desc"), ["Ábaco", "caixa", "banana"]);
 assert.deepEqual(sortable.map((q) => q.name), ["banana", "Ábaco", "caixa"]);
-assert.match(quotes, /sortQuotes\(filtered, sort\)/);
-assert.match(quotes, /onClick=\{\(\) => toggleSort\("name"\)\}/);
-assert.match(quotes, /onClick=\{\(\) => toggleSort\("updated"\)\}/);
+assert.match(products, /sortProducts\(filtered, sort\)/);
+assert.match(products, /onClick=\{\(\) => toggleSort\("name"\)\}/);
+assert.match(products, /onClick=\{\(\) => toggleSort\("updated"\)\}/);
 
 console.log("T10 hook and UI regression probes passed.");

@@ -128,13 +128,13 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
       Promise.all([
         LedgerService.ListProductionColumns(),
         LedgerService.ListProductionOrders(),
-        LedgerService.ListQuoteOptions(),
+        LedgerService.ListProductOptions(),
       ] as const),
     [],
   );
   const columns = lists.data?.[0] ?? [];
   const orders = lists.data?.[1] ?? [];
-  const quotes = lists.data?.[2] ?? [];
+  const products = lists.data?.[2] ?? [];
   const [newOrderTitle, setNewOrderTitle] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const orderTitleRef = useRef<HTMLInputElement>(null);
@@ -531,7 +531,7 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
                   key={order.id}
                   order={order}
                   columns={columns}
-                  quotes={quotes}
+                  products={products}
                   locale={locale}
                   busy={busy}
                   addingTicket={addingTicketOrderId === order.id}
@@ -540,9 +540,9 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
                       current === id ? null : id,
                     )
                   }
-                  onAddTicket={(orderId, quoteId) =>
+                  onAddTicket={(orderId, productId) =>
                     perform(() =>
-                      LedgerService.AddProductionTicket(orderId, quoteId),
+                      LedgerService.AddProductionTicket(orderId, productId),
                     )
                   }
                   onMoveTicket={moveTicket}
@@ -588,9 +588,9 @@ export default function ProductionBoard({ onOpenSettings }: { onOpenSettings: ()
               aria-hidden="true"
               className="w-56 rounded-xl bg-card p-3 text-sm text-card-foreground shadow-lg ring-1 ring-foreground/10"
             >
-              <p className="truncate font-medium">{activeTicket.quoteName}</p>
+              <p className="truncate font-medium">{activeTicket.productName}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                #{activeTicket.quoteId}
+                #{activeTicket.productId}
               </p>
             </div>
           ) : null}
