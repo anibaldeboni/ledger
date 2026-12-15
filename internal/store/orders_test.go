@@ -279,7 +279,7 @@ func TestOrderDraftRecalculatesConfirmsFreezesAndGeneratesProductionTickets(t *t
 	if err := s.SaveOrder(&order); err != nil {
 		t.Fatal(err)
 	}
-	if order.ID == 0 || order.Code != "PED-0001" || order.Status != domain.OrderStatusDraft {
+	if order.ID == 0 || order.Code != "ORD-0001" || order.Status != domain.OrderStatusDraft {
 		t.Fatalf("saved draft = %+v", order)
 	}
 	if order.ClientName != "Cliente Original" || order.ClientDocument != "11122233344" || order.ClientPhone != "11999990000" {
@@ -339,7 +339,7 @@ func TestOrderDraftRecalculatesConfirmsFreezesAndGeneratesProductionTickets(t *t
 		t.Fatalf("production orders = %+v", orders)
 	}
 	lane := orders[0]
-	if lane.SalesOrderID != confirmed.ID || lane.SalesOrderCode != "PED-0001" || lane.Title != "#PED-0001 - Cliente Confirmado" {
+	if lane.SalesOrderID != confirmed.ID || lane.SalesOrderCode != "ORD-0001" || lane.Title != "#ORD-0001 - Cliente Confirmado" {
 		t.Fatalf("production lane link = %+v", lane)
 	}
 	if len(lane.Tickets) != 2 {

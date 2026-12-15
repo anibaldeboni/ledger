@@ -144,7 +144,7 @@ assert.match(formatOrderDate("2026-12-15", "pt-BR"), /15\/12\/2026/);
 
 const makeOrder = (overrides = {}) => ({
   id: 1,
-  code: "PED-0001",
+  code: "ORD-0001",
   status: "draft",
   clientId: 1,
   clientName: "Ana Silva",
@@ -180,9 +180,9 @@ const makeOrder = (overrides = {}) => ({
   ...overrides,
 });
 const orderList = [
-  makeOrder({ id: 1, code: "PED-0001", clientName: "Ana Silva", orderDate: "2026-12-10" }),
-  makeOrder({ id: 2, code: "PED-0002", status: "confirmed", clientName: "João Souza", clientDocument: "98765432100", orderDate: "2026-12-12" }),
-  makeOrder({ id: 3, code: "PED-0003", status: "canceled", clientName: "Maria", orderDate: "2026-11-30" }),
+  makeOrder({ id: 1, code: "ORD-0001", clientName: "Ana Silva", orderDate: "2026-12-10" }),
+  makeOrder({ id: 2, code: "ORD-0002", status: "confirmed", clientName: "João Souza", clientDocument: "98765432100", orderDate: "2026-12-12" }),
+  makeOrder({ id: 3, code: "ORD-0003", status: "canceled", clientName: "Maria", orderDate: "2026-11-30" }),
 ];
 assert.deepEqual(
   filterOrders(orderList, { status: "confirmed" }).map((order) => order.id),
@@ -190,7 +190,7 @@ assert.deepEqual(
   "orders can be filtered by status",
 );
 assert.deepEqual(
-  filterOrders(orderList, { query: "PED-0003" }).map((order) => order.id),
+  filterOrders(orderList, { query: "ORD-0003" }).map((order) => order.id),
   [3],
   "orders can be searched by code",
 );
@@ -245,8 +245,8 @@ const productionOrders = [
   {
     id: 10,
     salesOrderId: 5,
-    salesOrderCode: "PED-0005",
-    title: "#PED-0005 - Ana",
+    salesOrderCode: "ORD-0005",
+    title: "#ORD-0005 - Ana",
     createdAt: "",
     updatedAt: "",
     completedAt: "",
@@ -278,6 +278,8 @@ const [
   orderItemsEditor,
   settingsPaymentMethods,
   settingsMarketplaces,
+  settingsOrders,
+  settingsPage,
   productForm,
   productionLane,
   appSource,
@@ -293,6 +295,8 @@ const [
   readFile(new URL("../../src/pages/OrderItemsEditor.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/SettingsPaymentMethods.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/SettingsMarketplaces.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/SettingsOrders.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/Settings.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/ProductForm.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/ProductionLane.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/App.tsx", import.meta.url), "utf8"),
@@ -421,6 +425,11 @@ assert.match(settingsPaymentMethods, /fixedFeePerOrder/);
 assert.match(settingsPaymentMethods, /anticipationFee/);
 assert.doesNotMatch(settingsPaymentMethods, /channelType|marketplaceEngineHint/);
 assert.match(settingsMarketplaces, /settings\.marketplaces\.inUseError/);
+assert.match(settingsOrders, /LedgerService\.SaveOrderCodePrefix\(/);
+assert.match(settingsOrders, /settings\.orders\.prefixLabel/);
+assert.match(settingsOrders, /settings\.orders\.prefixHint/);
+assert.match(settingsPage, /LedgerService\.GetOrderCodePrefix\(\)/);
+assert.match(settingsPage, /settings\.orders\.title/);
 
 assert.match(appSource, /nav\.orders/);
 assert.match(appSource, /nav\.clients/);
@@ -483,6 +492,9 @@ for (const [locale, catalog] of Object.entries(catalogs)) {
   assert.ok(catalog.settings.paymentMethods.title, `${locale} has the payment methods settings title`);
   assert.ok(catalog.settings.paymentMethods.isDefault, `${locale} has the default payment method label`);
   assert.ok(catalog.settings.marketplaces.inUseError, `${locale} has the marketplace in-use error`);
+  assert.ok(catalog.settings.orders.prefixLabel, `${locale} has the order code prefix label`);
+  assert.ok(catalog.settings.orders.prefixHint, `${locale} has the order code prefix hint`);
+  assert.ok(catalog.settings.hub.ordersSummary, `${locale} has the order code prefix hub summary`);
   assert.equal("channels" in catalog.settings, false, `${locale} drops the removed sales channels catalog`);
   assert.ok(catalog.settings.hub.paymentMethodsNone, `${locale} has the payment methods hub summary`);
   assert.ok(catalog.productForm.fields.salesChannel, `${locale} has the simulation channel label`);

@@ -51,6 +51,8 @@ func TestMigration14MovesDirectChannelToPaymentMethodAndPreservesOrder(t *testin
 		) SELECT 'PED-0001', 'draft', 'Ana', id, 350, 250, 50,
 			'2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
 		FROM sales_channels WHERE name = 'Pix / Dinheiro';
+		INSERT INTO production_orders (title, created_at, updated_at)
+		VALUES ('#PED-0001 - Ana', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
 	`); err != nil {
 		v13.Close()
 		t.Fatal(err)
@@ -76,15 +78,33 @@ func TestMigration14MovesDirectChannelToPaymentMethodAndPreservesOrder(t *testin
 		t.Fatalf("migrated Pix fees = %d/%d/%d, want 350/250/50", pixFixed, pixGateway, pixAnticipation)
 	}
 
-	var channelType, paymentName string
+	var prefix string
+	if err := s.db.QueryRow(`SELECT value FROM schema_meta WHERE key = 'order_code_prefix'`).Scan(&prefix); err != nil {
+		t.Fatal(err)
+	}
+	if prefix != "ORD" {
+		t.Fatalf("seeded order code prefix = %q, want ORD", prefix)
+	}
+
+	var orderCode, channelType, paymentName string
 	var paymentMethodID, fixedFee, paymentFixed, gateway, anticipation int64
 	if err := s.db.QueryRow(`
-		SELECT sales_channel_type, payment_method_id, payment_method_name_snapshot,
+		SELECT code, sales_channel_type, payment_method_id, payment_method_name_snapshot,
 			fixed_fee_snapshot, payment_fixed_fee_snapshot, payment_gateway_rate_snapshot,
 			anticipation_fee_snapshot
-		FROM orders WHERE code = 'PED-0001'`).
-		Scan(&channelType, &paymentMethodID, &paymentName, &fixedFee, &paymentFixed, &gateway, &anticipation); err != nil {
+		FROM orders WHERE id = 1`).
+		Scan(&orderCode, &channelType, &paymentMethodID, &paymentName, &fixedFee, &paymentFixed, &gateway, &anticipation); err != nil {
 		t.Fatal(err)
+	}
+	if orderCode != "ORD-0001" {
+		t.Fatalf("migrated order code = %q, want ORD-0001", orderCode)
+	}
+	var productionTitle string
+	if err := s.db.QueryRow(`SELECT title FROM production_orders WHERE id = 1`).Scan(&productionTitle); err != nil {
+		t.Fatal(err)
+	}
+	if productionTitle != "#ORD-0001 - Ana" {
+		t.Fatalf("migrated production title = %q, want #ORD-0001 - Ana", productionTitle)
 	}
 	if channelType != "DIRECT" || paymentMethodID == 0 || paymentName != "Pix" ||
 		fixedFee != 0 || paymentFixed != 350 || gateway != 250 || anticipation != 50 {
@@ -128,7 +148,7 @@ func TestMigration14NormalizesLegacyDirectChannelSnapshot(t *testing.T) {
 	var paymentName string
 	if err := s.db.QueryRow(`
 		SELECT sales_channel_snapshot_json, payment_method_name_snapshot
-		FROM orders WHERE code = 'PED-0002'`).Scan(&raw, &paymentName); err != nil {
+		FROM orders WHERE code = 'ORD-0002'`).Scan(&raw, &paymentName); err != nil {
 		t.Fatal(err)
 	}
 	if paymentName != "Cartão" || strings.Contains(raw, "DIRECT_CARD_LINK") {

@@ -366,7 +366,7 @@ func (s *Store) productOrderCalculationData(productID int64, profile domain.Fisc
 	return product, effective, productionCost, weight, nil
 }
 
-func (s *Store) saveOrderWrite(exec execer, order *domain.Order, status domain.OrderStatus, confirmedAt, now string) error {
+func (s *Store) saveOrderWrite(tx *sql.Tx, order *domain.Order, status domain.OrderStatus, confirmedAt, now string) error {
 	addressJSON, err := json.Marshal(order.ClientAddressSnapshot)
 	if err != nil {
 		return err
@@ -394,7 +394,7 @@ func (s *Store) saveOrderWrite(exec execer, order *domain.Order, status domain.O
 	if order.ID == 0 {
 		placeholder := fmt.Sprintf("pending-%d", time.Now().UnixNano())
 		args = append(args, placeholder, status, now)
-		res, err := exec.Exec(`
+		res, err := tx.Exec(`
 			INSERT INTO orders (
 				client_id, client_name, client_document, client_phone, client_address_snapshot,
 				sales_channel_type, marketplace_id, payment_method_id, payment_method_name_snapshot,
@@ -412,8 +412,12 @@ func (s *Store) saveOrderWrite(exec execer, order *domain.Order, status domain.O
 		if err != nil {
 			return err
 		}
-		order.Code = fmt.Sprintf("PED-%04d", order.ID)
-		if _, err := exec.Exec(`UPDATE orders SET code = ? WHERE id = ?`, order.Code, order.ID); err != nil {
+		prefix, err := readOrderCodePrefix(tx)
+		if err != nil {
+			return err
+		}
+		order.Code = formatOrderCode(prefix, order.ID)
+		if _, err := tx.Exec(`UPDATE orders SET code = ? WHERE id = ?`, order.Code, order.ID); err != nil {
 			return err
 		}
 		order.Status = status
@@ -423,7 +427,7 @@ func (s *Store) saveOrderWrite(exec execer, order *domain.Order, status domain.O
 		return nil
 	}
 	args = append(args, status, order.ID)
-	res, err := exec.Exec(`
+	res, err := tx.Exec(`
 		UPDATE orders SET
 			client_id=?, client_name=?, client_document=?, client_phone=?, client_address_snapshot=?,
 			sales_channel_type=?, marketplace_id=?, payment_method_id=?, payment_method_name_snapshot=?,

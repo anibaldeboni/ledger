@@ -511,7 +511,9 @@
       "marketplacesSummary": "{{count}} marketplaces",
       "paymentMethodsNone": "No payment methods",
       "paymentMethodsSummary_one": "{{count}} payment method",
-      "paymentMethodsSummary_other": "{{count}} payment methods"
+      "paymentMethodsSummary_other": "{{count}} payment methods",
+      "ordersNoPrefix": "No prefix",
+      "ordersSummary": "Prefix: {{prefix}}"
     },
     "items": {
       "printer": "printer {{name}}",
@@ -745,6 +747,16 @@
         "name": "Payment method",
         "fees": "Fees"
       }
+    },
+    "orders": {
+      "title": "Orders",
+      "description": "Commercial order settings.",
+      "codeTitle": "Order code",
+      "prefixLabel": "Order code prefix",
+      "prefixPlaceholder": "ORD",
+      "prefixHint": "New orders use the code {{example}}. Leave blank to use the number only; existing orders keep their code.",
+      "prefixInvalid": "Use up to 10 letters or numbers (no spaces or symbols).",
+      "saved": "Prefix saved."
     }
   },
   "fiscal": {

@@ -10,6 +10,7 @@ import {
   Landmark,
   Plug,
   Printer,
+  ShoppingCart,
   Spool,
   Tags,
   Zap,
@@ -26,6 +27,7 @@ import { FilamentsSection } from "./SettingsFilaments";
 import { FiscalSection } from "./SettingsFiscal";
 import { PrintersSection } from "./SettingsPrinters";
 import { MarketplacesSection } from "./SettingsMarketplaces";
+import { OrderSettingsSection } from "./SettingsOrders";
 import { PaymentMethodsSection } from "./SettingsPaymentMethods";
 import { SpoolmanSection } from "./SettingsSpoolman";
 import { TariffsSection } from "./SettingsTariffs";
@@ -33,6 +35,7 @@ import { TariffsSection } from "./SettingsTariffs";
 type SectionId =
   | "fiscal"
   | "marketplaces"
+  | "orders"
   | "paymentMethods"
   | "printers"
   | "tariffs"
@@ -90,6 +93,7 @@ export default function Settings() {
   const fiscalRates = useAsync(async () => (await LedgerService.ListFiscalRates()) ?? [], []);
   const marketplaces = useAsync(async () => (await LedgerService.ListMarketplaces()) ?? [], []);
   const paymentMethods = useAsync(async () => (await LedgerService.ListPaymentMethods()) ?? [], []);
+  const orderCodePrefix = useAsync(async () => (await LedgerService.GetOrderCodePrefix()) ?? "", []);
 
   if (section !== null) {
     return (
@@ -106,6 +110,7 @@ export default function Settings() {
         </Button>
         {section === "fiscal" ? <FiscalSection profile={fiscalProfile} rates={fiscalRates} /> : null}
         {section === "marketplaces" ? <MarketplacesSection list={marketplaces} /> : null}
+        {section === "orders" ? <OrderSettingsSection prefix={orderCodePrefix} /> : null}
         {section === "paymentMethods" ? <PaymentMethodsSection list={paymentMethods} /> : null}
         {section === "printers" ? <PrintersSection list={printers} /> : null}
         {section === "tariffs" ? <TariffsSection list={tariffs} /> : null}
@@ -143,6 +148,14 @@ export default function Settings() {
       : paymentMethodCount === 0
         ? t("settings.hub.paymentMethodsNone")
         : t("settings.hub.paymentMethodsSummary", { count: paymentMethodCount });
+
+  const orderPrefix = orderCodePrefix.data;
+  const orderSummary =
+    orderPrefix === null
+      ? pending(orderCodePrefix)
+      : orderPrefix.trim() === ""
+        ? t("settings.hub.ordersNoPrefix")
+        : t("settings.hub.ordersSummary", { prefix: orderPrefix });
 
   const marketplaceCount = marketplaces.data?.length;
   const marketplaceSummary =
@@ -228,6 +241,12 @@ export default function Settings() {
           title={t("settings.paymentMethods.title")}
           summary={paymentMethodSummary}
           onOpen={() => setSection("paymentMethods")}
+        />
+        <HubCard
+          icon={ShoppingCart}
+          title={t("settings.orders.title")}
+          summary={orderSummary}
+          onOpen={() => setSection("orders")}
         />
         <HubCard
           icon={Printer}

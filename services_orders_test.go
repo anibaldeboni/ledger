@@ -57,6 +57,16 @@ func TestOrdersServiceFlow(t *testing.T) {
 	if err := service.DeletePaymentMethod(customPayment.ID); err != nil {
 		t.Fatalf("delete unused payment method = %v", err)
 	}
+	prefix, err := service.GetOrderCodePrefix()
+	if err != nil || prefix != "ORD" {
+		t.Fatalf("seeded order code prefix = %q, err=%v", prefix, err)
+	}
+	if savedPrefix, err := service.SaveOrderCodePrefix("vnd"); err != nil || savedPrefix != "VND" {
+		t.Fatalf("save order code prefix = %q, err=%v", savedPrefix, err)
+	}
+	if savedPrefix, err := service.SaveOrderCodePrefix("ORD"); err != nil || savedPrefix != "ORD" {
+		t.Fatalf("restore order code prefix = %q, err=%v", savedPrefix, err)
+	}
 	order, err := service.SaveOrder(domain.Order{
 		ClientID: client.ID, SalesChannelType: domain.SalesChannelDirect, PaymentMethodID: defaultPayment.ID,
 		DiscountAmount: 500,
@@ -65,7 +75,7 @@ func TestOrdersServiceFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if order.Code != "PED-0001" || order.TotalPaidByCustomer != 9500 {
+	if order.Code != "ORD-0001" || order.TotalPaidByCustomer != 9500 {
 		t.Fatalf("service saved order = %+v", order)
 	}
 	confirmed, err := service.ConfirmOrder(order.ID)
@@ -79,7 +89,7 @@ func TestOrdersServiceFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(lanes) != 1 || lanes[0].SalesOrderID != order.ID || lanes[0].SalesOrderCode != "PED-0001" || len(lanes[0].Tickets) != 2 {
+	if len(lanes) != 1 || lanes[0].SalesOrderID != order.ID || lanes[0].SalesOrderCode != "ORD-0001" || len(lanes[0].Tickets) != 2 {
 		t.Fatalf("service production lane = %+v", lanes)
 	}
 	orders, err := service.ListOrders()

@@ -162,6 +162,10 @@ export function GetOrder(id: number): $CancellablePromise<domain$0.Order> {
     return $Call.ByID(274233356, id);
 }
 
+export function GetOrderCodePrefix(): $CancellablePromise<string> {
+    return $Call.ByID(2248207773);
+}
+
 export function GetPaymentMethod(id: number): $CancellablePromise<domain$0.PaymentMethod> {
     return $Call.ByID(11261863, id);
 }
@@ -307,6 +311,10 @@ export function SaveMarketplaceVersion(version: domain$0.MarketplaceVersion): $C
 
 export function SaveOrder(order: domain$0.Order): $CancellablePromise<domain$0.Order> {
     return $Call.ByID(2828380663, order);
+}
+
+export function SaveOrderCodePrefix(prefix: string): $CancellablePromise<string> {
+    return $Call.ByID(1508227178, prefix);
 }
 
 export function SavePaymentMethod(method: domain$0.PaymentMethod): $CancellablePromise<domain$0.PaymentMethod> {

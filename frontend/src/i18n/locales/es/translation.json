@@ -511,7 +511,9 @@
       "marketplacesSummary": "{{count}} marketplaces",
       "paymentMethodsNone": "Sin medios de pago",
       "paymentMethodsSummary_one": "{{count}} medio de pago",
-      "paymentMethodsSummary_other": "{{count}} medios de pago"
+      "paymentMethodsSummary_other": "{{count}} medios de pago",
+      "ordersNoPrefix": "Sin prefijo",
+      "ordersSummary": "Prefijo: {{prefix}}"
     },
     "items": {
       "printer": "impresora {{name}}",
@@ -745,6 +747,16 @@
         "name": "Medio de pago",
         "fees": "Tarifas"
       }
+    },
+    "orders": {
+      "title": "Pedidos",
+      "description": "Configuración de los pedidos comerciales.",
+      "codeTitle": "Código del pedido",
+      "prefixLabel": "Prefijo del código del pedido",
+      "prefixPlaceholder": "ORD",
+      "prefixHint": "Los pedidos nuevos usan el código {{example}}. Déjalo en blanco para usar solo el número; los pedidos existentes mantienen su código.",
+      "prefixInvalid": "Usa hasta 10 letras o números (sin espacios ni símbolos).",
+      "saved": "Prefijo guardado."
     }
   },
   "fiscal": {

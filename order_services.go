@@ -68,6 +68,14 @@ func (s *LedgerService) DeletePaymentMethod(id int64) error {
 
 // --- Pedidos ----------------------------------------------------------------
 
+func (s *LedgerService) GetOrderCodePrefix() (string, error) {
+	return s.store.GetOrderCodePrefix()
+}
+
+func (s *LedgerService) SaveOrderCodePrefix(prefix string) (string, error) {
+	return s.store.SaveOrderCodePrefix(prefix)
+}
+
 func (s *LedgerService) ListOrders() ([]domain.Order, error) {
 	return s.store.ListOrders()
 }
