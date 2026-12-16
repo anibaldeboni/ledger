@@ -159,14 +159,8 @@ func (OrderFinancialCalculatorService) Calculate(in OrderCalculationInput) (Orde
 				deduction = Cents(satAdd(int64(deduction), int64(fixedCost.Value)))
 			}
 		}
-		unitPrice := Cents(satSub(int64(baseUnitPrice), int64(deduction)))
-		if unitPrice < 0 {
-			unitPrice = 0
-		}
-		productionCost := Cents(satSub(int64(item.ProductionCost), int64(deduction)))
-		if productionCost < 0 {
-			productionCost = 0
-		}
+		unitPrice := max(Cents(satSub(int64(baseUnitPrice), int64(deduction))), 0)
+		productionCost := max(Cents(satSub(int64(item.ProductionCost), int64(deduction))), 0)
 		subtotal := Cents(satMul(int64(unitPrice), item.Quantity))
 		itemSubtotals[i] = subtotal
 		itemsSubtotal = Cents(satAdd(int64(itemsSubtotal), int64(subtotal)))
@@ -308,10 +302,7 @@ func allocateOrderDiscount(subtotals []Cents, itemsSubtotal, discount Cents) []C
 	}
 	var sum Cents
 	for i, subtotal := range subtotals {
-		part := Cents(mulDivTruncAll(int64(itemsSubtotal), int64(discount), int64(subtotal)))
-		if part > subtotal {
-			part = subtotal
-		}
+		part := min(Cents(mulDivTruncAll(int64(itemsSubtotal), int64(discount), int64(subtotal))), subtotal)
 		allocated[i] = part
 		sum = Cents(satAdd(int64(sum), int64(part)))
 	}
@@ -321,10 +312,7 @@ func allocateOrderDiscount(subtotals []Cents, itemsSubtotal, discount Cents) []C
 		if capacity <= 0 {
 			continue
 		}
-		add := remaining
-		if add > capacity {
-			add = capacity
-		}
+		add := min(remaining, capacity)
 		allocated[i] = Cents(satAdd(int64(allocated[i]), int64(add)))
 		remaining = Cents(satSub(int64(remaining), int64(add)))
 	}
