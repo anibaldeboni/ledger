@@ -446,13 +446,18 @@ export default function ProductForm({
   const canSave =
     valid &&
     name.trim() !== "" &&
+    (productId !== undefined || margin > 0) &&
     result !== null &&
     result.selected.error === "" &&
     calcError === null;
 
-  // Cálculo só é possível com insumos válidos; margem negativa é permitida em
-  // produtos já salvos (preço ajustado com prejuízo), nunca em um novo.
-  const canCalculate = margin < 10000 && (margin > 0 || productId !== undefined);
+  // No modo preço ajustado o cálculo é inverso e não depende da margem
+  // derivada (que pode ficar negativa durante a digitação); no modo margem,
+  // margem negativa só é permitida em produto já salvo (preço com prejuízo).
+  const canCalculate =
+    priceWasAdjusted
+      ? adjustedPriceValid
+      : margin < 10000 && (margin > 0 || productId !== undefined);
   const calcReady =
     pricingReady && printerId > 0 && tariffId > 0 && platesValid && failureValid && canCalculate;
 

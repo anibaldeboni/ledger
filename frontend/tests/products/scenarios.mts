@@ -139,6 +139,16 @@ assert.match(productFormPage, /finalPrice:\s*priceWasAdjusted\s*\?\s*adjustedPri
 assert.match(productFormPage, /setAdjustedPrice\(value\);\s*setPriceWasAdjusted\(value > 0\);/, "clearing an adjustment returns to the calculated sale price");
 assert.match(productFormPage, /setAdjustedPrice\(costs\.selected\.finalPrice\)/, "auto-calculated prices fill the sale-price input");
 assert.match(productFormPage, /\(\(priceWasAdjusted \|\| result\)[\s\S]*?\?\s*adjustedPriceValid\s*:\s*margin > 0 && margin < 10000/, "saved loss-making products remain editable without relaxing new-product margin validation");
+assert.match(
+  productFormPage,
+  /const canCalculate =\s*priceWasAdjusted\s*\?\s*adjustedPriceValid\s*:\s*margin < 10000 && \(margin > 0 \|\| productId !== undefined\);/,
+  "adjusting the sale price keeps calculating from the adjusted price even when a partial value derives a negative margin",
+);
+assert.match(
+  productFormPage,
+  /\(productId !== undefined \|\| margin > 0\)/,
+  "a new product cannot be saved with a negative margin derived from an adjusted sale price",
+);
 assert.match(productPage, /\bSend\b/, "each product row has a Send action");
 assert.match(productPage, /\bBetweenHorizontalStart\b/, "new-order creation uses the requested icon");
 assert.match(
