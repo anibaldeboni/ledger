@@ -68,7 +68,7 @@ conexão e importar os carretéis de filamento cadastrados.
 
 - Go + [Wails v3](https://v3.wails.io/)
 - SQLite via [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite) (sem cgo)
-- React + TypeScript + Vite
+- React + TypeScript + Tailwind + shadcn + Vite
 
 ### Dados do aplicativo
 
