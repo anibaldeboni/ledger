@@ -520,9 +520,9 @@ assert.match(productForm, /productForm\.channel\.simulationHint/);
 
 assert.match(productionLane, /order\.salesOrderCode/);
 assert.doesNotMatch(productionLane, /order\.salesOrderId/);
-assert.match(productionLane, /ticket\.salesOrderItemId/);
+assert.doesNotMatch(productionLane, /ticket\.salesOrderItemId/);
 assert.doesNotMatch(productionLane, /production\.salesOrderRef/);
-assert.match(productionLane, /production\.ticketSalesOrderRef/);
+assert.doesNotMatch(productionLane, /production\.ticketSalesOrderRef/);
 
 // --- i18n coverage for new surface -----------------------------------------
 const catalogs = Object.fromEntries(
@@ -577,7 +577,7 @@ for (const [locale, catalog] of Object.entries(catalogs)) {
   assert.ok(catalog.settings.hub.paymentMethodsNone, `${locale} has the payment methods hub summary`);
   assert.ok(catalog.productForm.fields.salesChannel, `${locale} has the simulation channel label`);
   assert.equal("salesOrderRef" in catalog.production, false, `${locale} drops the duplicated lane sales order text key`);
-  assert.ok(catalog.production.ticketSalesOrderRef, `${locale} has the ticket sales order reference`);
+  assert.equal("ticketSalesOrderRef" in catalog.production, false, `${locale} drops the removed ticket sales order reference`);
 }
 assert.equal(
   catalogs["pt-BR"].orders.form.sections.client,

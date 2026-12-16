@@ -11,7 +11,6 @@ import {
   ShieldPlus,
   RotateCcwClock,
   Printer3d,
-  Receipt,
   StickyNote,
 } from "lucide-react";
 import {
@@ -309,7 +308,6 @@ export default function ProductionLane({
         <StageCell
           key={column.id}
           orderId={order.id}
-          salesOrderCode={order.salesOrderCode}
           column={column}
           tickets={tickets.filter((ticket) => ticket.columnId === column.id)}
           columns={columns}
@@ -325,7 +323,6 @@ export default function ProductionLane({
 
 function StageCell({
   orderId,
-  salesOrderCode,
   column,
   tickets,
   columns,
@@ -335,7 +332,6 @@ function StageCell({
   onToggleFilament,
 }: {
   orderId: number;
-  salesOrderCode: string;
   column: ProductionColumn;
   tickets: ProductionTicket[];
   columns: ProductionColumn[];
@@ -365,7 +361,6 @@ function StageCell({
           <TicketCard
             key={ticket.id}
             ticket={ticket}
-            salesOrderCode={salesOrderCode}
             columns={columns}
             locale={locale}
             busy={busy}
@@ -381,7 +376,6 @@ function StageCell({
 
 function TicketCard({
   ticket,
-  salesOrderCode,
   columns,
   locale,
   busy,
@@ -390,7 +384,6 @@ function TicketCard({
   onToggleFilament,
 }: {
   ticket: ProductionTicket;
-  salesOrderCode: string;
   columns: ProductionColumn[];
   locale: string;
   busy: boolean;
@@ -446,15 +439,6 @@ function TicketCard({
           </Badge>
         </CardAction>
         <CardDescription className="flex flex-wrap items-center gap-1.5">
-          {salesOrderCode && ticket.salesOrderItemId > 0 ? (
-            <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
-              <Receipt className="size-4" aria-hidden="true" />
-              {t("production.ticketSalesOrderRef", {
-                code: salesOrderCode,
-                itemId: ticket.salesOrderItemId,
-              })}
-            </span>
-          ) : null}
           <Tooltip>
             <TooltipTrigger asChild>
               <span

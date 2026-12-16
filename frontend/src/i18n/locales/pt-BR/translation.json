@@ -279,8 +279,7 @@
     },
     "emptyOrdersTitle": "Nenhuma ordem de produção",
     "noStagesTitle": "Nenhuma etapa",
-    "noSearchResultsTitle": "Nenhum resultado",
-    "ticketSalesOrderRef": "{{code}} · item {{itemId}}"
+    "noSearchResultsTitle": "Nenhum resultado"
   },
   "common": {
     "add": "Adicionar",
