@@ -467,16 +467,21 @@ assert.match(orderItemsEditor, /<Table className="w-full table-fixed">/);
 assert.doesNotMatch(orderItemsEditor, /min-w-\[/);
 assert.match(orderForm, /<Table className="w-full table-fixed">/);
 assert.doesNotMatch(orderForm, /min-w-\[52rem\]/);
-assert.match(orderProductPicker, /role="combobox"/);
-assert.match(orderProductPicker, /role="listbox"/);
-assert.match(orderProductPicker, /<Popover/);
-assert.match(orderProductPicker, /<PopoverContent/);
-assert.match(orderProductPicker, /filterOrderProducts\(/);
+assert.match(
+  orderProductPicker,
+  /SearchCombobox/,
+  "the order product picker reuses the shared searchable combobox",
+);
+assert.match(orderProductPicker, /selectedId=\{productId\}/);
+assert.match(orderProductPicker, /selectedLabel=\{productName\}/);
+assert.match(orderProductPicker, /description: brl\(product\.finalPrice, locale\)/);
 assert.match(orderProductPicker, /orders\.items\.productSearchPlaceholder/);
 assert.match(orderProductPicker, /orders\.items\.noProductsFound/);
-assert.match(orderProductPicker, /onChange=\{/);
-assert.match(orderProductPicker, /onFocus=/);
-assert.match(orderProductPicker, /ChevronDown/);
+assert.doesNotMatch(
+  orderProductPicker,
+  /role="combobox"|role="listbox"|<Popover|ChevronDown/,
+  "the order product picker no longer duplicates combobox implementation",
+);
 assert.match(orderCancelDialog, /unfinishedTicketsForSalesOrder\(/);
 assert.match(orderCancelDialog, /cancellableStages\(/);
 assert.match(orderCancelDialog, /MoveProductionTicket|unfinishedTicketsForSalesOrder/);
@@ -514,9 +519,9 @@ assert.match(productForm, /productForm\.fields\.salesChannel/);
 assert.match(productForm, /productForm\.channel\.simulationHint/);
 
 assert.match(productionLane, /order\.salesOrderCode/);
-assert.match(productionLane, /order\.salesOrderId/);
+assert.doesNotMatch(productionLane, /order\.salesOrderId/);
 assert.match(productionLane, /ticket\.salesOrderItemId/);
-assert.match(productionLane, /production\.salesOrderRef/);
+assert.doesNotMatch(productionLane, /production\.salesOrderRef/);
 assert.match(productionLane, /production\.ticketSalesOrderRef/);
 
 // --- i18n coverage for new surface -----------------------------------------
@@ -571,7 +576,7 @@ for (const [locale, catalog] of Object.entries(catalogs)) {
   assert.equal("channels" in catalog.settings, false, `${locale} drops the removed sales channels catalog`);
   assert.ok(catalog.settings.hub.paymentMethodsNone, `${locale} has the payment methods hub summary`);
   assert.ok(catalog.productForm.fields.salesChannel, `${locale} has the simulation channel label`);
-  assert.ok(catalog.production.salesOrderRef, `${locale} has the lane sales order reference`);
+  assert.equal("salesOrderRef" in catalog.production, false, `${locale} drops the duplicated lane sales order text key`);
   assert.ok(catalog.production.ticketSalesOrderRef, `${locale} has the ticket sales order reference`);
 }
 assert.equal(

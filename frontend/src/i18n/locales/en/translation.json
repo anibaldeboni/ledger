@@ -280,7 +280,6 @@
     "emptyOrdersTitle": "No production orders",
     "noStagesTitle": "No stages yet",
     "noSearchResultsTitle": "No results",
-    "salesOrderRef": "Sales order #{{id}}",
     "ticketSalesOrderRef": "{{code}} · item {{itemId}}"
   },
   "common": {
@@ -389,6 +388,7 @@
     },
     "options": {
       "chooseFilament": "Select a filament…",
+      "noFilamentsFound": "No filaments found",
       "chooseCategory": "Select a category…",
       "ncmStandard": "Standard 100%",
       "ncmReduced60": "60% reduction (pays 40%)",

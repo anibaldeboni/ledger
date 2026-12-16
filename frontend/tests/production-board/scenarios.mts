@@ -8,6 +8,7 @@ import {
   parseProductionOrderSort,
   moveProductionColumnToIndex,
   productionColumnCapabilities,
+  productionOrderDisplayTitle,
   productionOrderSortStorageKey,
   readProductionOrderSort,
   reorderProductionColumns,
@@ -51,6 +52,27 @@ const orders = [
   order(2, "Alpha", "2026-01-03T00:00:00Z", "2026-01-05T00:00:00Z", [1, 2]),
   order(3, "Bravo", "2026-01-02T00:00:00Z", "2026-01-08T00:00:00Z"),
 ];
+
+assert.equal(
+  productionOrderDisplayTitle({ title: "#ORD-0005 - Ana", salesOrderCode: "ORD-0005" }),
+  "Ana",
+  "a sales-order production lane title drops the duplicated order code and keeps the client name",
+);
+assert.equal(
+  productionOrderDisplayTitle({ title: "#0005 - Ana", salesOrderCode: "0005" }),
+  "Ana",
+  "a prefixless sales order code is still stripped from the production lane title",
+);
+assert.equal(
+  productionOrderDisplayTitle({ title: "Encomenda de peças", salesOrderCode: "" }),
+  "Encomenda de peças",
+  "a standalone production order keeps its full title",
+);
+assert.equal(
+  productionOrderDisplayTitle({ title: "Encomenda renomeada", salesOrderCode: "ORD-0005" }),
+  "Encomenda renomeada",
+  "a custom production title without the sales order prefix is kept intact",
+);
 
 const orderTotalColumns = [
   { id: 10, name: "To-do", position: 0, isEntry: true, countsAsCancelled: false, marksFilamentsPrinted: false, completesOrder: false },
@@ -335,6 +357,21 @@ const stageManagerText = await readFile(new URL("../../src/pages/ProductionStage
 assert.match(boardText, /LedgerService\.ListProductOptions\(\)/, "the board loads lightweight product references for the ticket picker");
 assert.doesNotMatch(boardText, /LedgerService\.ListProducts\(\)/, "the board no longer loads full product summaries with filaments");
 assert.match(laneText, /products: ProductOption\[\]/, "the lane picker receives only product ids and names");
+assert.match(
+  laneText,
+  /productionOrderDisplayTitle\(order\)/,
+  "the production lane shows the title without duplicating the sales order code",
+);
+assert.doesNotMatch(
+  laneText,
+  /production\.salesOrderRef/,
+  "the production lane no longer repeats the sales order reference text",
+);
+assert.match(
+  laneText,
+  /#\{order\.salesOrderCode\}/,
+  "the production lane keeps the sales order code badge",
+);
 assert.match(laneText, /getProductionOrderTotal\(order,\s*columns\)/, "each production lane derives its total from the frozen agreed prices and stages");
 assert.match(laneText, /t\("production\.orderTotal"\)/, "the order total has a localized visible label");
 assert.match(laneText, /brl\(orderTotal,\s*locale\)/, "the order total uses the app's currency formatter");

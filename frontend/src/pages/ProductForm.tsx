@@ -27,6 +27,7 @@ import { IconButton } from "../components/icon-button";
 import { Page, PageSection } from "../components/page";
 import { PageHeader } from "../components/page-header";
 import { PercentInput } from "../components/percent-input";
+import { SearchCombobox } from "../components/search-combobox";
 import { StatusText } from "../components/status-text";
 import { TableSurface } from "../components/table-surface";
 import { Button } from "../components/ui/button";
@@ -1132,35 +1133,26 @@ export default function ProductForm({
                           <TableCell className="whitespace-normal">
                             <div className="flex min-w-0 items-center gap-2">
                               <ColorSwatch color={fil?.color} />
-                              <NativeSelect
+                              <SearchCombobox
                                 id={`product-filament-${i}`}
-                                aria-label={`${t("productForm.fields.filament")} ${i + 1}`}
-                                aria-invalid={rowTouched && p.filamentId === 0}
-                                value={p.filamentId}
-                                onChange={(e) =>
+                                label={`${t("productForm.fields.filament")} ${i + 1}`}
+                                invalid={rowTouched && p.filamentId === 0}
+                                selectedId={p.filamentId}
+                                options={filaments.map((f: Filament) => ({
+                                  id: f.id,
+                                  label: f.name,
+                                  description: `${f.material ? `${f.material} · ` : ""}${brl(f.pricePerKg, locale)}/kg`,
+                                }))}
+                                placeholder={t("productForm.options.chooseFilament")}
+                                emptyLabel={t("productForm.options.noFilamentsFound")}
+                                onSelect={(filamentId) =>
                                   setPlates((ps) =>
                                     ps.map((row, j) =>
-                                      j === i
-                                        ? {
-                                            ...row,
-                                            filamentId: Number(e.target.value),
-                                          }
-                                        : row,
+                                      j === i ? { ...row, filamentId } : row,
                                     ),
                                   )
                                 }
-                              >
-                                <option value={0}>
-                                  {t("productForm.options.chooseFilament")}
-                                </option>
-                                {filaments.map((f: Filament) => (
-                                  <option key={f.id} value={f.id}>
-                                    {f.name}
-                                    {f.material ? ` · ${f.material}` : ""} ·{" "}
-                                    {brl(f.pricePerKg, locale)}/kg
-                                  </option>
-                                ))}
-                              </NativeSelect>
+                              />
                             </div>
                           </TableCell>
                           <TableCell>

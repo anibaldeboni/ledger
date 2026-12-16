@@ -10,9 +10,9 @@ import { Page, PageSection } from "../components/page";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
 import { StatusText } from "../components/status-text";
+import { SearchCombobox } from "../components/search-combobox";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
-import { NativeSelect } from "../components/ui/native-select";
 import { brl, pct } from "../lib/format";
 import type { Cents } from "../lib/money";
 import { hybridActive } from "../lib/fiscal";
@@ -131,18 +131,19 @@ export default function ReverseSimulator() {
               <FieldGroup className="grid gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="reverse-product">{t("reverse.product")}</FieldLabel>
-                  <NativeSelect
+                  <SearchCombobox
                     id="reverse-product"
-                    value={productId}
-                    onChange={(event) => setProductId(Number(event.target.value))}
-                  >
-                    <option value={0}>{t("common.select")}</option>
-                    {products.map((summary) => (
-                      <option key={summary.id} value={summary.id}>
-                        {summary.name} · {brl(summary.finalPrice, locale)}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    label={t("reverse.product")}
+                    selectedId={productId}
+                    options={products.map((summary) => ({
+                      id: summary.id,
+                      label: summary.name,
+                      description: brl(summary.finalPrice, locale),
+                    }))}
+                    placeholder={t("orders.items.productSearchPlaceholder")}
+                    emptyLabel={t("orders.items.noProductsFound")}
+                    onSelect={setProductId}
+                  />
                 </Field>
                 <Field className="sm:col-span-2">
                   <FieldLabel htmlFor="reverse-price">{t("reverse.competitorPrice")}</FieldLabel>

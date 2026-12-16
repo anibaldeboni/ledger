@@ -280,7 +280,6 @@
     "emptyOrdersTitle": "Ninguna orden de producción",
     "noStagesTitle": "Sin etapas",
     "noSearchResultsTitle": "Sin resultados",
-    "salesOrderRef": "Pedido comercial #{{id}}",
     "ticketSalesOrderRef": "{{code}} · ítem {{itemId}}"
   },
   "common": {
@@ -389,6 +388,7 @@
     },
     "options": {
       "chooseFilament": "Selecciona un filamento…",
+      "noFilamentsFound": "No se encontraron filamentos",
       "chooseCategory": "Selecciona una categoría…",
       "ncmStandard": "Estándar 100%",
       "ncmReduced60": "Reducción 60% (paga 40%)",

@@ -135,6 +135,15 @@ export function moveProductionColumnToIndex<T>(
   return moved;
 }
 
+export function productionOrderDisplayTitle(
+  order: Pick<ProductionOrder, "title" | "salesOrderCode">,
+): string {
+  if (!order.salesOrderCode) return order.title;
+  const prefix = `#${order.salesOrderCode} - `;
+  if (!order.title.startsWith(prefix)) return order.title;
+  return order.title.slice(prefix.length) || order.title;
+}
+
 export function getProductionOrderTotal(
   order: ProductionOrder,
   columns: ProductionColumn[],

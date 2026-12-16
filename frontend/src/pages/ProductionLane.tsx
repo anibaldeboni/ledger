@@ -27,7 +27,10 @@ import type {
   ProductOption,
 } from "../../bindings/ledger/internal/domain/models";
 import { brl } from "../lib/format";
-import { getProductionOrderTotal } from "../lib/production-board";
+import {
+  getProductionOrderTotal,
+  productionOrderDisplayTitle,
+} from "../lib/production-board";
 import { Badge } from "../components/ui/badge";
 import { IconButton } from "../components/icon-button";
 import { MarqueeText } from "../components/marquee-text";
@@ -123,7 +126,7 @@ export default function ProductionLane({
       >
         <div className="flex items-start justify-between gap-3">
           <h2 className="min-w-0 break-words text-sm font-semibold leading-5">
-            {order.title}
+            {productionOrderDisplayTitle(order)}
           </h2>
           <Badge
             variant="secondary"
@@ -133,13 +136,10 @@ export default function ProductionLane({
           </Badge>
         </div>
         {order.salesOrderCode ? (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <div className="mt-2">
             <Badge variant="outline" className="tabular-nums">
               #{order.salesOrderCode}
             </Badge>
-            <span className="text-xs text-muted-foreground">
-              {t("production.salesOrderRef", { id: order.salesOrderId })}
-            </span>
           </div>
         ) : null}
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">

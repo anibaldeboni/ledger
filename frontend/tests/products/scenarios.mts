@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { filterByName } from "../../src/lib/search.ts";
+import { filterByName, filterSearchOptions } from "../../src/lib/search.ts";
 import { formatCents, parseCurrencyDigits } from "../../src/lib/money.ts";
 import { fixedCostValue } from "../../src/lib/product-fixed-cost.ts";
 import {
@@ -57,8 +57,63 @@ assert.deepEqual(
   "searches shorter than three characters keep every order",
 );
 
+const comboboxOptions = [
+  { id: 1, name: "PLA Preto" },
+  { id: 2, name: "PETG Azul" },
+];
+assert.deepEqual(
+  filterSearchOptions(comboboxOptions, " pla ", (option) => option.name).map((option) => option.id),
+  [1],
+  "searchable combobox options filter by name ignoring case, accents and surrounding whitespace",
+);
+assert.deepEqual(
+  filterSearchOptions(comboboxOptions, "", (option) => option.name).map((option) => option.id),
+  [1, 2],
+  "an empty combobox query lists every option",
+);
+
 const productPage = await readFile(new URL("../../src/pages/Products.tsx", import.meta.url), "utf8");
 const productFormPage = await readFile(new URL("../../src/pages/ProductForm.tsx", import.meta.url), "utf8");
+const searchCombobox = await readFile(
+  new URL("../../src/components/search-combobox.tsx", import.meta.url),
+  "utf8",
+);
+const reverseSimulatorPage = await readFile(
+  new URL("../../src/pages/ReverseSimulator.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(searchCombobox, /role="combobox"/, "the shared search combobox exposes the combobox role");
+assert.match(searchCombobox, /role="listbox"/, "the shared search combobox exposes a listbox");
+assert.match(searchCombobox, /<Popover/, "the shared search combobox lists options in a portal popover");
+assert.match(searchCombobox, /<PopoverContent/, "the shared search combobox uses the shared popover content");
+assert.match(searchCombobox, /onFocus=/, "focusing the combobox opens the option list");
+assert.match(searchCombobox, /onChange=\{/, "typing filters the combobox options");
+assert.match(searchCombobox, /ChevronDown/, "the combobox shows a dropdown affordance");
+assert.match(
+  productFormPage,
+  /<SearchCombobox[\s\S]*?id=\{`product-filament-\$\{i\}`\}[\s\S]*?selectedId=\{p\.filamentId\}/,
+  "the product form filament selector is the searchable combobox",
+);
+assert.match(
+  productFormPage,
+  /productForm\.options\.noFilamentsFound/,
+  "the filament combobox has a localized empty-search message",
+);
+assert.match(
+  reverseSimulatorPage,
+  /<SearchCombobox/,
+  "the reverse simulator product selector is the searchable combobox",
+);
+assert.match(
+  reverseSimulatorPage,
+  /selectedId=\{productId\}/,
+  "the reverse simulator combobox reflects the selected product",
+);
+assert.doesNotMatch(
+  reverseSimulatorPage,
+  /NativeSelect/,
+  "the reverse simulator no longer uses a native product select",
+);
 assert.doesNotMatch(
   productFormPage,
   /className=(?:"[^"]*\b(?:page-head|block|row|field|plate-row|plate-picker|chip|result|result-line|result-final|btn|toolbar|hint|error-text|invalid)\b|\{[^}]*\b(?:page-head|block|row|field|plate-row|plate-picker|chip|result|result-line|result-final|btn|toolbar|hint|error-text|invalid)\b)/,
@@ -215,6 +270,10 @@ const locales = await Promise.all(
 );
 for (const [locale, translations] of locales) {
   assert.ok(translations.productForm.fields.adjustedPrice, `${locale} has productForm.fields.adjustedPrice`);
+  assert.ok(
+    translations.productForm.options.noFilamentsFound,
+    `${locale} has productForm.options.noFilamentsFound`,
+  );
   for (const key of [
     "addToOrder",
     "orderSearchPlaceholder",

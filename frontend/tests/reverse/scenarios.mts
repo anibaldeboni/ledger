@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { reverseBreakdownRows } from "../../src/lib/reverse.ts";
 
 // Híbrido: CBS e IBS positivos aparecem entre o frete e o total de impostos.
@@ -30,3 +31,15 @@ assert.deepEqual(withFreight.map((row) => row.key), ["freight", "taxes"]);
 
 // Sem valores positivos nenhuma linha condicional é renderizada.
 assert.deepEqual(reverseBreakdownRows({ freight: 0, cbs: 0, ibs: 0, taxes: 0 }), []);
+
+const reverseSimulator = await readFile(
+  new URL("../../src/pages/ReverseSimulator.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(reverseSimulator, /<SearchCombobox/, "the reverse simulator uses the searchable combobox");
+assert.doesNotMatch(reverseSimulator, /NativeSelect/, "the reverse simulator no longer uses a native product select");
+assert.match(
+  reverseSimulator,
+  /orders\.items\.productSearchPlaceholder/,
+  "the product combobox reuses the searchable product placeholder",
+);

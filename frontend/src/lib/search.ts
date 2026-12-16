@@ -8,6 +8,16 @@ export function filterProductsByName<T extends { name: string }>(products: T[], 
   return filterByName(products, term, (product) => product.name);
 }
 
+export function filterSearchOptions<T>(
+  items: T[],
+  term: string,
+  getName: (item: T) => string,
+): T[] {
+  const needle = normalize(term.trim());
+  if (!needle) return items;
+  return items.filter((item) => normalize(getName(item)).includes(needle));
+}
+
 export type ProductSort = { key: "name" | "updated"; dir: "asc" | "desc" };
 
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base" });

@@ -11,6 +11,7 @@ import type {
 } from "../../bindings/ledger/internal/domain/models";
 import { applyBasisPoints, type BasisPoints, type Cents } from "./money.ts";
 import { normalizeDigits } from "./clients.ts";
+import { filterSearchOptions } from "./search.ts";
 
 export const orderStatuses = ["draft", "confirmed", "completed", "canceled"] as const;
 export type OrderStatusValue = (typeof orderStatuses)[number];
@@ -242,10 +243,7 @@ export function filterOrderProducts<T extends { name: string }>(
   query: string,
   limit = 0,
 ): T[] {
-  const needle = normalizeText(query.trim());
-  const matches = needle
-    ? products.filter((product) => normalizeText(product.name).includes(needle))
-    : products;
+  const matches = filterSearchOptions(products, query, (product) => product.name);
   return limit > 0 ? matches.slice(0, limit) : matches;
 }
 
