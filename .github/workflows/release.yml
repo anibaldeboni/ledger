@@ -50,6 +50,27 @@ jobs:
             exit 1
           fi
 
+      - name: Stamp version from tag
+        run: |
+          version="${TAG#v}"
+          fixed_version="${version%%-*}"
+          fixed_version="${fixed_version%%+*}"
+          jq --arg version "$version" --arg fixed "$fixed_version" '
+            .fixed.file_version = $fixed |
+            .fixed.product_version = $fixed |
+            .info["0409"].FileVersion = $version |
+            .info["0409"].ProductVersion = $version
+          ' build/windows/info.json > build/windows/info.json.tmp
+          mv build/windows/info.json.tmp build/windows/info.json
+          awk -v version="$version" '
+            /^version: "/ && !updated { print "version: \"" version "\""; updated = 1; next }
+            { print }
+            END { if (!updated) exit 1 }
+          ' build/linux/nfpm/nfpm.yaml > build/linux/nfpm/nfpm.yaml.tmp
+          mv build/linux/nfpm/nfpm.yaml.tmp build/linux/nfpm/nfpm.yaml
+          echo "Versão estampada: $version"
+          git diff -- build/windows/info.json build/linux/nfpm/nfpm.yaml
+
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
