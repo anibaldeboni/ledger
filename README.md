@@ -1,99 +1,119 @@
 # Ledger · Produtos 3D
 
-App desktop (Wails v3 + React) para calcular e guardar produtos de impressão 3D.
-Nova versão do `calc3d`, com múltiplos filamentos por produto (um por cor/plate),
-cadastros persistentes em SQLite e integração com o [Spoolman](https://donkie.github.io/Spoolman/).
+<p align="center">Apoie o desenvolvimento do Ledger via Ko-fi ou Pix:</p>
+<table align="center">
+  <tr>
+    <td align="center" valign="middle"><a href="https://ko-fi.com/P7G82CH2XV"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=3" width="150" alt="Contribua via Ko-fi"></a></td>
+    <td align="center" valign="middle"><img src="assets/qrcode-pix.png" width="150" alt="QR code para contribuição via Pix"></td>
+  </tr>
+</table>
 
-## Stack
+O Ledger ajuda quem trabalha com impressão 3D a calcular preços, organizar
+vendas e acompanhar a produção em um só lugar. Os dados ficam salvos no seu
+computador.
+
+## Para quem usa
+
+### Calcule o preço dos seus produtos
+
+Cadastre produtos com um ou mais filamentos — por exemplo, um para cada cor —
+e informe o tempo estimado de impressão. O Ledger considera material, energia,
+uso da impressora, custos fixos e margem de lucro para ajudar a definir o preço
+de venda.
+
+### Organize clientes e pedidos
+
+Cadastre clientes com CPF, telefone, endereço opcional e observações; o
+aplicativo formata o CPF e avisa quando ele já está cadastrado. Registre pedidos
+de venda direta ou de marketplaces e filtre-os por situação, cliente e período.
+O total pode incluir descontos, frete, subsídio, impostos por item e taxas do
+canal de venda e do meio de pagamento. Cadastre meios como Pix, Dinheiro e
+Cartão, com taxas fixas ou percentuais. Os valores são atualizados enquanto o
+pedido está sendo preparado e ficam registrados quando ele é confirmado.
+
+Um pedido pode voltar a rascunho enquanto a produção ainda não começou, ser
+concluído manualmente ou cancelado. Ao cancelar, você pode escolher o que fazer
+com os trabalhos que ainda não foram concluídos.
+
+### Acompanhe a produção
+
+Crie ordens de produção a partir dos produtos cadastrados e acompanhe cada item
+em um quadro de etapas. Cada cartão representa um trabalho; mova-o arrastando
+para outra etapa ou usando o seletor. Renomeie e reordene as etapas para
+acompanhar seu processo e escolha se uma etapa representa o início, um
+cancelamento, a impressão concluída ou o fim da ordem.
+
+Ordens concluídas podem ser arquivadas. O nome do produto e as estimativas ficam
+guardados como estavam ao arquivar, mesmo que o produto seja alterado depois.
+Excluir uma ordem a remove do quadro, mas preserva seu histórico.
+
+### Consulte o histórico e os relatórios
+
+Escolha as datas inicial e final para consultar as ordens concluídas naquele
+período. Os relatórios mostram a duração das ordens, o tempo gasto em cada
+etapa e estimativas de impressão e filamento; ordens excluídas entram apenas na
+contagem de canceladas. Você também pode exportar o resumo e os detalhes em
+CSV. Ao cancelar um trabalho, um motivo opcional pode aparecer no cartão, no
+arquivo e no relatório. As estimativas não representam o consumo medido da
+impressora.
+
+### Importe filamentos do Spoolman
+
+Conecte o Ledger ao [Spoolman](https://donkie.github.io/Spoolman/) para testar a
+conexão e importar os carretéis de filamento cadastrados.
+
+## Desenvolvimento e detalhes técnicos
+
+### Tecnologias
 
 - Go + [Wails v3](https://v3.wails.io/)
 - SQLite via [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite) (sem cgo)
 - React + TypeScript + Vite
 
-O banco fica em `$XDG_DATA_HOME/ledger/ledger.db` (criado no primeiro uso). Na
-primeira abertura de uma versão que usa WAL, o app converte o arquivo sozinho e
-guarda uma cópia do banco anterior em `ledger.db.bak`; migrações de schema
-também rodam automaticamente.
+### Dados do aplicativo
 
-## Desenvolvimento
+O banco SQLite fica em `$XDG_DATA_HOME/ledger/ledger.db` e é criado no primeiro
+uso. Na primeira abertura de uma versão que usa WAL, o aplicativo converte o
+arquivo sozinho e guarda uma cópia do banco anterior em `ledger.db.bak`.
+Migrações de schema também rodam automaticamente.
+
+### Desenvolvimento local
 
 ```bash
 cd frontend && npm install && cd ..
 wails3 dev          # hot-reload do frontend, rebuild do Go
 ```
 
-## Testes
+### Testes
 
 ```bash
 make test
 cd frontend && npm run test:i18n
 ```
 
-`make test` executa `go test ./...`, os testes de pedidos, do quadro e dos relatórios de produção, hooks, duração de impressão e tema, e a build do frontend. Execute `cd frontend && npm run test:i18n` separadamente.
+`make test` executa `go test ./...`, testes de pedidos, quadro e relatórios de
+produção, hooks, duração de impressão e tema, além da build do frontend.
+Execute `cd frontend && npm run test:i18n` separadamente.
 
-## Pedidos comerciais, clientes e canais de venda
+Os testes de cenário do frontend usam o suporte nativo do Node.js para remover
+tipos TypeScript e requerem Node 22.12 ou mais recente; não adicionam
+dependências npm.
 
-Abra **Pedidos** na navegação para listar e filtrar pedidos comerciais (`ORD-0001` por padrão; o prefixo do código é configurável em Configurações → Pedidos) por status, cliente/código e período. O formulário calcula os valores ao vivo no rascunho (desconto em reais ou percentual, frete, subsídio, impostos por item e taxas do canal) e congela os snapshots ao confirmar. Pedidos confirmados podem ser estornados para rascunho enquanto a produção ainda estiver na etapa de entrada, concluídos manualmente ou cancelados com escolha da ação na ordem de produção e opção de mover tickets não concluídos para uma etapa que conta como cancelado.
+### Contribuir com traduções
 
-**Clientes** cadastra nome, CPF, telefone, endereço estruturado opcional e observações, com normalização de dígitos, exibição formatada e aviso de CPF duplicado. O canal de venda é sempre **Venda direta** ou um marketplace cadastrado em **Configurações → Marketplaces**. Em **Configurações → Meios de pagamento**, cadastre formas como Pix, Dinheiro e Cartão com taxa fixa por pedido, taxa do meio de pagamento (%) e antecipação, além do meio padrão; essas taxas entram no total do pedido somadas às taxas do canal/marketplace.
-
-## Ordens de produção
-
-Abra **Produção** na navegação e escolha uma guia:
-
-- **Quadro**: crie uma ordem de produção e adicione produtos salvos. Ordens vinculadas a pedidos comerciais exibem o badge `#ORD-0001` e referências do item nas tickets. Cada ticket representa uma execução; mova-o arrastando para outra etapa ou usando o seletor do ticket. Em **Configurações**, a lista de etapas fica à esquerda e o editor da etapa selecionada à direita. Arraste pelo ícone da alça (ou use o menu da etapa) para reordenar; renomeie e configure as capacidades no painel: entrada, conta como cancelado, marca filamentos como impressos e conclui a ordem de produção. A etapa de entrada é obrigatória e não pode ser excluída; etapas com tickets não podem ser excluídas. Cada capacidade é explicada ao lado do seu controle.
-- **Arquivo**: consulte ordens de produção concluídas que foram arquivadas. Ao arquivar, o nome e as estimativas do produto são congelados; editar ou excluir o produto depois não altera o que aparece no arquivo. O motivo de cancelamento registrado no ticket também aparece aqui.
-- **Relatórios**: informe as datas inicial e final do calendário local (ambas inclusivas) para listar ordens de produção concluídas pela data de conclusão. O relatório mostra o tempo acumulado de cada ticket por etapa, duração da ordem de produção (criação até conclusão) e estimativas de impressão e filamento do produto (vivas até o arquivamento, congeladas depois). Esses valores são estimativas, não consumo medido. Ordens de produção excluídas aparecem apenas na contagem de canceladas, pela data da exclusão; elas não são listadas individualmente. Use **Exportar CSV** para baixar o resumo e os detalhes por ordem de produção, ticket e etapa; o CSV inclui o motivo de cancelamento. Ao mover um ticket para uma etapa que conta como cancelado, o app pede um motivo opcional, exibido no card, no arquivo e no relatório.
-
-O valor de uma ordem de produção é a soma dos preços combinados no momento em que cada produto foi adicionado; recalcular o produto depois não altera esse valor. Para renegociar, remova o ticket (enquanto a execução não começou) e adicione-o novamente. Produtos ligados apenas a ordens de produção excluídas ou arquivadas podem ser excluídos sem afetar o arquivo nem o relatório.
-
-Excluir uma ordem de produção é uma exclusão lógica: ela some do quadro, mas tickets e histórico são preservados. Para concluir uma ordem de produção manualmente, use a ação **Concluir ordem de produção**; quando todos os tickets chegam a etapas com a capacidade **Conclui a ordem de produção**, o app pede confirmação antes de registrar a data de conclusão. Sem nenhuma etapa com essa capacidade, a conclusão continua manual.
-
-Os testes de cenário do frontend usam o suporte nativo do Node.js para remover tipos TypeScript e requerem Node 22.12 ou mais recente; não adicionam dependências npm.
-
-## Translation contributions
-
-UI translations live in `frontend/src/i18n/locales/<locale>/translation.json`. To add a language, copy the `pt-BR` catalog, translate its values without changing keys or `{{placeholders}}`, then register the locale and its native name in `frontend/src/i18n.ts`. Run `cd frontend && npm run test:i18n && npm run build` before opening a contribution.
-
-## Build
-
-Linux (Ubuntu 22.04 / GTK 4.6 — usa o caminho legado gtk3):
+As traduções da interface ficam em
+`frontend/src/i18n/locales/<locale>/translation.json`. Para adicionar um idioma,
+copie o catálogo `pt-BR`, traduza os valores sem alterar as chaves ou
+`{{placeholders}}` e registre o idioma e seu nome nativo em
+`frontend/src/i18n.ts`. Antes de abrir uma contribuição, execute:
 
 ```bash
-sudo apt install libwebkit2gtk-4.1-dev   # uma vez
-wails3 task build EXTRA_TAGS=gtk3        # bin em ./bin/ledger
+cd frontend && npm run test:i18n && npm run build
 ```
 
-Em distros com GTK ≥ 4.10 o build padrão `wails3 build` funciona sem a tag.
+### Referência do cálculo de preço
 
-Se o `ld` do linuxbrew sombrear o do sistema e o link falhar (undefined references
-a `xcb_*`/`gcry_*`), rode o build sem o linuxbrew no PATH:
-
-```bash
-env PATH=$(echo $PATH | tr ':' '\n' | grep -v linuxbrew | paste -sd:) wails3 task build EXTRA_TAGS=gtk3
-```
-
-## Makefile
-
-From the repository root, run one target at a time:
-
-```bash
-make help
-make dev
-make test
-make build
-make build EXTRA_TAGS=gtk3  # Ubuntu 22.04 / legacy GTK 3 path
-make build-windows
-```
-
-`make build-windows` creates `ledger/bin/ledger.exe` for Windows/amd64. The
-Windows task uses `CGO_ENABLED=0` by default; the project uses the pure-Go
-`modernc.org/sqlite` driver, so no C cross-compiler is needed. The target
-Windows machine still needs the WebView2 Runtime to run the app.
-
-## Como o preço é calculado
-
-Regras herdadas do `calc3d`, adaptadas para multi-filamento:
+Regras herdadas do `calc3d`, adaptadas para múltiplos filamentos:
 
 - **Filamento**: Σ (preço/kg ÷ 1000) × gramas de cada filamento
 - **Energia**: (potência × tempo total) ÷ 1000 × preço do kWh da bandeira
@@ -103,8 +123,45 @@ Regras herdadas do `calc3d`, adaptadas para multi-filamento:
 
 O tempo total é a soma dos tempos informados por filamento.
 
-## Spoolman
+### Integração com Spoolman
 
-Configure a URL em **Cadastros → Spoolman**, teste a conexão e importe os spools.
-A importação faz upsert por spool (spools arquivados são ignorados) e deriva o
-preço/kg de `spool.price` (fallback `filament.price`) sobre o peso do spool.
+Configure a URL em **Cadastros → Spoolman**, teste a conexão e importe os
+spools. A importação atualiza os dados de cada spool e ignora spools
+arquivados. O preço por quilo é calculado a partir de `spool.price` (ou, como
+alternativa, `filament.price`) sobre o peso do spool.
+
+### Build e tarefas
+
+No Linux com Ubuntu 22.04 e GTK 4.6, instale a dependência uma vez e use o
+caminho legado com GTK 3:
+
+```bash
+sudo apt install libwebkit2gtk-4.1-dev
+wails3 task build EXTRA_TAGS=gtk3
+```
+
+Em distribuições com GTK ≥ 4.10, o build padrão `wails3 build` funciona sem a
+tag.
+
+Se o `ld` do linuxbrew sombrear o do sistema e o link falhar (undefined
+references a `xcb_*`/`gcry_*`), rode o build sem o linuxbrew no PATH:
+
+```bash
+env PATH=$(echo $PATH | tr ':' '\n' | grep -v linuxbrew | paste -sd:) wails3 task build EXTRA_TAGS=gtk3
+```
+
+Na raiz do repositório, execute um alvo do Makefile por vez:
+
+```bash
+make help
+make dev
+make test
+make build
+make build EXTRA_TAGS=gtk3  # Ubuntu 22.04 / caminho legado com GTK 3
+make build-windows
+```
+
+`make build-windows` cria `ledger/bin/ledger.exe` para Windows/amd64. A tarefa
+usa `CGO_ENABLED=0` por padrão; como o projeto usa o driver SQLite em Go puro,
+não é necessário um compilador C para a compilação cruzada. O computador Windows
+de destino ainda precisa do WebView2 Runtime.
