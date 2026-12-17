@@ -67,23 +67,23 @@ assert.match(
 assert.match(productForm, /<Card className="order-1">/, "the setup card opens the product card order");
 assert.match(
   productForm,
-  /<Card className="order-2 @min-\[960px\]:order-3 @min-\[1440px\]:order-4">/,
-  "the price card stays directly below setup in 1, 2 and 3 columns",
+  /<Card className="order-2">/,
+  "the price card sits beside setup when columns exist and below it in a single column",
 );
 assert.match(
   productForm,
-  /<Card className="order-3 @min-\[960px\]:order-2">/,
-  "the tax card sits beside setup in 2 and 3 columns",
+  /<Card className="order-3">/,
+  "the tax card follows setup and price",
 );
 assert.match(
   productForm,
-  /<Card className="order-5 @min-\[960px\]:order-4 @min-\[1440px\]:order-3">/,
-  "fixed costs take column 2 in 2 columns and column 3 in 3 columns",
+  /<Card className="order-5 @min-\[960px\]:order-4 @min-\[1440px\]:order-5">/,
+  "fixed costs take column 2 in 2 columns and column 3 of row 2 in 3 columns",
 );
 assert.match(
   productForm,
-  /<Card className="order-4 @min-\[960px\]:order-5 @min-\[960px\]:col-span-full @min-\[1440px\]:col-span-2">/,
-  "filaments closes the grid and spans two columns at 3 columns",
+  /<Card className="order-4 @min-\[960px\]:order-5 @min-\[960px\]:col-span-full @min-\[1440px\]:order-4 @min-\[1440px\]:col-span-2">/,
+  "filaments spans the full width in 2 columns and two columns in 3 columns",
 );
 assert.match(
   productForm,
