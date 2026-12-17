@@ -3,11 +3,12 @@ import { useTranslation } from "react-i18next";
 import { CloudSync, PhoneOutgoing, Plug, Save } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import { ErrorBanner } from "../components/error-banner";
+import { HelpTooltip } from "../components/help-tooltip";
 import { PageHeader } from "../components/page-header";
 import { StatusText } from "../components/status-text";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "../components/ui/field";
+import { Field, FieldGroup, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { useActionError, useSubmission } from "../lib/hooks";
 import type { Async } from "../lib/hooks";
@@ -92,7 +93,12 @@ export function SpoolmanSection({
           ) : null}
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="settings-spoolman-url">{t("settings.spoolman.url")}</FieldLabel>
+              <div className="flex items-center gap-1.5">
+                <FieldLabel htmlFor="settings-spoolman-url">
+                  {t("settings.spoolman.url")}
+                </FieldLabel>
+                <HelpTooltip>{t("settings.spoolman.hint")}</HelpTooltip>
+              </div>
               <Input
                 id="settings-spoolman-url"
                 name="spoolman-url"
@@ -104,7 +110,6 @@ export function SpoolmanSection({
                 onChange={(event) => setUrl(event.target.value)}
                 placeholder={t("settings.spoolman.urlPlaceholder")}
               />
-              <FieldDescription>{t("settings.spoolman.hint")}</FieldDescription>
             </Field>
             <div className="flex flex-wrap items-center gap-2">
               <Button

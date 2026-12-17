@@ -50,6 +50,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from "../components/ui/field";
+import { HelpTooltip } from "../components/help-tooltip";
 import { IconButton } from "../components/icon-button";
 import { StatusText } from "../components/status-text";
 import { Input } from "../components/ui/input";
@@ -561,15 +562,17 @@ function StageDetail({
                 }}
               />
               <FieldContent>
-                <FieldLabel
-                  htmlFor={`production-cap-entry-${column.id}`}
-                  className="font-normal"
-                >
-                  {t("production.columns.capabilities.entry.label")}
-                </FieldLabel>
-                <FieldDescription>
-                  {t("production.columns.capabilities.entry.description")}
-                </FieldDescription>
+                <div className="flex items-center gap-1.5">
+                  <FieldLabel
+                    htmlFor={`production-cap-entry-${column.id}`}
+                    className="font-normal"
+                  >
+                    {t("production.columns.capabilities.entry.label")}
+                  </FieldLabel>
+                  <HelpTooltip>
+                    {t("production.columns.capabilities.entry.description")}
+                  </HelpTooltip>
+                </div>
                 {column.isEntry ? (
                   <FieldDescription>
                     {t("production.columns.capabilities.entryLocked")}
@@ -593,15 +596,17 @@ function StageDetail({
                   }
                 />
                 <FieldContent>
-                  <FieldLabel
-                    htmlFor={`production-cap-${copy}-${column.id}`}
-                    className="font-normal"
-                  >
-                    {t(`production.columns.capabilities.${copy}.label`)}
-                  </FieldLabel>
-                  <FieldDescription>
-                    {t(`production.columns.capabilities.${copy}.description`)}
-                  </FieldDescription>
+                  <div className="flex items-center gap-1.5">
+                    <FieldLabel
+                      htmlFor={`production-cap-${copy}-${column.id}`}
+                      className="font-normal"
+                    >
+                      {t(`production.columns.capabilities.${copy}.label`)}
+                    </FieldLabel>
+                    <HelpTooltip>
+                      {t(`production.columns.capabilities.${copy}.description`)}
+                    </HelpTooltip>
+                  </div>
                 </FieldContent>
               </Field>
             ))}

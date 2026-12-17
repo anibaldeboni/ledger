@@ -9,6 +9,7 @@ import {
 } from "../../bindings/ledger/internal/domain/models";
 import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
+import { HelpTooltip } from "../components/help-tooltip";
 import { PercentInput } from "../components/percent-input";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
@@ -246,7 +247,10 @@ export function FiscalSection({
           <CardContent className="@container flex flex-col gap-5">
             <FieldGroup className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="fiscal-regime">{t("settings.fiscal.regime")}</FieldLabel>
+                <div className="flex items-center gap-1.5">
+                  <FieldLabel htmlFor="fiscal-regime">{t("settings.fiscal.regime")}</FieldLabel>
+                  <HelpTooltip>{t("settings.fiscal.regimeHint")}</HelpTooltip>
+                </div>
                 <NativeSelect
                   id="fiscal-regime"
                   value={form.regime}
@@ -263,14 +267,16 @@ export function FiscalSection({
                   <option value={TaxRegime.RegimeMEI}>{t("fiscal.regime.mei")}</option>
                   <option value={TaxRegime.RegimeSimples}>{t("fiscal.regime.simples")}</option>
                 </NativeSelect>
-                <p className="text-sm text-muted-foreground">{t("settings.fiscal.regimeHint")}</p>
               </Field>
             </FieldGroup>
 
             {form.regime === TaxRegime.RegimeMEI ? (
               <FieldGroup className="grid gap-4 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="fiscal-das">{t("settings.fiscal.das")}</FieldLabel>
+                  <div className="flex items-center gap-1.5">
+                    <FieldLabel htmlFor="fiscal-das">{t("settings.fiscal.das")}</FieldLabel>
+                    <HelpTooltip>{t("settings.fiscal.meiHint")}</HelpTooltip>
+                  </div>
                   <CurrencyInput
                     id="fiscal-das"
                     value={form.das}
@@ -290,9 +296,6 @@ export function FiscalSection({
                     }
                   />
                 </Field>
-                <p className="text-sm text-muted-foreground sm:col-span-2">
-                  {t("settings.fiscal.meiHint")}
-                </p>
               </FieldGroup>
             ) : null}
 
@@ -325,15 +328,18 @@ export function FiscalSection({
 
                 <div className="flex flex-col gap-4 border-t border-border pt-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-sm font-semibold">{t("settings.fiscal.reformTitle")}</h3>
-                      <p className="text-sm text-muted-foreground">{t("settings.fiscal.reformHint")}</p>
-                    </div>
+                    <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+                      {t("settings.fiscal.reformTitle")}
+                      <HelpTooltip>{t("settings.fiscal.reformHint")}</HelpTooltip>
+                    </h3>
                     <label
                       htmlFor="fiscal-hybrid"
                       className="flex items-center gap-3 text-sm font-medium"
                     >
-                      {t("settings.fiscal.hybrid")}
+                      <span className="inline-flex items-center gap-1.5">
+                        {t("settings.fiscal.hybrid")}
+                        <HelpTooltip>{t("settings.fiscal.hybridHint")}</HelpTooltip>
+                      </span>
                       <Switch
                         id="fiscal-hybrid"
                         checked={form.hybrid}
@@ -343,7 +349,6 @@ export function FiscalSection({
                       />
                     </label>
                   </div>
-                  <p className="text-sm text-muted-foreground">{t("settings.fiscal.hybridHint")}</p>
                   <FieldGroup className="grid gap-4 sm:grid-cols-2 @min-[42rem]:grid-cols-4">
                     <Field>
                       <FieldLabel htmlFor="fiscal-cbs">{t("settings.fiscal.cbs")}</FieldLabel>
@@ -412,10 +417,10 @@ export function FiscalSection({
 
         <Card>
           <CardHeader className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle>{t("settings.fiscal.ratesTitle")}</CardTitle>
-              <p className="text-sm text-muted-foreground">{t("settings.fiscal.ratesDescription")}</p>
-            </div>
+            <CardTitle className="flex items-center gap-1.5">
+              {t("settings.fiscal.ratesTitle")}
+              <HelpTooltip>{t("settings.fiscal.ratesDescription")}</HelpTooltip>
+            </CardTitle>
             <Button type="button" size="lg" onClick={openCreateRate}>
               <Plus data-icon="inline-start" aria-hidden="true" />
               {t("settings.fiscal.addRate")}

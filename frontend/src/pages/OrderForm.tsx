@@ -15,6 +15,7 @@ import {
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
+import { HelpTooltip } from "../components/help-tooltip";
 import { OrderStatusBadge } from "../components/order-status-badge";
 import { Page } from "../components/page";
 import { PageHeader } from "../components/page-header";
@@ -795,7 +796,10 @@ export default function OrderForm({
           <div className="grid grid-cols-1 items-start gap-5 @min-[960px]:grid-cols-2 @min-[1440px]:grid-cols-3">
           <Card className="@min-[960px]:order-1">
             <CardHeader>
-              <CardTitle>{t("orders.form.sections.client")}</CardTitle>
+              <CardTitle className="flex items-center gap-1.5">
+                {t("orders.form.sections.client")}
+                <HelpTooltip>{t("orders.client.searchHint")}</HelpTooltip>
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {readOnly ? (
@@ -924,7 +928,10 @@ export default function OrderForm({
 
           <Card className="@min-[960px]:col-span-full @min-[960px]:order-4 @min-[1440px]:col-span-1 @min-[1440px]:order-3">
             <CardHeader>
-              <CardTitle>{t("orders.fixedCosts.title")}</CardTitle>
+              <CardTitle className="flex items-center gap-1.5">
+                {t("orders.fixedCosts.title")}
+                <HelpTooltip>{t("orders.fixedCosts.hint")}</HelpTooltip>
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {readOnly ? (
@@ -1044,9 +1051,12 @@ export default function OrderForm({
                 </Field>
 
                 <Field className="sm:col-span-2">
-                  <FieldLabel htmlFor="order-payment-method">
-                    {t("orders.channel.paymentMethodLabel")}
-                  </FieldLabel>
+                  <div className="flex items-center gap-1.5">
+                    <FieldLabel htmlFor="order-payment-method">
+                      {t("orders.channel.paymentMethodLabel")}
+                    </FieldLabel>
+                    <HelpTooltip>{t("orders.channel.paymentMethodHint")}</HelpTooltip>
+                  </div>
                   {readOnly ? (
                     <p className="text-sm">{order?.paymentMethodName || "—"}</p>
                   ) : (
@@ -1073,9 +1083,7 @@ export default function OrderForm({
                     <FieldDescription>
                       {paymentMethodFeeSummary(selectedPaymentMethod, t, locale)}
                     </FieldDescription>
-                  ) : (
-                    <FieldDescription>{t("orders.channel.paymentMethodHint")}</FieldDescription>
-                  )}
+                  ) : null}
                 </Field>
 
                 <Field>

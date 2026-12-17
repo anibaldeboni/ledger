@@ -54,6 +54,67 @@ assert.match(
 );
 assert.doesNotMatch(
   allPages,
-  /title=\{t\(\s*"(?:common\.(?:editItem|deleteItem|confirmDeleteItem)|products\.(?:addToOrder|createOrderAndAddTooltip|decreaseExecution|increaseExecution|create)|productForm\.(?:addFilament|removeFilament|addCost|removeCost|printTimeHint)|production\.(?:columns|moveTicketLabel|createdAt|updatedAt)|settings\.spoolman)/,
+  /title=\{t\(\s*"(?:common\.(?:editItem|deleteItem|confirmDeleteItem)|products\.(?:addToOrder|createOrderAndAddTooltip|decreaseExecution|increaseExecution|create)|productForm\.(?:addFilament|removeFilament|addCost|removeCost|printTimeHint)|production\.(?:columns|moveTicketLabel|createdAt|updatedAt)|settings\.spoolman(?!\.title))/,
   "no native title tooltip remains in the migrated pages",
+);
+
+const helpTooltip = read("components/help-tooltip.tsx");
+const hoverCard = read("components/ui/hover-card.tsx");
+assert.match(
+  helpTooltip,
+  /import \{ CircleQuestionMark \} from "lucide-react"/,
+  "the help trigger uses the question-mark icon",
+);
+assert.match(
+  helpTooltip,
+  /<HoverCard\s+open=\{open\}\s+onOpenChange=\{setOpen\}/,
+  "the help content reuses the shared HoverCard primitive",
+);
+assert.doesNotMatch(helpTooltip, /ui\/tooltip|<Tooltip/, "help paragraphs do not use the compact tooltip");
+assert.match(
+  hoverCard,
+  /text-sm/,
+  "hover card content uses the regular body text size",
+);
+assert.match(
+  helpTooltip,
+  /aria-label=\{t\("common\.help"\)\}/,
+  "the help trigger has a localized accessible name",
+);
+assert.match(
+  helpTooltip,
+  /onPointerDown=\{\(event\) => \{[\s\S]*?pointerType !== "touch"[\s\S]*?setOpen\(true\)/,
+  "touch taps open the help hover card",
+);
+assert.match(helpTooltip, /whitespace-pre-line/, "multi-line help copy keeps its line breaks");
+
+for (const page of [
+  "pages/ProductForm.tsx",
+  "pages/OrderForm.tsx",
+  "pages/SettingsFiscal.tsx",
+  "pages/SettingsOrders.tsx",
+  "pages/SettingsPaymentMethods.tsx",
+  "pages/SettingsSpoolman.tsx",
+  "pages/ProductionLane.tsx",
+  "pages/ProductionStageManager.tsx",
+  "pages/ProductionReports.tsx",
+  "pages/ProductionReportCharts.tsx",
+  "pages/ProductionReportSummary.tsx",
+  "pages/ReverseSimulator.tsx",
+]) {
+  assert.match(
+    read(page),
+    /import \{ HelpTooltip \} from "\.\.\/components\/help-tooltip"/,
+    `${page} uses the shared help tooltip`,
+  );
+}
+assert.match(
+  read("pages/SettingsFiscal.tsx"),
+  /<HelpTooltip>\{t\("settings\.fiscal\.hybridHint"\)\}<\/HelpTooltip>/,
+  "field help moves next to the field label",
+);
+assert.doesNotMatch(
+  read("pages/SettingsFiscal.tsx"),
+  /<p className="text-sm text-muted-foreground">\{t\("settings\.fiscal\.regimeHint"\)\}<\/p>/,
+  "moved field help is no longer rendered inline",
 );

@@ -17,7 +17,11 @@ const ptTranslations = JSON.parse(
   readFileSync(new URL("../../src/i18n/locales/pt-BR/translation.json", import.meta.url), "utf8"),
 );
 assert.match(productForm, /isValidPrintDuration\(p\.time\)/, "the form should validate duration text");
-assert.match(productForm, /TooltipContent>\{t\("productForm\.printTimeHint"\)\}<\/TooltipContent>/, "the input should describe accepted durations");
+assert.match(
+  productForm,
+  /<HelpTooltip>\s*\{t\("productForm\.printTimeHint"\)\}\s*<\/HelpTooltip>/,
+  "the duration header should describe accepted formats",
+);
 assert.match(ptTranslations.productForm.printTimeHint, /2d6h55m.*1h57m.*2m.*35s/);
 assert.match(productForm, /printTime:\s*p\.time/);
 

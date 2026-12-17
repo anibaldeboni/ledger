@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import type { ProductionReport } from "../../bindings/ledger/internal/domain/models";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { HelpTooltip } from "../components/help-tooltip";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "../components/ui/chart";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
@@ -43,8 +44,10 @@ export default function ProductionReportCharts({
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="grid gap-1">
-              <CardTitle>{t("production.reports.itemDistributionTitle")}</CardTitle>
-              <CardDescription>{t("production.reports.itemDistributionDescription")}</CardDescription>
+              <CardTitle className="flex items-center gap-1.5">
+                {t("production.reports.itemDistributionTitle")}
+                <HelpTooltip>{t("production.reports.itemDistributionDescription")}</HelpTooltip>
+              </CardTitle>
             </div>
             <Tabs
               value={granularity}
@@ -97,8 +100,10 @@ export default function ProductionReportCharts({
 
       <Card className="print:break-inside-avoid">
         <CardHeader>
-          <CardTitle>{t("production.reports.filamentUsageTitle")}</CardTitle>
-          <CardDescription>{t("production.reports.filamentUsageDescription")}</CardDescription>
+          <CardTitle className="flex items-center gap-1.5">
+            {t("production.reports.filamentUsageTitle")}
+            <HelpTooltip>{t("production.reports.filamentUsageDescription")}</HelpTooltip>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {filaments.length > 0 ? (

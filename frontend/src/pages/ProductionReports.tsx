@@ -7,11 +7,12 @@ import { LedgerService } from "../../bindings/ledger";
 import type { ProductionReport } from "../../bindings/ledger/internal/domain/models";
 import { EmptyState } from "../components/empty-state";
 import { ErrorBanner } from "../components/error-banner";
+import { HelpTooltip } from "../components/help-tooltip";
 import { Page } from "../components/page";
 import { PageHeader } from "../components/page-header";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldLabel } from "../components/ui/field";
+import { Field, FieldError, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { useActionError, useSubmission } from "../lib/hooks";
 import { buildProductionReportCsv, buildProductionReportRange, type ProductionReportCsvLabels } from "../lib/production-report";
@@ -98,7 +99,12 @@ export default function ProductionReports() {
           />
         </Field>
         <Field className="w-full sm:w-fit" data-invalid={Boolean(periodError)}>
-          <FieldLabel htmlFor="production-report-end">{t("production.reports.endDate")}</FieldLabel>
+          <div className="flex items-center gap-1.5">
+            <FieldLabel htmlFor="production-report-end">
+              {t("production.reports.endDate")}
+            </FieldLabel>
+            <HelpTooltip>{t("production.reports.endDateInclusive")}</HelpTooltip>
+          </div>
           <Input
             id="production-report-end"
             name="production-report-end"
@@ -119,10 +125,11 @@ export default function ProductionReports() {
         <Button type="submit" size="lg" className="w-fit" disabled={busy || !startDate || !endDate}>
           {busy ? t("production.reports.generating") : t("production.reports.generate")}
         </Button>
-        <div className="grid w-full basis-full gap-1">
-          <FieldDescription>{t("production.reports.endDateInclusive")}</FieldDescription>
-          {periodError ? <FieldError>{periodError}</FieldError> : null}
-        </div>
+        {periodError ? (
+          <div className="grid w-full basis-full gap-1">
+            <FieldError>{periodError}</FieldError>
+          </div>
+        ) : null}
       </form>
 
       {actionError ? <ErrorBanner>{actionError}</ErrorBanner> : null}

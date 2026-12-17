@@ -298,7 +298,8 @@
     "save": "Guardar",
     "saving": "Guardando…",
     "select": "Seleccionar…",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "help": "Ayuda"
   },
   "products": {
     "title": "Productos",

@@ -5,6 +5,7 @@ import { LedgerService } from "../../bindings/ledger";
 import type { PaymentMethod } from "../../bindings/ledger/internal/domain/models";
 import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
+import { HelpTooltip } from "../components/help-tooltip";
 import { PageHeader } from "../components/page-header";
 import { PercentInput } from "../components/percent-input";
 import { StatePanel } from "../components/state-panel";
@@ -19,7 +20,6 @@ import {
 } from "../components/ui/dialog";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -285,10 +285,11 @@ export function PaymentMethodsSection({ list }: { list: Async<PaymentMethod[]> }
       >
         <DialogContent className="max-h-[min(90vh,42rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="flex items-center gap-1.5">
               {form?.id
                 ? t("settings.paymentMethods.editTitle")
                 : t("settings.paymentMethods.newTitle")}
+              <HelpTooltip>{t("settings.paymentMethods.ratesHint")}</HelpTooltip>
             </DialogTitle>
           </DialogHeader>
           <form
@@ -364,7 +365,6 @@ export function PaymentMethodsSection({ list }: { list: Async<PaymentMethod[]> }
                   }
                 />
               </Field>
-              <FieldDescription>{t("settings.paymentMethods.ratesHint")}</FieldDescription>
               <Field orientation="horizontal">
                 <Switch
                   id="payment-method-default"

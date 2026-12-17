@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { Client } from "../../bindings/ledger/internal/domain/models";
-import { Field, FieldDescription } from "../components/ui/field";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { formatDocument, formatPhone } from "../lib/clients";
 
@@ -162,7 +162,6 @@ export function OrderClientPicker({
           </div>
         ) : null}
       </div>
-      <FieldDescription>{t("orders.client.searchHint")}</FieldDescription>
     </Field>
   );
 }

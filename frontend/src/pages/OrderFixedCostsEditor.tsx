@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import type { CostCategory, ProductSummary } from "../../bindings/ledger/internal/domain/models";
 import { Checkbox } from "../components/ui/checkbox";
 import { CurrencyInput } from "../components/currency-input";
+import { HelpTooltip } from "../components/help-tooltip";
 import { IconButton } from "../components/icon-button";
 import { Button } from "../components/ui/button";
 import { NativeSelect } from "../components/ui/native-select";
@@ -67,8 +68,6 @@ export function OrderFixedCostsEditor({
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-sm text-muted-foreground">{t("orders.fixedCosts.hint")}</p>
-
       {fixedCosts.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("orders.fixedCosts.empty")}</p>
       ) : (
@@ -166,11 +165,9 @@ export function OrderFixedCostsEditor({
 
       {activeFixedCosts.length > 0 ? (
         <div className="flex flex-col gap-3 border-t border-border pt-4">
-          <div>
+          <div className="flex items-center gap-1.5">
             <p className="text-sm font-medium">{t("orders.fixedCosts.itemAdjustments")}</p>
-            <p className="text-sm text-muted-foreground">
-              {t("orders.fixedCosts.itemAdjustmentsHint")}
-            </p>
+            <HelpTooltip>{t("orders.fixedCosts.itemAdjustmentsHint")}</HelpTooltip>
           </div>
           {items.length === 0 || itemAdjustments.length === 0 ? (
             <p className="text-sm text-muted-foreground">

@@ -31,6 +31,7 @@ import {
   productionOrderDisplayTitle,
 } from "../lib/production-board";
 import { Badge } from "../components/ui/badge";
+import { HelpTooltip } from "../components/help-tooltip";
 import { IconButton } from "../components/icon-button";
 import { MarqueeText } from "../components/marquee-text";
 import { StatusText } from "../components/status-text";
@@ -255,9 +256,12 @@ export default function ProductionLane({
           >
             <FieldGroup className="w-full">
               <Field>
-                <FieldLabel htmlFor={`production-product-${order.id}`}>
-                  {t("production.productToAdd")}
-                </FieldLabel>
+                <div className="flex items-center gap-1.5">
+                  <FieldLabel htmlFor={`production-product-${order.id}`}>
+                    {t("production.productToAdd")}
+                  </FieldLabel>
+                  <HelpTooltip>{t("production.ticketPerExecution")}</HelpTooltip>
+                </div>
                 <NativeSelect
                   id={`production-product-${order.id}`}
                   name={`production-product-${order.id}`}
@@ -275,9 +279,6 @@ export default function ProductionLane({
                 </NativeSelect>
               </Field>
             </FieldGroup>
-            <p className="text-xs text-muted-foreground">
-              {t("production.ticketPerExecution")}
-            </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="submit"

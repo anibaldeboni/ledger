@@ -298,7 +298,8 @@
     "save": "Save",
     "saving": "Saving…",
     "select": "Select…",
-    "close": "Close"
+    "close": "Close",
+    "help": "Help"
   },
   "products": {
     "title": "Products",

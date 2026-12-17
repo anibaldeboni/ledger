@@ -6,6 +6,7 @@ import type { ProductEditor, ProductSummary } from "../../bindings/ledger/intern
 import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
 import { EmptyState } from "../components/empty-state";
+import { HelpTooltip } from "../components/help-tooltip";
 import { Page, PageSection } from "../components/page";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
@@ -180,7 +181,10 @@ export default function ReverseSimulator() {
           <aside className="min-w-0">
             <Card className={result?.loss ? "bg-destructive/5 ring-2 ring-destructive" : undefined}>
               <CardHeader>
-                <CardTitle>{t("reverse.resultTitle")}</CardTitle>
+                <CardTitle className="flex items-center gap-1.5">
+                  {t("reverse.resultTitle")}
+                  <HelpTooltip>{t("reverse.formulaHint")}</HelpTooltip>
+                </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {calculating ? (
@@ -258,7 +262,6 @@ export default function ReverseSimulator() {
                         />
                       ))}
                     </dl>
-                    <p className="text-sm text-muted-foreground">{t("reverse.formulaHint")}</p>
                   </>
                 )}
               </CardContent>

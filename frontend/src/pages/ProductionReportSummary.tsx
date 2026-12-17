@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { ProductionReport } from "../../bindings/ledger/internal/domain/models";
+import { HelpTooltip } from "../components/help-tooltip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { formatDuration } from "../lib/duration";
@@ -22,8 +23,10 @@ export default function ProductionReportSummary({
     <>
       <Card className="print:break-inside-avoid">
         <CardHeader>
-          <CardTitle>{t("production.reports.summaryTitle")}</CardTitle>
-          <CardDescription>{t("production.reports.summaryDescription")}</CardDescription>
+          <CardTitle className="flex items-center gap-1.5">
+            {t("production.reports.summaryTitle")}
+            <HelpTooltip>{t("production.reports.summaryDescription")}</HelpTooltip>
+          </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">
           <Table>
@@ -57,6 +60,7 @@ export default function ProductionReportSummary({
               />
               <SummaryRow
                 label={t("production.reports.materialCost")}
+                help={t("production.reports.materialCostNote")}
                 value={brl(summary.materialCost, locale)}
               />
               <SummaryRow
@@ -89,7 +93,6 @@ export default function ProductionReportSummary({
               />
             </TableBody>
           </Table>
-          <p className="text-xs text-muted-foreground">{t("production.reports.materialCostNote")}</p>
         </CardContent>
       </Card>
 
@@ -160,11 +163,24 @@ export default function ProductionReportSummary({
   );
 }
 
-function SummaryRow({ label, value, detail }: { label: string; value: string; detail?: string }) {
+function SummaryRow({
+  label,
+  value,
+  detail,
+  help,
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  help?: string;
+}) {
   return (
     <TableRow>
       <TableCell className="align-top">
-        <span className="text-sm">{label}</span>
+        <span className="flex items-center gap-1.5 text-sm">
+          {label}
+          {help ? <HelpTooltip>{help}</HelpTooltip> : null}
+        </span>
         {detail ? <span className="block text-xs text-muted-foreground">{detail}</span> : null}
       </TableCell>
       <TableCell className="text-right align-top tabular-nums">{value}</TableCell>

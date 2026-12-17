@@ -23,6 +23,7 @@ import { ColorSwatch } from "../components/color-swatch";
 import { CurrencyInput } from "../components/currency-input";
 import { ErrorBanner } from "../components/error-banner";
 import { FilamentColors } from "../components/filament-colors";
+import { HelpTooltip } from "../components/help-tooltip";
 import { IconButton } from "../components/icon-button";
 import { Page, PageSection } from "../components/page";
 import { PageHeader } from "../components/page-header";
@@ -62,7 +63,6 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
 import { NativeSelect } from "../components/ui/native-select";
 import { Switch } from "../components/ui/switch";
 import {
@@ -916,9 +916,9 @@ export default function ProductForm({
             </CardHeader>
             <CardContent className="@container flex flex-col gap-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="flex items-center gap-1.5">
                   <p className="text-sm font-medium">{t("productForm.fields.taxes")}</p>
-                  <p className="text-sm text-muted-foreground">{t("productForm.tax.taxesHint")}</p>
+                  <HelpTooltip>{t("productForm.tax.taxesHint")}</HelpTooltip>
                 </div>
                 <Switch
                   id="product-taxes"
@@ -947,9 +947,12 @@ export default function ProductForm({
 
               <FieldGroup className="grid gap-4 sm:grid-cols-2 @min-[42rem]:grid-cols-3">
                 <Field>
-                  <FieldLabel htmlFor="product-sales-channel">
-                    {t("productForm.fields.salesChannel")}
-                  </FieldLabel>
+                  <div className="flex items-center gap-1.5">
+                    <FieldLabel htmlFor="product-sales-channel">
+                      {t("productForm.fields.salesChannel")}
+                    </FieldLabel>
+                    <HelpTooltip>{t("productForm.channel.simulationHint")}</HelpTooltip>
+                  </div>
                   <NativeSelect
                     id="product-sales-channel"
                     value={simulationChannelId ?? 0}
@@ -964,15 +967,17 @@ export default function ProductForm({
                       </option>
                     ))}
                   </NativeSelect>
-                  <p className="text-sm text-muted-foreground">
-                    {t("productForm.channel.simulationHint")}
-                  </p>
                 </Field>
 
                 <Field>
-                  <FieldLabel htmlFor="product-payment-method">
-                    {t("productForm.fields.paymentMethod")}
-                  </FieldLabel>
+                  <div className="flex items-center gap-1.5">
+                    <FieldLabel htmlFor="product-payment-method">
+                      {t("productForm.fields.paymentMethod")}
+                    </FieldLabel>
+                    <HelpTooltip>
+                      {t("productForm.channel.paymentMethodSimulationHint")}
+                    </HelpTooltip>
+                  </div>
                   <NativeSelect
                     id="product-payment-method"
                     value={simulationPaymentMethodId}
@@ -986,9 +991,6 @@ export default function ProductForm({
                       </option>
                     ))}
                   </NativeSelect>
-                  <p className="text-sm text-muted-foreground">
-                    {t("productForm.channel.paymentMethodSimulationHint")}
-                  </p>
                 </Field>
 
                 {marketplace ? (marketplace.fields ?? []).map(renderMarketplaceField) : null}
@@ -1049,9 +1051,12 @@ export default function ProductForm({
                       />
                     </Field>
                     <Field>
-                      <FieldLabel htmlFor="product-ncm-reduction">
-                        {t("productForm.fields.ncmReduction")}
-                      </FieldLabel>
+                      <div className="flex items-center gap-1.5">
+                        <FieldLabel htmlFor="product-ncm-reduction">
+                          {t("productForm.fields.ncmReduction")}
+                        </FieldLabel>
+                        <HelpTooltip>{t("productForm.tax.ncmHint")}</HelpTooltip>
+                      </div>
                       <NativeSelect
                         id="product-ncm-reduction"
                         value={pricing?.ncmReduction ?? NCMReduction.NCMStandard}
@@ -1067,7 +1072,6 @@ export default function ProductForm({
                           {t("productForm.options.ncmExempt")}
                         </option>
                       </NativeSelect>
-                      <p className="text-sm text-muted-foreground">{t("productForm.tax.ncmHint")}</p>
                     </Field>
                   </FieldGroup>
 
@@ -1120,7 +1124,12 @@ export default function ProductForm({
                   <TableHeader>
                     <TableRow>
                       <TableHead>{t("productForm.fields.filament")}</TableHead>
-                      <TableHead className="w-32">{t("productForm.fields.duration")}</TableHead>
+                      <TableHead className="w-32">
+                        <span className="inline-flex items-center gap-1.5">
+                          {t("productForm.fields.duration")}
+                          <HelpTooltip>{t("productForm.printTimeHint")}</HelpTooltip>
+                        </span>
+                      </TableHead>
                       <TableHead className="w-32">{t("productForm.fields.weight")}</TableHead>
                       <TableHead className="w-14" />
                     </TableRow>
@@ -1162,28 +1171,23 @@ export default function ProductForm({
                             </div>
                           </TableCell>
                           <TableCell>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Input
-                                  id={`product-duration-${i}`}
-                                  aria-label={`${t("productForm.fields.duration")} ${i + 1}`}
-                                  aria-invalid={invalidTime}
-                                  value={p.time}
-                                  placeholder="1h57m"
-                                  spellCheck={false}
-                                  onChange={(e) =>
-                                    setPlates((ps) =>
-                                      ps.map((row, j) =>
-                                        j === i
-                                          ? { ...row, time: e.target.value }
-                                          : row,
-                                      ),
-                                    )
-                                  }
-                                />
-                              </TooltipTrigger>
-                              <TooltipContent>{t("productForm.printTimeHint")}</TooltipContent>
-                            </Tooltip>
+                            <Input
+                              id={`product-duration-${i}`}
+                              aria-label={`${t("productForm.fields.duration")} ${i + 1}`}
+                              aria-invalid={invalidTime}
+                              value={p.time}
+                              placeholder="1h57m"
+                              spellCheck={false}
+                              onChange={(e) =>
+                                setPlates((ps) =>
+                                  ps.map((row, j) =>
+                                    j === i
+                                      ? { ...row, time: e.target.value }
+                                      : row,
+                                  ),
+                                )
+                              }
+                            />
                           </TableCell>
                           <TableCell>
                             <Input
@@ -1251,10 +1255,12 @@ export default function ProductForm({
 
           <Card className="order-5 @min-[960px]:order-4 @min-[1440px]:order-5">
             <CardHeader>
-              <CardTitle>{t("productForm.sections.fixedCosts")}</CardTitle>
+              <CardTitle className="flex items-center gap-1.5">
+                {t("productForm.sections.fixedCosts")}
+                <HelpTooltip>{t("productForm.fixedCostsHint")}</HelpTooltip>
+              </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <p className="text-sm text-muted-foreground">{t("productForm.fixedCostsHint")}</p>
               <TableSurface className="overflow-hidden">
                 <Table className="min-w-[34rem]">
                   <TableHeader>
@@ -1394,7 +1400,10 @@ export default function ProductForm({
 
           <Card className="order-2">
             <CardHeader>
-              <CardTitle>{t("productForm.sections.price")}</CardTitle>
+              <CardTitle className="flex items-center gap-1.5">
+                {t("productForm.sections.price")}
+                <HelpTooltip>{t("productForm.finalPriceFormula")}</HelpTooltip>
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <FieldGroup className="grid gap-4 sm:grid-cols-[14rem_minmax(0,1fr)] sm:items-end">
@@ -1426,9 +1435,6 @@ export default function ProductForm({
                   />
                 </Field>
               </FieldGroup>
-              <p className="mt-3 text-sm text-muted-foreground">
-                {t("productForm.finalPriceFormula")}
-              </p>
             </CardContent>
           </Card>
           </div>

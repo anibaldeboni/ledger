@@ -3,13 +3,13 @@ import { useTranslation } from "react-i18next";
 import { Save, ShoppingCart } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
 import { ErrorBanner } from "../components/error-banner";
+import { HelpTooltip } from "../components/help-tooltip";
 import { PageHeader } from "../components/page-header";
 import { StatusText } from "../components/status-text";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -77,9 +77,12 @@ export function OrderSettingsSection({ prefix }: { prefix: Async<string> }) {
             {saved ? <StatusText>{t("settings.orders.saved")}</StatusText> : null}
             <FieldGroup>
               <Field data-invalid={!valid || undefined}>
-                <FieldLabel htmlFor="settings-order-code-prefix">
-                  {t("settings.orders.prefixLabel")}
-                </FieldLabel>
+                <div className="flex items-center gap-1.5">
+                  <FieldLabel htmlFor="settings-order-code-prefix">
+                    {t("settings.orders.prefixLabel")}
+                  </FieldLabel>
+                  <HelpTooltip>{t("settings.orders.prefixHint", { example })}</HelpTooltip>
+                </div>
                 <Input
                   id="settings-order-code-prefix"
                   name="order-code-prefix"
@@ -95,9 +98,6 @@ export function OrderSettingsSection({ prefix }: { prefix: Async<string> }) {
                     setSaved(false);
                   }}
                 />
-                <FieldDescription>
-                  {t("settings.orders.prefixHint", { example })}
-                </FieldDescription>
                 {!valid ? (
                   <FieldError>{t("settings.orders.prefixInvalid")}</FieldError>
                 ) : null}
