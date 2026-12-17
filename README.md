@@ -12,6 +12,75 @@ O Ledger ajuda quem trabalha com impressão 3D a calcular preços, organizar
 vendas e acompanhar a produção em um só lugar. Os dados ficam salvos no seu
 computador.
 
+## Screenshots
+
+### Vendas e precificação
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/produtos.png" alt="Lista de produtos com preço final, margem e cores dos filamentos" width="100%">
+      <br>
+      <strong>Produtos</strong> — lista de produtos com margem, preço final e cores dos filamentos.
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/formulario-produto.png" alt="Formulário de produto com configuração, impostos e resumo de preço" width="100%">
+      <br>
+      <strong>Formulário de produto</strong> — configuração de impressão, margem e resumo de preço.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/pedidos.png" alt="Lista de pedidos com status, data, total e lucro líquido" width="100%">
+      <br>
+      <strong>Pedidos</strong> — lista de pedidos com status, totais e lucro.
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/formulario-pedido.png" alt="Formulário de pedido com itens, custos fixos, canal e resumo financeiro" width="100%">
+      <br>
+      <strong>Formulário de pedido</strong> — itens, custos fixos, canal e resumo financeiro.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/clientes.png" alt="Lista de clientes com CPF, telefone e endereço" width="100%">
+      <br>
+      <strong>Clientes</strong> — cadastro de clientes com documento, telefone e endereço.
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/simulador-reverso.png" alt="Simulador reverso com o lucro ao praticar o preço de um concorrente" width="100%">
+      <br>
+      <strong>Simulador reverso</strong> — margem real ao praticar o preço de um concorrente.
+    </td>
+  </tr>
+</table>
+
+### Produção
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/producao.png" alt="Quadro de produção com ordens, tickets e etapas" width="100%">
+      <br>
+      <strong>Produção</strong> — quadro de ordens de produção com tickets por etapa.
+    </td>
+    <td width="50%"></td>
+  </tr>
+</table>
+
+### Configurações
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/configuracoes.png" alt="Hub de configurações com perfis, cadastros e contagens" width="100%">
+      <br>
+      <strong>Configurações</strong> — hub de cadastros usados nos cálculos e nos pedidos.
+    </td>
+    <td width="50%"></td>
+  </tr>
+</table>
+
 ## Para quem usa
 
 ### Calcule o preço dos seus produtos
