@@ -64,19 +64,27 @@ assert.match(
   /grid grid-cols-1 items-start gap-5 @min-\[960px\]:grid-cols-2 @min-\[1440px\]:grid-cols-3/,
   "product cards become 2 columns at 960px and 3 at 1440px of card-area width",
 );
-assert.match(productForm, /<Card className="@min-\[1440px\]:order-1">/, "setup card opens row 1 in 3 columns");
-assert.match(productForm, /<Card className="@min-\[1440px\]:order-2">/, "tax card is row 1 column 2 in 3 columns");
+assert.match(productForm, /<Card className="order-1">/, "the setup card opens the product card order");
 assert.match(
   productForm,
-  /<Card className="@min-\[1440px\]:order-3">/,
-  "fixed costs move to row 1 column 3 in 3 columns",
+  /<Card className="order-2 @min-\[960px\]:order-3 @min-\[1440px\]:order-4">/,
+  "the price card stays directly below setup in 1, 2 and 3 columns",
 );
 assert.match(
   productForm,
-  /<Card className="@min-\[960px\]:col-span-full @min-\[1440px\]:col-span-2 @min-\[1440px\]:order-4">/,
-  "filaments spans the full width at 2 columns and two of three columns at 3",
+  /<Card className="order-3 @min-\[960px\]:order-2">/,
+  "the tax card sits beside setup in 2 and 3 columns",
 );
-assert.match(productForm, /<Card className="@min-\[1440px\]:order-5">/, "price closes the 3-column grid");
+assert.match(
+  productForm,
+  /<Card className="order-5 @min-\[960px\]:order-4 @min-\[1440px\]:order-3">/,
+  "fixed costs take column 2 in 2 columns and column 3 in 3 columns",
+);
+assert.match(
+  productForm,
+  /<Card className="order-4 @min-\[960px\]:order-5 @min-\[960px\]:col-span-full @min-\[1440px\]:col-span-2">/,
+  "filaments closes the grid and spans two columns at 3 columns",
+);
 assert.match(
   productForm,
   /<CardContent className="@container flex flex-col gap-5">[\s\S]*?@min-\[42rem\]:grid-cols-3/,

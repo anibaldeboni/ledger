@@ -855,7 +855,7 @@ export default function ProductForm({
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         <div className="@container min-w-0">
           <div className="grid grid-cols-1 items-start gap-5 @min-[960px]:grid-cols-2 @min-[1440px]:grid-cols-3">
-          <Card className="@min-[1440px]:order-1">
+          <Card className="order-1">
             <CardHeader>
               <CardTitle>{t("productForm.sections.setup")}</CardTitle>
             </CardHeader>
@@ -910,7 +910,7 @@ export default function ProductForm({
             </CardContent>
           </Card>
 
-          <Card className="@min-[1440px]:order-2">
+          <Card className="order-3 @min-[960px]:order-2">
             <CardHeader>
               <CardTitle>{t("productForm.sections.tax")}</CardTitle>
             </CardHeader>
@@ -1110,7 +1110,7 @@ export default function ProductForm({
             </CardContent>
           </Card>
 
-          <Card className="@min-[960px]:col-span-full @min-[1440px]:col-span-2 @min-[1440px]:order-4">
+          <Card className="order-4 @min-[960px]:order-5 @min-[960px]:col-span-full @min-[1440px]:col-span-2">
             <CardHeader>
               <CardTitle>{t("productForm.sections.filaments")}</CardTitle>
             </CardHeader>
@@ -1249,7 +1249,7 @@ export default function ProductForm({
             </CardContent>
           </Card>
 
-          <Card className="@min-[1440px]:order-3">
+          <Card className="order-5 @min-[960px]:order-4 @min-[1440px]:order-3">
             <CardHeader>
               <CardTitle>{t("productForm.sections.fixedCosts")}</CardTitle>
             </CardHeader>
@@ -1392,7 +1392,7 @@ export default function ProductForm({
             </CardContent>
           </Card>
 
-          <Card className="@min-[1440px]:order-5">
+          <Card className="order-2 @min-[960px]:order-3 @min-[1440px]:order-4">
             <CardHeader>
               <CardTitle>{t("productForm.sections.price")}</CardTitle>
             </CardHeader>
