@@ -17,6 +17,10 @@
     "orders": "Pedidos",
     "clients": "Clientes"
   },
+  "update": {
+    "alert": "Nueva versión",
+    "tooltip": "Versión {{version}} disponible — haz clic para abrirla en el navegador"
+  },
   "production": {
     "title": "Producción",
     "description": "Organiza órdenes de producción en carriles y mueve cada ejecución de producto por las etapas de producción.",

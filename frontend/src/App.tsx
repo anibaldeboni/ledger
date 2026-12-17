@@ -6,6 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import appIcon from "../../assets/app.png";
 import { languageOptions } from "./i18n";
 import { Button } from "./components/ui/button";
+import { UpdateAlert } from "./components/update-alert";
 import { Field, FieldLabel } from "./components/ui/field";
 import { NativeSelect } from "./components/ui/native-select";
 import { usePrefersDark } from "./lib/hooks";
@@ -132,6 +133,7 @@ export default function App() {
           />
         </div>
         <div className="grid w-full gap-2 px-4 pb-4 md:mt-auto md:px-5 md:pb-5">
+          <UpdateAlert />
           <Button
             type="button"
             variant="ghost"

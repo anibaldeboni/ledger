@@ -145,4 +145,33 @@ assert.match(
   "the reform fields use four inner columns only when the card is wide",
 );
 
+// Update alert card in the sidebar footer.
+const updateAlert = readFileSync(join(srcDir, "components/update-alert.tsx"), "utf8");
+assert.match(
+  app,
+  /import \{ UpdateAlert \} from "\.\/components\/update-alert";/,
+  "the app imports the update alert card",
+);
+assert.match(
+  app,
+  /<div className="grid w-full gap-2 px-4 pb-4 md:mt-auto md:px-5 md:pb-5">\s*<UpdateAlert \/>\s*<Button/,
+  "the update card sits above the theme and language controls in the sidebar footer",
+);
+assert.match(updateAlert, /LedgerService\.CheckForUpdate\(\)/, "the card calls the Go update check");
+assert.match(updateAlert, /useEffect\(/, "the update check runs when the app mounts");
+assert.match(updateAlert, /\.catch\(\(\) => \{\}\)/, "update check failures stay silent");
+assert.doesNotMatch(updateAlert, /ErrorBanner|setError/, "the card shows no error UI");
+assert.match(updateAlert, /Browser\.OpenURL\(update\.url\)/, "clicking opens the backend release URL");
+assert.match(updateAlert, /from "@wailsio\/runtime"/, "the browser opens through the Wails runtime");
+assert.match(updateAlert, /<Alert\b/, "the warning uses the shadcn Alert primitive");
+assert.match(updateAlert, /TriangleAlert/, "the warning card shows the warning icon");
+assert.match(updateAlert, /truncate/, "the short alert label never overflows the sidebar");
+assert.match(updateAlert, /<Tooltip>/, "the card has a tooltip with details");
+assert.match(updateAlert, /<TooltipContent[^>]*>/, "the tooltip content carries the version details");
+assert.match(
+  updateAlert,
+  /aria-label=\{t\("update\.tooltip", \{ version: update\.version \}\)\}/,
+  "the card accessible name includes the version and click instruction",
+);
+
 console.log("Responsive multi-column layout contract passed.");

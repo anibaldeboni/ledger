@@ -135,4 +135,28 @@ assert.equal(
   "English picks the singular summary",
 );
 
+const updateOf = (locale: (typeof localeNames)[number]) =>
+  catalogs[locale].update as { alert: string; tooltip: string };
+assert.equal(updateOf("pt-BR").alert, "Nova versão");
+assert.equal(updateOf("en").alert, "New version");
+assert.equal(updateOf("es").alert, "Nueva versión");
+assert.equal(
+  updateOf("pt-BR").tooltip,
+  "Versão {{version}} disponível — clique para abrir no navegador",
+);
+assert.equal(
+  updateOf("en").tooltip,
+  "Version {{version}} available — click to open in your browser",
+);
+assert.equal(
+  updateOf("es").tooltip,
+  "Versión {{version}} disponible — haz clic para abrirla en el navegador",
+);
+await translator.changeLanguage("pt-BR");
+assert.equal(
+  translator.t("update.tooltip", { version: "v1.2.3" }),
+  "Versão v1.2.3 disponível — clique para abrir no navegador",
+  "the update tooltip interpolates the release version",
+);
+
 console.log("i18n resources and currency formatting passed");

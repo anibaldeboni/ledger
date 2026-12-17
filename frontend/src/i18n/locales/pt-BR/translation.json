@@ -17,6 +17,10 @@
     "orders": "Pedidos",
     "clients": "Clientes"
   },
+  "update": {
+    "alert": "Nova versão",
+    "tooltip": "Versão {{version}} disponível — clique para abrir no navegador"
+  },
   "production": {
     "title": "Produção",
     "description": "Organize ordens de produção em raias e mova cada execução de produto entre as etapas.",
