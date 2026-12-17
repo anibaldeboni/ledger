@@ -4,18 +4,11 @@ import { filterByName, filterSearchOptions } from "../../src/lib/search.ts";
 import { formatCents, parseCurrencyDigits } from "../../src/lib/money.ts";
 import { fixedCostValue } from "../../src/lib/product-fixed-cost.ts";
 import {
-  defaultProductPageSize,
   defaultProductSort,
-  parseProductPageSize,
   parseProductSort,
-  productPageSizeStorageKey,
-  productRange,
   productSortStorageKey,
-  readProductPageSize,
   readProductSort,
-  saveProductPageSize,
   saveProductSort,
-  sliceProductPage,
 } from "../../src/lib/products-pagination.ts";
 
 assert.equal(formatCents(14889, "pt-BR").replace(/\u00a0/g, " "), "R$ 148,89", "money is formatted from integer cents");
@@ -334,44 +327,11 @@ assert.equal(
 
 // --- Listagem paginada ---------------------------------------------------------
 
-assert.equal(
-  parseProductPageSize(null),
-  defaultProductPageSize,
-  "an unset page size falls back to the default",
-);
-assert.equal(parseProductPageSize("50"), 50, "a saved page size is restored");
-assert.equal(
-  parseProductPageSize("7"),
-  defaultProductPageSize,
-  "an unsupported page size falls back to the default",
-);
-assert.equal(
-  parseProductPageSize("25abc"),
-  defaultProductPageSize,
-  "a malformed page size falls back to the default",
-);
-
-const pageSizeStorage = new Map<string, string>();
+const prefStorage = new Map<string, string>();
 const memoryStorage = {
-  getItem: (key: string) => pageSizeStorage.get(key) ?? null,
-  setItem: (key: string, value: string) => void pageSizeStorage.set(key, value),
+  getItem: (key: string) => prefStorage.get(key) ?? null,
+  setItem: (key: string, value: string) => void prefStorage.set(key, value),
 };
-saveProductPageSize(100, memoryStorage);
-assert.equal(
-  pageSizeStorage.get(productPageSizeStorageKey),
-  "100",
-  "the chosen page size is persisted",
-);
-assert.equal(readProductPageSize(memoryStorage), 100, "the persisted page size is read back");
-assert.equal(
-  readProductPageSize({
-    getItem: () => {
-      throw new Error("storage unavailable");
-    },
-  }),
-  defaultProductPageSize,
-  "unavailable storage keeps the default page size",
-);
 
 assert.deepEqual(parseProductSort("name:asc"), { key: "name", dir: "asc" });
 assert.deepEqual(parseProductSort("updated:desc"), { key: "updated", dir: "desc" });
@@ -380,7 +340,7 @@ assert.deepEqual(parseProductSort("name:sideways"), defaultProductSort, "an unkn
 assert.deepEqual(parseProductSort(null), defaultProductSort, "a missing sort falls back to the default");
 saveProductSort({ key: "name", dir: "asc" }, memoryStorage);
 assert.equal(
-  pageSizeStorage.get(productSortStorageKey),
+  prefStorage.get(productSortStorageKey),
   "name:asc",
   "the chosen sort is persisted",
 );
@@ -399,38 +359,6 @@ assert.deepEqual(
   "unavailable storage keeps the default sort",
 );
 
-const sevenProducts = [1, 2, 3, 4, 5, 6, 7];
-assert.deepEqual(
-  sliceProductPage(sevenProducts, 1, 3),
-  [1, 2, 3],
-  "the first page shows the first page-size products",
-);
-assert.deepEqual(
-  sliceProductPage(sevenProducts, 3, 3),
-  [7],
-  "the last page shows its remaining products",
-);
-assert.deepEqual(
-  sliceProductPage(sevenProducts, 9, 3),
-  [7],
-  "a page past the end clamps to the last page",
-);
-assert.deepEqual(productRange(1, 25, 381), { page: 1, pages: 16, start: 1, end: 25 });
-assert.deepEqual(productRange(16, 25, 381), { page: 16, pages: 16, start: 376, end: 381 });
-assert.deepEqual(productRange(99, 25, 381), { page: 16, pages: 16, start: 376, end: 381 });
-assert.deepEqual(productRange(0, 25, 381), { page: 1, pages: 16, start: 1, end: 25 });
-assert.deepEqual(productRange(1, 25, 0), { page: 1, pages: 1, start: 0, end: 0 });
-
-assert.match(
-  productPage,
-  /useState\(\(\) =>\s*readProductPageSize\(\)/,
-  "the list restores the saved page size",
-);
-assert.match(
-  productPage,
-  /saveProductPageSize\(next\)/,
-  "changing the page size persists it",
-);
 assert.match(
   productPage,
   /useState<ProductSort>\(\(\) =>\s*readProductSort\(\)/,
@@ -441,20 +369,10 @@ assert.match(
   /saveProductSort\(next\)/,
   "changing the sort persists it",
 );
-assert.match(
+assert.doesNotMatch(
   productPage,
-  /sliceProductPage\(rows,\s*range\.page,\s*pageSize\)/,
-  "only the current range of rows renders",
-);
-assert.match(
-  productPage,
-  /function toggleSort[\s\S]*?setPage\(1\);/,
-  "changing the sort returns to the first page",
-);
-assert.match(
-  productPage,
-  /setSearch\(e\.target\.value\);\s*setPage\(1\);/,
-  "changing the search returns to the first page",
+  /readProductPageSize|saveProductPageSize|productPageSizes|parseProductPageSize|productRange|sliceProductPage/,
+  "the list no longer manages a fixed page size",
 );
 assert.match(
   productPage,
@@ -473,7 +391,7 @@ assert.match(
 );
 
 for (const [locale, translations] of locales) {
-  for (const key of ["range", "pageSize", "page", "previous", "next", "label"]) {
+  for (const key of ["range", "page", "previous", "next", "label"]) {
     assert.ok(
       translations.products.pagination[key],
       `${locale} has products.pagination.${key}`,

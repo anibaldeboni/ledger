@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { cn } from "cn";
 import { Factory, Moon, Package, Scale, Settings as SettingsIcon, ShoppingCart, Sun, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import appIcon from "../../assets/app.png";
@@ -64,6 +65,7 @@ export default function App() {
     applyTheme(resolved);
   }, [resolved]);
   const themeAction = resolved === "dark" ? "theme.switchToLight" : "theme.switchToDark";
+  const fillHeight = view.page === "products" || view.page === "clients";
 
   function toggleTheme() {
     const next = resolved === "dark" ? "light" : "dark";
@@ -161,8 +163,19 @@ export default function App() {
           </Field>
         </div>
       </nav>
-      <main id="main-content" className="min-h-0 min-w-0 px-4 py-6 sm:px-6 sm:py-8 md:overflow-y-auto lg:px-8 print:overflow-visible print:p-0">
-        <div className={view.page === "production" ? "w-full" : "mx-auto w-full max-w-7xl"}>
+      <main
+        id="main-content"
+        className={cn(
+          "min-h-0 min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 print:overflow-visible print:p-0",
+          fillHeight ? "md:overflow-hidden" : "md:overflow-y-auto",
+        )}
+      >
+        <div
+          className={cn(
+            view.page === "production" ? "w-full" : "mx-auto w-full max-w-7xl",
+            fillHeight && "md:h-full md:min-h-0",
+          )}
+        >
           {view.page === "products" ? (
             <Products
               onNew={() => setView({ page: "form" })}

@@ -339,7 +339,6 @@
     },
     "pagination": {
       "range": "Mostrando {{start}}–{{end}} de {{total}}",
-      "pageSize": "Por página",
       "page": "Página {{page}} de {{pages}}",
       "previous": "Página anterior",
       "next": "Página siguiente",
@@ -819,6 +818,13 @@
       "document": "CPF",
       "phone": "Teléfono",
       "address": "Dirección"
+    },
+    "pagination": {
+      "range": "Mostrando {{start}}–{{end}} de {{total}}",
+      "page": "Página {{page}} de {{pages}}",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "label": "Paginación de clientes"
     },
     "form": {
       "newTitle": "Nuevo cliente",

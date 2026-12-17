@@ -5,25 +5,16 @@ import { LedgerService } from "../../bindings/ledger";
 import type { Client } from "../../bindings/ledger/internal/domain/models";
 import { ClientFormDialog } from "../components/client-form-dialog";
 import { ConfirmDialog } from "../components/confirm-dialog";
+import { DataTable, type DataTableColumn } from "../components/data-table";
 import { EmptyState } from "../components/empty-state";
 import { ErrorBanner } from "../components/error-banner";
 import { ListToolbar, Page } from "../components/page";
 import { PageHeader } from "../components/page-header";
 import { RowActions } from "../components/row-actions";
 import { StatePanel } from "../components/state-panel";
-import { TableSurface } from "../components/table-surface";
 import { Button } from "../components/ui/button";
 import { Field, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../components/ui/table";
 import {
   filterClients,
   formatAddress,
@@ -76,8 +67,62 @@ export default function Clients() {
     });
   }
 
+  const columns: DataTableColumn<Client>[] = [
+    {
+      id: "name",
+      header: t("clients.table.name"),
+      text: (client) => client.name,
+      cellClassName: "font-medium",
+    },
+    {
+      id: "document",
+      header: t("clients.table.document"),
+      text: (client) => (client.document ? formatDocument(client.document) : "—"),
+      headClassName: "w-40",
+      cellClassName: "tabular-nums",
+    },
+    {
+      id: "phone",
+      header: t("clients.table.phone"),
+      text: (client) => (client.phone ? formatPhone(client.phone) : "—"),
+      headClassName: "w-40",
+      cellClassName: "tabular-nums",
+    },
+    {
+      id: "address",
+      header: t("clients.table.address"),
+      text: (client) => formatAddress(client.address) || "—",
+      cellClassName: "text-muted-foreground",
+    },
+    {
+      id: "actions",
+      header: null,
+      cell: (client) => (
+        <div className="flex justify-end">
+          <RowActions
+            label={t("settings.rowActions", { item: client.name })}
+            actions={[
+              {
+                label: t("common.edit"),
+                icon: Pencil,
+                onSelect: () => openEdit(client),
+              },
+              {
+                label: t("common.delete"),
+                icon: Trash2,
+                onSelect: () => setPendingDelete(client),
+                destructive: true,
+              },
+            ]}
+          />
+        </div>
+      ),
+      headClassName: "w-16",
+    },
+  ];
+
   return (
-    <Page>
+    <Page className="md:h-full md:min-h-0">
       <PageHeader
         title={t("clients.title")}
         description={t("clients.description")}
@@ -122,56 +167,23 @@ export default function Clients() {
           description={t("clients.noResults", { term: search.trim() })}
         />
       ) : (
-        <TableSurface className="overflow-hidden">
-          <Table className="min-w-[44rem]">
-            <TableCaption className="sr-only">{t("clients.title")}</TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("clients.table.name")}</TableHead>
-                <TableHead className="w-40">{t("clients.table.document")}</TableHead>
-                <TableHead className="w-40">{t("clients.table.phone")}</TableHead>
-                <TableHead>{t("clients.table.address")}</TableHead>
-                <TableHead className="w-14" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((client) => (
-                <TableRow key={client.id}>
-                  <TableCell className="font-medium">{client.name}</TableCell>
-                  <TableCell className="tabular-nums">
-                    {client.document ? formatDocument(client.document) : "—"}
-                  </TableCell>
-                  <TableCell className="tabular-nums">
-                    {client.phone ? formatPhone(client.phone) : "—"}
-                  </TableCell>
-                  <TableCell className="whitespace-normal text-muted-foreground">
-                    {formatAddress(client.address) || "—"}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end">
-                      <RowActions
-                        label={t("settings.rowActions", { item: client.name })}
-                        actions={[
-                          {
-                            label: t("common.edit"),
-                            icon: Pencil,
-                            onSelect: () => openEdit(client),
-                          },
-                          {
-                            label: t("common.delete"),
-                            icon: Trash2,
-                            onSelect: () => setPendingDelete(client),
-                            destructive: true,
-                          },
-                        ]}
-                      />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableSurface>
+        <DataTable
+          columns={columns}
+          rows={filtered}
+          rowKey={(client) => client.id}
+          caption={t("clients.title")}
+          minWidthClassName="min-w-[44rem]"
+          resetPageKey={search}
+          pagination={{
+            label: t("clients.pagination.label"),
+            range: (start, end, total) =>
+              t("clients.pagination.range", { start, end, total }),
+            page: (page, pages) =>
+              t("clients.pagination.page", { page, pages }),
+            previous: t("clients.pagination.previous"),
+            next: t("clients.pagination.next"),
+          }}
+        />
       )}
 
       <ClientFormDialog

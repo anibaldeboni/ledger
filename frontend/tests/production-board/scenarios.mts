@@ -442,18 +442,24 @@ assert.match(boardText, /production\.archive\.confirmTitle/, "the archive confir
 assert.match(boardText, /production\.cancelDialog\.title/, "moving into a cancelled stage asks for an optional reason");
 assert.match(boardText, /maxLength=\{500\}/, "the cancellation reason is bounded");
 assert.match(laneText, /production\.cancellationReason/, "cancelled cards show their reason");
-assert.match(appText, /id="main-content" className="[^"]*overflow-y-auto/, "page content remains vertically scrollable");
+assert.match(
+  appText,
+  /fillHeight \? "md:overflow-hidden" : "md:overflow-y-auto"/,
+  "non fill-height pages keep the main content vertically scrollable",
+);
 const tabsListClass = workspaceText.match(/<TabsList[^>]*className="([^"]*)"/)?.[1] ?? "";
 assert.match(tabsListClass, /flex-wrap/, "tabs wrap instead of needing a scrollbar");
 assert.match(tabsListClass, /overflow-visible/, "tabs list does not create a scroll container");
 assert.match(tabsListClass, /w-fit/, "tabs list width follows its labels");
 assert.doesNotMatch(tabsListClass, /(?:^|\s)(?:overflow-x-auto|w-full|mx-auto)(?:\s|$)/, "tabs do not stretch or center in the viewport");
-const mainClass = appText.match(/<main id="main-content" className="([^"]*)"/)?.[1] ?? "";
-assert.match(mainClass, /min-w-0/, "the main content can shrink to the available viewport width");
-assert.match(mainClass, /overflow-y-auto/, "page content remains vertically scrollable");
 assert.match(
   appText,
-  /className=\{view\.page === "production" \? "w-full" : "mx-auto w-full max-w-7xl"\}/,
+  /"min-h-0 min-w-0 px-4 py-6/,
+  "the main content can shrink to the available viewport width",
+);
+assert.match(
+  appText,
+  /view\.page === "production" \? "w-full" : "mx-auto w-full max-w-7xl"/,
   "the production workspace uses available width while other pages stay centered",
 );
 assert.match(

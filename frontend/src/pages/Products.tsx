@@ -1,11 +1,9 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowDown,
   ArrowUp,
   BetweenHorizontalStart,
-  ChevronLeft,
-  ChevronRight,
   Minus,
   Package,
   Pencil,
@@ -20,6 +18,7 @@ import type {
   ProductSummary,
 } from "../../bindings/ledger/internal/domain/models";
 import { ConfirmDialog } from "../components/confirm-dialog";
+import { DataTable, type DataTableColumn } from "../components/data-table";
 import { EmptyState } from "../components/empty-state";
 import { ErrorBanner } from "../components/error-banner";
 import { FilamentColors } from "../components/filament-colors";
@@ -29,7 +28,6 @@ import { ListToolbar, Page } from "../components/page";
 import { PageHeader } from "../components/page-header";
 import { RowActions } from "../components/row-actions";
 import { StatusText } from "../components/status-text";
-import { TableSurface } from "../components/table-surface";
 import { Button } from "../components/ui/button";
 import {
   Field,
@@ -38,22 +36,12 @@ import {
   FieldSet,
 } from "../components/ui/field";
 import { Input } from "../components/ui/input";
-import { NativeSelect } from "../components/ui/native-select";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "../components/ui/popover";
 import { Separator } from "../components/ui/separator";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../components/ui/table";
 import { brl, dt, pct } from "../lib/format";
 import { useActionError, useAsync, useSubmission, errText } from "../lib/hooks";
 import {
@@ -63,15 +51,8 @@ import {
   type ProductSort,
 } from "../lib/search";
 import {
-  parseProductPageSize,
-  productPageSizes,
-  productRange,
-  readProductPageSize,
   readProductSort,
-  saveProductPageSize,
   saveProductSort,
-  sliceProductPage,
-  type ProductPageSize,
 } from "../lib/products-pagination";
 
 function SortButton(props: {
@@ -139,30 +120,16 @@ export default function Products({
   const [pendingDelete, setPendingDelete] = useState<ProductSummary | null>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<ProductSort>(() => readProductSort());
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(() => readProductPageSize());
-  const listRef = useRef<HTMLDivElement>(null);
+  const [visibleIds, setVisibleIds] = useState<number[]>([]);
   const [actionError, setActionError, clearActionError] = useActionError();
 
   function toggleSort(key: ProductSort["key"]) {
-    setPage(1);
     const next: ProductSort =
       sort.key === key
         ? { key, dir: sort.dir === "asc" ? "desc" : "asc" }
         : { key, dir: key === "name" ? "asc" : "desc" };
     setSort(next);
     saveProductSort(next);
-  }
-
-  function changePageSize(next: ProductPageSize) {
-    setPageSize(next);
-    setPage(1);
-    saveProductPageSize(next);
-  }
-
-  function goToPage(next: number) {
-    setPage(next);
-    listRef.current?.scrollIntoView({ block: "start" });
   }
 
   async function remove() {
@@ -181,10 +148,6 @@ export default function Products({
   const list = products.data ?? [];
   const filtered = filterProductsByName(list, search);
   const rows = sortProducts(filtered, sort);
-  const range = productRange(page, pageSize, rows.length);
-  const visible = sliceProductPage(rows, range.page, pageSize);
-
-  const visibleIds = visible.map((product) => product.id);
   const colors = useAsync(async () => {
     if (visibleIds.length === 0) return [];
     return (await LedgerService.ListProductFilaments(visibleIds)) ?? [];
@@ -193,8 +156,89 @@ export default function Products({
     (colors.data ?? []).map((entry) => [entry.productId, entry.filaments] as const),
   );
 
+  const columns: DataTableColumn<ProductSummary>[] = [
+    {
+      id: "name",
+      header: (
+        <SortButton
+          label={t("products.table.name")}
+          active={sort.key === "name"}
+          dir={sort.dir}
+          onClick={() => toggleSort("name")}
+        />
+      ),
+      cell: (q) => <MarqueeText text={q.name} />,
+      cellClassName: "font-medium",
+    },
+    {
+      id: "colors",
+      header: t("products.table.colors"),
+      cell: (product) => (
+        <FilamentColors filaments={colorsByProduct.get(product.id) ?? null} />
+      ),
+      headClassName: "w-28 text-right",
+      cellClassName: "text-right",
+    },
+    {
+      id: "margin",
+      header: t("products.table.margin"),
+      text: (product) => pct(product.marginPercent, locale),
+      headClassName: "w-28 text-right",
+      cellClassName: "text-right tabular-nums",
+    },
+    {
+      id: "finalPrice",
+      header: t("products.table.finalPrice"),
+      text: (product) => brl(product.finalPrice, locale),
+      headClassName: "w-36 text-right",
+      cellClassName: "text-right font-semibold tabular-nums text-cta",
+    },
+    {
+      id: "updated",
+      header: (
+        <SortButton
+          label={t("products.table.updated")}
+          active={sort.key === "updated"}
+          dir={sort.dir}
+          align="right"
+          onClick={() => toggleSort("updated")}
+        />
+      ),
+      text: (product) => dt(product.updatedAt, locale),
+      headClassName: "w-40 text-right",
+      cellClassName: "text-right tabular-nums text-muted-foreground",
+    },
+    {
+      id: "actions",
+      header: null,
+      cell: (q) => (
+        <div className="flex items-center justify-end gap-1">
+          <ProductOrderPopover product={q} />
+          <RowActions
+            label={t("settings.rowActions", { item: q.name })}
+            actions={[
+              {
+                label: t("common.edit"),
+                icon: Pencil,
+                onSelect: () => onEdit(q.id),
+              },
+              {
+                label: t("common.delete"),
+                icon: Trash2,
+                onSelect: () => setPendingDelete(q),
+                destructive: true,
+              },
+            ]}
+          />
+        </div>
+      ),
+      headClassName: "w-32 text-right",
+      cellClassName: "text-right",
+    },
+  ];
+
   return (
-    <Page>
+    <Page className="md:h-full md:min-h-0">
       <PageHeader
         title={t("products.title")}
         description={t("products.description")}
@@ -220,10 +264,7 @@ export default function Products({
             type="search"
             placeholder={t("products.searchPlaceholder")}
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setSearch(e.target.value)}
           />
         </Field>
       </ListToolbar>
@@ -244,153 +285,26 @@ export default function Products({
           description={t("products.noResults", { term: search.trim() })}
         />
       ) : (
-        <TableSurface ref={listRef} className="overflow-hidden">
-          <Table className="min-w-[50rem]">
-            <TableCaption className="sr-only">{t("products.title")}</TableCaption>
-            <TableHeader>
-              <TableRow className="bg-muted/50 hover:bg-muted/50">
-                <TableHead className="w-[40%]">
-                  <SortButton
-                    label={t("products.table.name")}
-                    active={sort.key === "name"}
-                    dir={sort.dir}
-                    onClick={() => toggleSort("name")}
-                  />
-                </TableHead>
-                <TableHead className="w-28 text-right">
-                  {t("products.table.colors")}
-                </TableHead>
-                <TableHead className="w-28 text-right">
-                  {t("products.table.margin")}
-                </TableHead>
-                <TableHead className="w-36 text-right">
-                  {t("products.table.finalPrice")}
-                </TableHead>
-                <TableHead className="w-40 text-right">
-                  <SortButton
-                    label={t("products.table.updated")}
-                    active={sort.key === "updated"}
-                    dir={sort.dir}
-                    align="right"
-                    onClick={() => toggleSort("updated")}
-                  />
-                </TableHead>
-                <TableHead className="w-32 text-right" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visible.map((q) => (
-                <TableRow key={q.id}>
-                  <TableCell className="max-w-0 font-medium">
-                    <MarqueeText text={q.name} />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <FilamentColors filaments={colorsByProduct.get(q.id) ?? null} />
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {pct(q.marginPercent, locale)}
-                  </TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums text-cta">
-                    {brl(q.finalPrice, locale)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">
-                    {dt(q.updatedAt, locale)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <ProductOrderPopover product={q} />
-                      <RowActions
-                        label={t("settings.rowActions", { item: q.name })}
-                        actions={[
-                          {
-                            label: t("common.edit"),
-                            icon: Pencil,
-                            onSelect: () => onEdit(q.id),
-                          },
-                          {
-                            label: t("common.delete"),
-                            icon: Trash2,
-                            onSelect: () => setPendingDelete(q),
-                            destructive: true,
-                          },
-                        ]}
-                      />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <div className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <p
-              className="text-sm tabular-nums text-muted-foreground"
-              aria-live="polite"
-            >
-              {t("products.pagination.range", {
-                start: range.start,
-                end: range.end,
-                total: rows.length,
-              })}
-            </p>
-            <nav
-              aria-label={t("products.pagination.label")}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2"
-            >
-              <div className="flex items-center gap-2">
-                <label
-                  htmlFor="products-page-size"
-                  className="text-sm text-muted-foreground"
-                >
-                  {t("products.pagination.pageSize")}
-                </label>
-                <NativeSelect
-                  id="products-page-size"
-                  className="w-20 text-sm!"
-                  value={pageSize}
-                  onChange={(e) =>
-                    changePageSize(parseProductPageSize(e.target.value))
-                  }
-                >
-                  {productPageSizes.map((size) => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </div>
-              {range.pages > 1 && (
-                <div className="flex items-center gap-1">
-                  <IconButton
-                    type="button"
-                    variant="outline"
-                    size="icon-lg"
-                    label={t("products.pagination.previous")}
-                    disabled={range.page === 1}
-                    onClick={() => goToPage(range.page - 1)}
-                  >
-                    <ChevronLeft aria-hidden="true" />
-                  </IconButton>
-                  <span className="min-w-24 text-center text-sm tabular-nums text-muted-foreground">
-                    {t("products.pagination.page", {
-                      page: range.page,
-                      pages: range.pages,
-                    })}
-                  </span>
-                  <IconButton
-                    type="button"
-                    variant="outline"
-                    size="icon-lg"
-                    label={t("products.pagination.next")}
-                    disabled={range.page === range.pages}
-                    onClick={() => goToPage(range.page + 1)}
-                  >
-                    <ChevronRight aria-hidden="true" />
-                  </IconButton>
-                </div>
-              )}
-            </nav>
-          </div>
-        </TableSurface>
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={(product) => product.id}
+          caption={t("products.title")}
+          minWidthClassName="min-w-[50rem]"
+          resetPageKey={`${search}|${sort.key}:${sort.dir}`}
+          onVisibleRowsChange={(visible) =>
+            setVisibleIds(visible.map((product) => product.id))
+          }
+          pagination={{
+            label: t("products.pagination.label"),
+            range: (start, end, total) =>
+              t("products.pagination.range", { start, end, total }),
+            page: (page, pages) =>
+              t("products.pagination.page", { page, pages }),
+            previous: t("products.pagination.previous"),
+            next: t("products.pagination.next"),
+          }}
+        />
       )}
 
       <ConfirmDialog

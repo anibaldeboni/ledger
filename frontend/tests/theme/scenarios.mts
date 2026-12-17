@@ -58,9 +58,21 @@ for (const [token, value] of [
 }
 
 const config = JSON.parse(readFileSync(new URL("../../components.json", import.meta.url), "utf8"));
-const mainClass = app.match(/<main id="main-content" className="([^"]+)"/)?.[1] ?? "";
-assert.ok(mainClass.split(/\s+/).includes("md:overflow-y-auto"), "the desktop main region must own scrolling");
-assert.ok(!mainClass.split(/\s+/).includes("overflow-y-auto"), "the document must own scrolling below the desktop breakpoint");
+assert.match(
+  app,
+  /fillHeight \? "md:overflow-hidden" : "md:overflow-y-auto"/,
+  "the desktop main region owns scrolling while fill-height screens lock it",
+);
+assert.match(
+  app,
+  /"min-h-0 min-w-0 px-4 py-6[^"]*print:overflow-visible print:p-0"/,
+  "the document owns scrolling below the desktop breakpoint",
+);
+assert.doesNotMatch(
+  app,
+  /"min-h-0 min-w-0[^"]*overflow-y-auto[^"]*"/,
+  "the base main classes do not lock desktop scrolling",
+);
 assert.match(
   styles,
   /@media\s*\(min-width:\s*48rem\)\s*\{[\s\S]*?html,\s*body,\s*#root\s*\{[^}]*height:\s*100%;/,

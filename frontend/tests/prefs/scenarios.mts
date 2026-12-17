@@ -15,17 +15,17 @@ function parseSize(raw: string | null): number {
 const storageWith = (value: string | null) => ({ getItem: () => value });
 
 assert.equal(
-  readPref(storageWith("7"), prefKeys.productPageSize, parseSize, 25),
+  readPref(storageWith("7"), prefKeys.productSort, parseSize, 25),
   7,
   "a stored value is read back",
 );
 assert.equal(
-  readPref(storageWith("abc"), prefKeys.productPageSize, parseSize, 25),
+  readPref(storageWith("abc"), prefKeys.productSort, parseSize, 25),
   25,
   "an unparsable value falls back",
 );
 assert.equal(
-  readPref(storageWith(null), prefKeys.productPageSize, parseSize, 25),
+  readPref(storageWith(null), prefKeys.productSort, parseSize, 25),
   25,
   "a missing value falls back",
 );
@@ -61,6 +61,11 @@ assert.equal(
 );
 writePref(null, prefKeys.theme, "dark");
 
+assert.equal(
+  "productPageSize" in prefKeys,
+  false,
+  "the fixed page-size preference is gone",
+);
 const keys = Object.values(prefKeys);
 assert.equal(new Set(keys).size, keys.length, "pref keys are unique");
 for (const key of keys) {
