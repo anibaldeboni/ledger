@@ -1,27 +1,20 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { cn } from "cn";
 import { Plus, Search, ShoppingCart } from "lucide-react";
 import { LedgerService } from "../../bindings/ledger";
+import type { Order } from "../../bindings/ledger/internal/domain/models";
+import { DataTable, type DataTableColumn } from "../components/data-table";
 import { EmptyState } from "../components/empty-state";
 import { ErrorBanner } from "../components/error-banner";
 import { OrderStatusBadge } from "../components/order-status-badge";
 import { ListToolbar, Page } from "../components/page";
 import { PageHeader } from "../components/page-header";
 import { StatePanel } from "../components/state-panel";
-import { TableSurface } from "../components/table-surface";
 import { Button } from "../components/ui/button";
 import { Field, FieldLabel } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { NativeSelect } from "../components/ui/native-select";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../components/ui/table";
 import { brl } from "../lib/format";
 import { useAsync } from "../lib/hooks";
 import {
@@ -49,8 +42,56 @@ export default function Orders({
   const list = orders.data ?? [];
   const filtered = filterOrders(list, { query, status, from, to });
 
+  const columns: DataTableColumn<Order>[] = [
+    {
+      id: "code",
+      header: t("orders.table.code"),
+      text: (order) => order.code || `#${order.id}`,
+      headClassName: "w-28",
+      cellClassName: "font-medium tabular-nums",
+    },
+    {
+      id: "client",
+      header: t("orders.table.client"),
+      text: (order) => order.clientName,
+      cellClassName: "font-medium",
+    },
+    {
+      id: "status",
+      header: t("orders.table.status"),
+      cell: (order) => <OrderStatusBadge status={order.status} />,
+      headClassName: "w-32",
+    },
+    {
+      id: "date",
+      header: t("orders.table.date"),
+      text: (order) =>
+        formatOrderDate(orderListDate(order), locale) || "—",
+      headClassName: "w-32",
+      cellClassName: "tabular-nums text-muted-foreground",
+    },
+    {
+      id: "total",
+      header: t("orders.table.total"),
+      text: (order) => brl(order.totalPaidByCustomer, locale),
+      headClassName: "w-36 text-right",
+      cellClassName: "text-right font-semibold tabular-nums",
+    },
+    {
+      id: "profit",
+      header: t("orders.table.profit"),
+      text: (order) => brl(order.netProfit, locale),
+      headClassName: "w-36 text-right",
+      cellClassName: (order) =>
+        cn(
+          "text-right tabular-nums",
+          order.netProfit < 0 && "text-destructive",
+        ),
+    },
+  ];
+
   return (
-    <Page>
+    <Page className="md:h-full md:min-h-0">
       <PageHeader
         title={t("orders.title")}
         description={t("orders.description")}
@@ -130,65 +171,39 @@ export default function Orders({
           description={t("orders.noResults")}
         />
       ) : (
-        <TableSurface className="overflow-hidden">
-          <Table className="min-w-[48rem]">
-            <TableCaption className="sr-only">{t("orders.title")}</TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-28">{t("orders.table.code")}</TableHead>
-                <TableHead>{t("orders.table.client")}</TableHead>
-                <TableHead className="w-32">{t("orders.table.status")}</TableHead>
-                <TableHead className="w-32">{t("orders.table.date")}</TableHead>
-                <TableHead className="w-36 text-right">{t("orders.table.total")}</TableHead>
-                <TableHead className="w-36 text-right">{t("orders.table.profit")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((order) => (
-                <TableRow
-                  key={order.id}
-                  className="cursor-pointer focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
-                  tabIndex={0}
-                  aria-label={t("orders.openLabel", {
-                    code: order.code || `#${order.id}`,
-                  })}
-                  onClick={() => onOpen(order.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      onOpen(order.id);
-                    }
-                  }}
-                >
-                  <TableCell className="font-medium tabular-nums">
-                    {order.code || `#${order.id}`}
-                  </TableCell>
-                  <TableCell className="max-w-0">
-                    <span className="block truncate font-medium">{order.clientName}</span>
-                  </TableCell>
-                  <TableCell>
-                    <OrderStatusBadge status={order.status} />
-                  </TableCell>
-                  <TableCell className="tabular-nums text-muted-foreground">
-                    {formatOrderDate(orderListDate(order), locale) || "—"}
-                  </TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums">
-                    {brl(order.totalPaidByCustomer, locale)}
-                  </TableCell>
-                  <TableCell
-                    className={`text-right tabular-nums ${
-                      order.netProfit < 0 ? "text-destructive" : ""
-                    }`}
-                  >
-                    {brl(order.netProfit, locale)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableSurface>
+        <DataTable
+          columns={columns}
+          rows={filtered}
+          rowKey={(order) => order.id}
+          rowProps={(order) => ({
+            className:
+              "cursor-pointer focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none",
+            tabIndex: 0,
+            "aria-label": t("orders.openLabel", {
+              code: order.code || `#${order.id}`,
+            }),
+            onClick: () => onOpen(order.id),
+            onKeyDown: (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onOpen(order.id);
+              }
+            },
+          })}
+          caption={t("orders.title")}
+          minWidthClassName="min-w-[48rem]"
+          resetPageKey={`${query}|${status}|${from}|${to}`}
+          pagination={{
+            label: t("orders.pagination.label"),
+            range: (start, end, total) =>
+              t("orders.pagination.range", { start, end, total }),
+            page: (page, pages) =>
+              t("orders.pagination.page", { page, pages }),
+            previous: t("orders.pagination.previous"),
+            next: t("orders.pagination.next"),
+          }}
+        />
       )}
-
     </Page>
   );
 }

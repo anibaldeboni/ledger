@@ -885,6 +885,13 @@
       "total": "Total paid",
       "profit": "Net profit"
     },
+    "pagination": {
+      "range": "Showing {{start}}–{{end}} of {{total}}",
+      "page": "Page {{page}} of {{pages}}",
+      "previous": "Previous page",
+      "next": "Next page",
+      "label": "Orders pagination"
+    },
     "form": {
       "editTitle": "Order {{code}}",
       "newTitle": "New order",

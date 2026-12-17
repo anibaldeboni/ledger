@@ -65,7 +65,8 @@ export default function App() {
     applyTheme(resolved);
   }, [resolved]);
   const themeAction = resolved === "dark" ? "theme.switchToLight" : "theme.switchToDark";
-  const fillHeight = view.page === "products" || view.page === "clients";
+  const fillHeight =
+    view.page === "products" || view.page === "clients" || view.page === "orders";
 
   function toggleTheme() {
     const next = resolved === "dark" ? "light" : "dark";

@@ -885,6 +885,13 @@
       "total": "Total pagado",
       "profit": "Beneficio neto"
     },
+    "pagination": {
+      "range": "Mostrando {{start}}–{{end}} de {{total}}",
+      "page": "Página {{page}} de {{pages}}",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "label": "Paginación de pedidos"
+    },
     "form": {
       "editTitle": "Pedido {{code}}",
       "newTitle": "Nuevo pedido",

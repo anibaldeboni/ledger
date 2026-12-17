@@ -131,11 +131,22 @@ assert.match(
   /onVisibleRowsChange/,
   "the component reports the visible rows to callers that load cell data",
 );
+assert.match(
+  dataTable,
+  /rowProps/,
+  "rows can expose click, keyboard and accessible-name props",
+);
+assert.match(
+  dataTable,
+  /typeof column\.cellClassName === "function"/,
+  "cell classes can vary per row",
+);
 assert.doesNotMatch(dataTable, /title=\{/, "the clipped cell does not use a native title tooltip");
 
-const [productPage, clientsPage, app] = await Promise.all([
+const [productPage, clientsPage, ordersPage, app] = await Promise.all([
   readFile(new URL("../../src/pages/Products.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/pages/Clients.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../../src/pages/Orders.tsx", import.meta.url), "utf8"),
   readFile(new URL("../../src/App.tsx", import.meta.url), "utf8"),
 ]);
 
@@ -179,10 +190,32 @@ assert.match(
 );
 assert.match(clientsPage, /resetPageKey=\{search\}/, "clients search resets the current page");
 
+assert.match(ordersPage, /<DataTable/, "orders list uses the reusable DataTable");
+assert.match(
+  ordersPage,
+  /rowProps=\{\(order\)\s*=>/,
+  "orders keeps clickable and keyboard-operable rows",
+);
+assert.match(
+  ordersPage,
+  /resetPageKey=\{`[^`]*query[^`]*status[^`]*from[^`]*to[^`]*`\}/,
+  "orders filters reset the current page",
+);
+assert.match(
+  ordersPage,
+  /orders\.pagination\.(?:range|page|previous|next|label)/,
+  "orders uses the shared pagination copy",
+);
+assert.match(
+  ordersPage,
+  /text:\s*\(order\)\s*=>\s*order\.clientName/,
+  "the order client column uses the clipped text rule",
+);
+
 assert.match(
   app,
-  /view\.page === "products" \|\| view\.page === "clients"/,
-  "the shell applies the fill-height layout to products and clients",
+  /view\.page === "products" \|\| view\.page === "clients" \|\| view\.page === "orders"/,
+  "the shell applies the fill-height layout to products, clients and orders",
 );
 assert.match(app, /md:overflow-hidden/, "fill-height screens do not scroll the main area");
 assert.match(app, /md:h-full/, "fill-height screens stretch to the available height");
@@ -205,6 +238,10 @@ for (const [locale, translations] of locales) {
     assert.ok(
       translations.clients.pagination?.[key],
       `${locale} has clients.pagination.${key}`,
+    );
+    assert.ok(
+      translations.orders.pagination?.[key],
+      `${locale} has orders.pagination.${key}`,
     );
   }
   assert.equal(

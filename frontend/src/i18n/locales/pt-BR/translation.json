@@ -885,6 +885,13 @@
       "total": "Total pago",
       "profit": "Lucro líquido"
     },
+    "pagination": {
+      "range": "Mostrando {{start}}–{{end}} de {{total}}",
+      "page": "Página {{page}} de {{pages}}",
+      "previous": "Página anterior",
+      "next": "Próxima página",
+      "label": "Paginação dos pedidos"
+    },
     "form": {
       "editTitle": "Pedido {{code}}",
       "newTitle": "Novo pedido",

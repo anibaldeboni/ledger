@@ -3,6 +3,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -33,7 +34,7 @@ export type DataTableColumn<T> = {
   id: string;
   header: ReactNode;
   headClassName?: string;
-  cellClassName?: string;
+  cellClassName?: string | ((row: T) => string);
 } & (
   | { text: (row: T) => string }
   | { cell: (row: T) => ReactNode }
@@ -58,6 +59,8 @@ export type DataTableProps<T> = {
   minWidthClassName?: string;
   /** Changing this key returns to page 1 and scrolls the table to the top. */
   resetPageKey?: string;
+  /** Props applied to each row, such as click, keyboard handlers and labels. */
+  rowProps?: (row: T) => ComponentProps<"tr">;
   /** Called with the rows rendered on the current page. */
   onVisibleRowsChange?: (rows: T[]) => void;
 };
@@ -110,6 +113,7 @@ export function DataTable<T>({
   pagination,
   minWidthClassName,
   resetPageKey,
+  rowProps,
   onVisibleRowsChange,
 }: DataTableProps<T>) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -207,11 +211,16 @@ export function DataTable<T>({
           </TableHeader>
           <TableBody>
             {visible.map((row) => (
-              <TableRow key={rowKey(row)}>
+              <TableRow key={rowKey(row)} {...rowProps?.(row)}>
                 {columns.map((column) => (
                   <TableCell
                     key={column.id}
-                    className={cn("h-15 px-2 py-0", column.cellClassName)}
+                    className={cn(
+                      "h-15 px-2 py-0",
+                      typeof column.cellClassName === "function"
+                        ? column.cellClassName(row)
+                        : column.cellClassName,
+                    )}
                   >
                     {"text" in column ? (
                       <ClipText text={column.text(row)} />
