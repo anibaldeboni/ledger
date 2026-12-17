@@ -137,9 +137,9 @@ assert.equal(
 
 const updateOf = (locale: (typeof localeNames)[number]) =>
   catalogs[locale].update as { alert: string; tooltip: string };
-assert.equal(updateOf("pt-BR").alert, "Nova versão");
-assert.equal(updateOf("en").alert, "New version");
-assert.equal(updateOf("es").alert, "Nueva versión");
+assert.equal(updateOf("pt-BR").alert, "Atualização disponível");
+assert.equal(updateOf("en").alert, "Update available");
+assert.equal(updateOf("es").alert, "Actualización disponible");
 assert.equal(
   updateOf("pt-BR").tooltip,
   "Versão {{version}} disponível — clique para abrir no navegador",

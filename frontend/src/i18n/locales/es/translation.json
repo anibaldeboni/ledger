@@ -18,7 +18,7 @@
     "clients": "Clientes"
   },
   "update": {
-    "alert": "Nueva versión",
+    "alert": "Actualización disponible",
     "tooltip": "Versión {{version}} disponible — haz clic para abrirla en el navegador"
   },
   "production": {
