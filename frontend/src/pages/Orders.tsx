@@ -17,6 +17,7 @@ import { Input } from "../components/ui/input";
 import { NativeSelect } from "../components/ui/native-select";
 import { brl } from "../lib/format";
 import { useAsync } from "../lib/hooks";
+import { prefKeys } from "../lib/prefs";
 import {
   filterOrders,
   formatOrderDate,
@@ -191,6 +192,7 @@ export default function Orders({
             },
           })}
           caption={t("orders.title")}
+          pageSizeStorageKey={prefKeys.ordersTablePageSize}
           minWidthClassName="min-w-[48rem]"
           resetPageKey={`${query}|${status}|${from}|${to}`}
           pagination={{
@@ -201,6 +203,8 @@ export default function Orders({
               t("orders.pagination.page", { page, pages }),
             previous: t("orders.pagination.previous"),
             next: t("orders.pagination.next"),
+            pageSizeLabel: t("orders.pagination.pageSize"),
+            autoPageSizeLabel: t("orders.pagination.autoSize"),
           }}
         />
       )}

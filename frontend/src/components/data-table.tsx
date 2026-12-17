@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -10,6 +11,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { IconButton } from "./icon-button";
 import { TableSurface } from "./table-surface";
+import { NativeSelect } from "./ui/native-select";
 import {
   TableBody,
   TableCaption,
@@ -22,8 +24,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import {
   fallbackRowsPerPage,
   pageRange,
+  parseTablePageSize,
+  readTablePageSize,
   rowsPerPageForHeight,
+  saveTablePageSize,
   slicePage,
+  tablePageSizes,
+  type TablePageSize,
 } from "../lib/table-pagination";
 
 const DESKTOP_QUERY = "(min-width: 48rem)";
@@ -47,6 +54,8 @@ export type DataTablePagination = {
   page: (page: number, pages: number) => string;
   previous: string;
   next: string;
+  pageSizeLabel: string;
+  autoPageSizeLabel: string;
 };
 
 export type DataTableProps<T> = {
@@ -55,6 +64,8 @@ export type DataTableProps<T> = {
   rowKey: (row: T) => string | number;
   caption: string;
   pagination: DataTablePagination;
+  /** Per-table localStorage key for the user's page-size preference. */
+  pageSizeStorageKey: string;
   /** Tailwind min-width applied to the table for horizontal scrolling. */
   minWidthClassName?: string;
   /** Changing this key returns to page 1 and scrolls the table to the top. */
@@ -111,19 +122,24 @@ export function DataTable<T>({
   rowKey,
   caption,
   pagination,
+  pageSizeStorageKey,
   minWidthClassName,
   resetPageKey,
   rowProps,
   onVisibleRowsChange,
 }: DataTableProps<T>) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const pageSizeId = useId();
   const desktop = useIsDesktop();
-  const [pageSize, setPageSize] = useState(fallbackRowsPerPage);
+  const [autoPageSize, setAutoPageSize] = useState(fallbackRowsPerPage);
+  const [pageSizeChoice, setPageSizeChoice] = useState<TablePageSize>(() =>
+    readTablePageSize(pageSizeStorageKey),
+  );
   const [page, setPage] = useState(1);
 
   useLayoutEffect(() => {
     if (!desktop) {
-      setPageSize(fallbackRowsPerPage);
+      setAutoPageSize(fallbackRowsPerPage);
       return;
     }
     const container = scrollRef.current;
@@ -136,7 +152,7 @@ export function DataTable<T>({
       const rowHeight =
         container.querySelector("tbody tr")?.getBoundingClientRect().height ??
         DEFAULT_ROW_HEIGHT;
-      setPageSize(
+      setAutoPageSize(
         rowsPerPageForHeight(container.clientHeight, headerHeight, rowHeight),
       );
     };
@@ -147,6 +163,7 @@ export function DataTable<T>({
     return () => observer.disconnect();
   }, [desktop]);
 
+  const pageSize = pageSizeChoice === "auto" ? autoPageSize : pageSizeChoice;
   const range = pageRange(page, pageSize, rows.length);
   const visible = slicePage(rows, range.page, pageSize);
 
@@ -179,6 +196,13 @@ export function DataTable<T>({
 
   function goToPage(next: number) {
     setPage(next);
+    scrollRef.current?.scrollTo({ top: 0 });
+  }
+
+  function changePageSize(next: TablePageSize) {
+    setPageSizeChoice(next);
+    saveTablePageSize(pageSizeStorageKey, next);
+    setPage(1);
     scrollRef.current?.scrollTo({ top: 0 });
   }
 
@@ -241,36 +265,61 @@ export function DataTable<T>({
         >
           {pagination.range(range.start, range.end, rows.length)}
         </p>
-        {range.pages > 1 && (
-          <nav
-            aria-label={pagination.label}
-            className="flex items-center gap-1"
-          >
-            <IconButton
-              type="button"
-              variant="outline"
-              size="icon-lg"
-              label={pagination.previous}
-              disabled={range.page === 1}
-              onClick={() => goToPage(range.page - 1)}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor={pageSizeId}
+              className="text-sm text-muted-foreground"
             >
-              <ChevronLeft aria-hidden="true" />
-            </IconButton>
-            <span className="min-w-24 text-center text-sm tabular-nums text-muted-foreground">
-              {pagination.page(range.page, range.pages)}
-            </span>
-            <IconButton
-              type="button"
-              variant="outline"
-              size="icon-lg"
-              label={pagination.next}
-              disabled={range.page === range.pages}
-              onClick={() => goToPage(range.page + 1)}
+              {pagination.pageSizeLabel}
+            </label>
+            <NativeSelect
+              id={pageSizeId}
+              className="w-32 text-sm!"
+              value={pageSizeChoice}
+              onChange={(event) =>
+                changePageSize(parseTablePageSize(event.target.value))
+              }
             >
-              <ChevronRight aria-hidden="true" />
-            </IconButton>
-          </nav>
-        )}
+              <option value="auto">{pagination.autoPageSizeLabel}</option>
+              {tablePageSizes.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+          {range.pages > 1 && (
+            <nav
+              aria-label={pagination.label}
+              className="flex items-center gap-1"
+            >
+              <IconButton
+                type="button"
+                variant="outline"
+                size="icon-lg"
+                label={pagination.previous}
+                disabled={range.page === 1}
+                onClick={() => goToPage(range.page - 1)}
+              >
+                <ChevronLeft aria-hidden="true" />
+              </IconButton>
+              <span className="min-w-24 text-center text-sm tabular-nums text-muted-foreground">
+                {pagination.page(range.page, range.pages)}
+              </span>
+              <IconButton
+                type="button"
+                variant="outline"
+                size="icon-lg"
+                label={pagination.next}
+                disabled={range.page === range.pages}
+                onClick={() => goToPage(range.page + 1)}
+              >
+                <ChevronRight aria-hidden="true" />
+              </IconButton>
+            </nav>
+          )}
+        </div>
       </div>
     </TableSurface>
   );

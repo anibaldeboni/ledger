@@ -44,6 +44,7 @@ import {
 import { Separator } from "../components/ui/separator";
 import { brl, dt, pct } from "../lib/format";
 import { useActionError, useAsync, useSubmission, errText } from "../lib/hooks";
+import { prefKeys } from "../lib/prefs";
 import {
   filterByName,
   filterProductsByName,
@@ -290,6 +291,7 @@ export default function Products({
           rows={rows}
           rowKey={(product) => product.id}
           caption={t("products.title")}
+          pageSizeStorageKey={prefKeys.productsTablePageSize}
           minWidthClassName="min-w-[50rem]"
           resetPageKey={`${search}|${sort.key}:${sort.dir}`}
           onVisibleRowsChange={(visible) =>
@@ -303,6 +305,8 @@ export default function Products({
               t("products.pagination.page", { page, pages }),
             previous: t("products.pagination.previous"),
             next: t("products.pagination.next"),
+            pageSizeLabel: t("products.pagination.pageSize"),
+            autoPageSizeLabel: t("products.pagination.autoSize"),
           }}
         />
       )}

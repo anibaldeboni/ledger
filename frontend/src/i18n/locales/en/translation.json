@@ -339,6 +339,8 @@
     },
     "pagination": {
       "range": "Showing {{start}}–{{end}} of {{total}}",
+      "pageSize": "Per page",
+      "autoSize": "Auto",
       "page": "Page {{page}} of {{pages}}",
       "previous": "Previous page",
       "next": "Next page",
@@ -821,6 +823,8 @@
     },
     "pagination": {
       "range": "Showing {{start}}–{{end}} of {{total}}",
+      "pageSize": "Per page",
+      "autoSize": "Auto",
       "page": "Page {{page}} of {{pages}}",
       "previous": "Previous page",
       "next": "Next page",
@@ -887,6 +891,8 @@
     },
     "pagination": {
       "range": "Showing {{start}}–{{end}} of {{total}}",
+      "pageSize": "Per page",
+      "autoSize": "Auto",
       "page": "Page {{page}} of {{pages}}",
       "previous": "Previous page",
       "next": "Next page",

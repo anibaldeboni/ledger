@@ -22,6 +22,7 @@ import {
   formatPhone,
 } from "../lib/clients";
 import { useActionError, useAsync, useSubmission } from "../lib/hooks";
+import { prefKeys } from "../lib/prefs";
 
 export default function Clients() {
   const { t } = useTranslation();
@@ -172,6 +173,7 @@ export default function Clients() {
           rows={filtered}
           rowKey={(client) => client.id}
           caption={t("clients.title")}
+          pageSizeStorageKey={prefKeys.clientsTablePageSize}
           minWidthClassName="min-w-[44rem]"
           resetPageKey={search}
           pagination={{
@@ -182,6 +184,8 @@ export default function Clients() {
               t("clients.pagination.page", { page, pages }),
             previous: t("clients.pagination.previous"),
             next: t("clients.pagination.next"),
+            pageSizeLabel: t("clients.pagination.pageSize"),
+            autoPageSizeLabel: t("clients.pagination.autoSize"),
           }}
         />
       )}

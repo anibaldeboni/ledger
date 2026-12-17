@@ -5,6 +5,9 @@ export const prefKeys = {
   language: "ledger-language",
   productSort: "ledger-products-sort",
   productionOrderSort: "ledger-production-order-sort",
+  productsTablePageSize: "ledger-products-table-page-size",
+  clientsTablePageSize: "ledger-clients-table-page-size",
+  ordersTablePageSize: "ledger-orders-table-page-size",
 } as const;
 
 // Ponto único de resolução do storage: até o getter de window.localStorage pode

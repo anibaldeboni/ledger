@@ -391,7 +391,7 @@ assert.match(
 );
 
 for (const [locale, translations] of locales) {
-  for (const key of ["range", "page", "previous", "next", "label"]) {
+  for (const key of ["range", "page", "previous", "next", "label", "pageSize", "autoSize"]) {
     assert.ok(
       translations.products.pagination[key],
       `${locale} has products.pagination.${key}`,

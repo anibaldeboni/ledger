@@ -1,4 +1,37 @@
+import { prefStorage, readPref, writePref } from "./prefs.ts";
+
 export const fallbackRowsPerPage = 25;
+
+export const tablePageSizes = [10, 25, 50, 100] as const;
+
+export type TablePageSize = "auto" | (typeof tablePageSizes)[number];
+
+export const defaultTablePageSize: TablePageSize = "auto";
+
+export function parseTablePageSize(
+  value: string | null | undefined,
+): TablePageSize {
+  if (value === "auto") return "auto";
+  const size = Number(value);
+  return tablePageSizes.includes(size as (typeof tablePageSizes)[number])
+    ? (size as (typeof tablePageSizes)[number])
+    : defaultTablePageSize;
+}
+
+export function readTablePageSize(
+  storageKey: string,
+  storage: Pick<Storage, "getItem"> | null = prefStorage(),
+): TablePageSize {
+  return readPref(storage, storageKey, parseTablePageSize, defaultTablePageSize);
+}
+
+export function saveTablePageSize(
+  storageKey: string,
+  size: TablePageSize,
+  storage: Pick<Storage, "setItem"> | null = prefStorage(),
+): void {
+  writePref(storage, storageKey, String(size));
+}
 
 /** Quantas linhas cabem na altura visível, descontando o cabeçalho. */
 export function rowsPerPageForHeight(
