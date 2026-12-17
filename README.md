@@ -1,9 +1,9 @@
 # Ledger · Produtos 3D
 
-<p align="center">Apoie o desenvolvimento do Ledger via Ko-fi ou Pix:</p>
-<table align="center">
+<p align="left">Apoie o desenvolvimento do Ledger via Ko-fi ou Pix:</p>
+<table align="center" border="0">
   <tr>
-    <td align="center" valign="middle"><a href="https://ko-fi.com/P7G82CH2XV"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=3" width="150" alt="Contribua via Ko-fi"></a></td>
+    <td align="center" valign="top"><a href="https://ko-fi.com/P7G82CH2XV"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=3" width="150" alt="Contribua via Ko-fi"></a></td>
     <td align="center" valign="middle"><img src="assets/qrcode-pix.png" width="150" alt="QR code para contribuição via Pix"></td>
   </tr>
 </table>
