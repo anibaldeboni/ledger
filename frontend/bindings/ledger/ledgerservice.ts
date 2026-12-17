@@ -15,6 +15,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as domain$0 from "./internal/domain/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as updatecheck$0 from "./internal/updatecheck/models.js";
 
 export function ActivateMarketplaceVersion(id: number): $CancellablePromise<void> {
     return $Call.ByID(1660410680, id);
@@ -41,6 +44,13 @@ export function CalculateProduct(form: domain$0.ProductEditor): $CancellableProm
 
 export function CancelOrder(id: number, productionAction: string): $CancellablePromise<domain$0.Order> {
     return $Call.ByID(4272690106, id, productionAction);
+}
+
+/**
+ * CheckForUpdate compares the running version with the latest stable GitHub release.
+ */
+export function CheckForUpdate(): $CancellablePromise<updatecheck$0.Info> {
+    return $Call.ByID(1159995822);
 }
 
 export function CompleteOrder(id: number): $CancellablePromise<domain$0.Order> {

@@ -3,6 +3,9 @@ version: "3"
 vars:
   APP_NAME: "ledger"
   BIN_DIR: "bin"
+  # Release version comes from the exact checked-out tag; untagged builds stay dev.
+  VERSION:
+    sh: 'git describe --tags --exact-match HEAD 2>/dev/null || echo dev'
   PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
   VITE_PORT: "{{.WAILS_VITE_PORT | default 9245}}"
   # WSL exposes /dev/dri as root-only, so WebKit/Mesa probe the GPU, fail, and
