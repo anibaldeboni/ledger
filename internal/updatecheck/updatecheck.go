@@ -84,10 +84,11 @@ func (c *Client) Latest(ctx context.Context, current string) Info {
 		return Info{}
 	}
 	tagName := strings.TrimSpace(latest.TagName)
+	htmlURL := strings.TrimSpace(latest.HTMLURL)
 	latestVersion, err := goversion.NewVersion(tagName)
-	if err != nil || latest.HTMLURL == "" || !latestVersion.GreaterThan(currentVersion) {
+	if err != nil || htmlURL == "" || !latestVersion.GreaterThan(currentVersion) {
 		return Info{}
 	}
 
-	return Info{Available: true, Version: tagName, URL: latest.HTMLURL}
+	return Info{Available: true, Version: tagName, URL: htmlURL}
 }

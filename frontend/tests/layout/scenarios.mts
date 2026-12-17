@@ -173,5 +173,21 @@ assert.match(
   /aria-label=\{t\("update\.tooltip", \{ version: update\.version \}\)\}/,
   "the card accessible name includes the version and click instruction",
 );
+assert.doesNotMatch(
+  updateAlert,
+  /localStorage|sessionStorage|dismiss|retry/i,
+  "the update alert has no persistence, dismissal, or retry",
+);
+assert.match(updateAlert, /t\("update\.alert"\)/, "the card renders the localized alert key");
+assert.match(
+  updateAlert,
+  /<TriangleAlert[^>]*aria-hidden="true"/,
+  "the warning icon is decorative",
+);
+assert.match(
+  readFileSync(join(srcDir, "main.tsx"), "utf8"),
+  /<TooltipProvider delayDuration=\{300\}>/,
+  "the tooltip provider wraps the app",
+);
 
 console.log("Responsive multi-column layout contract passed.");

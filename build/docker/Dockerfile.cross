@@ -197,11 +197,12 @@ fi
 APP=${APP_NAME:-$(basename $(pwd))}
 mkdir -p bin
 
+VERSION="${VERSION:-dev}"
 EXT=""
-LDFLAGS="-s -w"
+LDFLAGS="-s -w -X main.version=${VERSION}"
 if [ "$GOOS" = "windows" ]; then
     EXT=".exe"
-    LDFLAGS="-s -w -H windowsgui"
+    LDFLAGS="-s -w -H windowsgui -X main.version=${VERSION}"
 fi
 
 TAGS="production"

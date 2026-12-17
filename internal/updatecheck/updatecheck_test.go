@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 )
 
 func newTestClient(t *testing.T, handler http.HandlerFunc) (*Client, *httptest.Server) {
@@ -57,6 +59,68 @@ func TestLatestReportsNewerRelease(t *testing.T) {
 	}
 }
 
+func TestLatestDefaults(t *testing.T) {
+	if defaultReleasesURL != "https://api.github.com/repos/anibaldeboni/ledger/releases/latest" {
+		t.Fatalf("defaultReleasesURL = %q", defaultReleasesURL)
+	}
+	if defaultHTTPClient.Timeout != 5*time.Second {
+		t.Fatalf("default timeout = %v, want 5s", defaultHTTPClient.Timeout)
+	}
+	if maxResponseBytes != 1<<20 {
+		t.Fatalf("maxResponseBytes = %d, want 1 MiB", maxResponseBytes)
+	}
+}
+
+func TestLatestUsesNumericVersionOrder(t *testing.T) {
+	for _, tc := range []struct{ current, latest string }{
+		{"v1.9.9", "v1.10.0"},
+		{"v1.2.0", " v1.3.0 "},
+	} {
+		client, _ := newReleaseServer(t, tc.latest, "https://github.com/anibaldeboni/ledger/releases/tag/"+strings.TrimSpace(tc.latest))
+		info := client.Latest(context.Background(), tc.current)
+		if !info.Available || info.Version != strings.TrimSpace(tc.latest) {
+			t.Fatalf("Latest(%q) for latest %q = %+v, want available", tc.current, tc.latest, info)
+		}
+	}
+}
+
+func TestLatestResponseSizeBoundary(t *testing.T) {
+	payload := `{"tag_name":"v1.2.0","html_url":"https://github.com/anibaldeboni/ledger/releases/tag/v1.2.0"}`
+	for _, tc := range []struct {
+		name      string
+		body      string
+		available bool
+	}{
+		{"exactly max", payload + strings.Repeat(" ", maxResponseBytes-len(payload)), true},
+		{"over max", payload + strings.Repeat(" ", maxResponseBytes+1-len(payload)), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte(tc.body))
+			})
+			if got := client.Latest(context.Background(), "v1.0.0"); got.Available != tc.available {
+				t.Fatalf("Latest() = %+v, available want %v", got, tc.available)
+			}
+		})
+	}
+}
+
+func TestLatestTimeout(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	t.Cleanup(srv.Close)
+	client := &Client{ReleasesURL: srv.URL, HTTPClient: &http.Client{Timeout: 100 * time.Millisecond}}
+
+	start := time.Now()
+	if got := client.Latest(context.Background(), "v1.0.0"); got != (Info{}) {
+		t.Fatalf("Latest() = %+v, want zero Info", got)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("Latest() took %v, want a bounded timeout", elapsed)
+	}
+}
+
 func TestLatestIgnoresEqualOlderAndInvalidVersions(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -100,9 +164,27 @@ func TestLatestSwallowsFailures(t *testing.T) {
 		ctx     func() (context.Context, context.CancelFunc)
 	}{
 		{
-			name: "http error",
+			name: "http forbidden",
 			handler: func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusForbidden)
+			},
+		},
+		{
+			name: "http not found",
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusNotFound)
+			},
+		},
+		{
+			name: "http server error",
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusInternalServerError)
+			},
+		},
+		{
+			name: "http accepted is not a release",
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusAccepted)
 			},
 		},
 		{
@@ -115,6 +197,12 @@ func TestLatestSwallowsFailures(t *testing.T) {
 			name: "missing release url",
 			handler: func(w http.ResponseWriter, r *http.Request) {
 				writeJSON(t, w, map[string]string{"tag_name": "v1.2.0"})
+			},
+		},
+		{
+			name: "whitespace release url",
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				writeJSON(t, w, map[string]string{"tag_name": "v1.2.0", "html_url": "   "})
 			},
 		},
 		{
