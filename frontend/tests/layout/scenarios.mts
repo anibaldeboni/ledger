@@ -165,6 +165,11 @@ assert.match(updateAlert, /Browser\.OpenURL\(update\.url\)/, "clicking opens the
 assert.match(updateAlert, /from "@wailsio\/runtime"/, "the browser opens through the Wails runtime");
 assert.match(updateAlert, /<Alert\b/, "the warning uses the shadcn Alert primitive");
 assert.match(updateAlert, /TriangleAlert/, "the warning card shows the warning icon");
+assert.match(
+  updateAlert,
+  /<div className="flex min-w-0 items-center gap-2">/,
+  "the alert icon and label align vertically in a centered row",
+);
 assert.match(updateAlert, /truncate/, "the short alert label never overflows the sidebar");
 assert.match(updateAlert, /<Tooltip>/, "the card has a tooltip with details");
 assert.match(updateAlert, /<TooltipContent[^>]*>/, "the tooltip content carries the version details");

@@ -35,8 +35,10 @@ export function UpdateAlert() {
           className="group w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <Alert className="pointer-events-none border-amber-500/50 bg-amber-500/10 text-amber-800 transition-colors group-hover:bg-amber-500/15 dark:border-amber-400/40 dark:text-amber-300 dark:group-hover:bg-amber-400/10">
-            <TriangleAlert aria-hidden="true" />
-            <AlertTitle className="min-w-0 truncate">{t("update.alert")}</AlertTitle>
+            <div className="flex min-w-0 items-center gap-2">
+              <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+              <AlertTitle className="min-w-0 truncate">{t("update.alert")}</AlertTitle>
+            </div>
           </Alert>
         </button>
       </TooltipTrigger>
