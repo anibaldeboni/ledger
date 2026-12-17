@@ -791,8 +791,9 @@ export default function OrderForm({
       {statusMessage ? <StatusText>{statusMessage}</StatusText> : null}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
-        <div className="flex min-w-0 flex-col gap-5">
-          <Card>
+        <div className="@container min-w-0">
+          <div className="grid grid-cols-1 items-start gap-5 @min-[960px]:grid-cols-2 @min-[1440px]:grid-cols-3">
+          <Card className="@min-[960px]:order-1">
             <CardHeader>
               <CardTitle>{t("orders.form.sections.client")}</CardTitle>
             </CardHeader>
@@ -840,7 +841,7 @@ export default function OrderForm({
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="@min-[960px]:col-span-full @min-[960px]:order-3 @min-[1440px]:order-4">
             <CardHeader>
               <CardTitle>{t("orders.form.sections.items")}</CardTitle>
             </CardHeader>
@@ -921,7 +922,7 @@ export default function OrderForm({
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="@min-[960px]:col-span-full @min-[960px]:order-4 @min-[1440px]:col-span-1 @min-[1440px]:order-3">
             <CardHeader>
               <CardTitle>{t("orders.fixedCosts.title")}</CardTitle>
             </CardHeader>
@@ -994,7 +995,7 @@ export default function OrderForm({
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="@min-[960px]:order-2">
             <CardHeader>
               <CardTitle>{t("orders.form.sections.channelAndValues")}</CardTitle>
             </CardHeader>
@@ -1227,6 +1228,7 @@ export default function OrderForm({
               </FieldGroup>
             </CardContent>
           </Card>
+          </div>
         </div>
 
         <aside className="min-w-0 xl:sticky xl:top-6">

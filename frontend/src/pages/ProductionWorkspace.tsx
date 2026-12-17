@@ -23,9 +23,9 @@ export default function ProductionWorkspace() {
         <TabsTrigger value="settings" className="min-h-11">{t("production.columns.tab")}</TabsTrigger>
       </TabsList>
       <TabsContent value="board"><ProductionBoard onOpenSettings={() => setTab("settings")} /></TabsContent>
-      <TabsContent value="archive" className="mx-auto w-full max-w-7xl"><ProductionArchive /></TabsContent>
-      <TabsContent value="reports" className="mx-auto w-full max-w-7xl"><ProductionReports /></TabsContent>
-      <TabsContent value="settings" className="mx-auto w-full max-w-7xl"><ProductionSettings /></TabsContent>
+      <TabsContent value="archive"><ProductionArchive /></TabsContent>
+      <TabsContent value="reports"><ProductionReports /></TabsContent>
+      <TabsContent value="settings"><ProductionSettings /></TabsContent>
     </Tabs>
   );
 }

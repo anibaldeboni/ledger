@@ -459,9 +459,10 @@ assert.match(
 );
 assert.match(
   appText,
-  /view\.page === "production" \? "w-full" : "mx-auto w-full max-w-7xl"/,
-  "the production workspace uses available width while other pages stay centered",
+  /cn\(\s*"w-full",\s*fillHeight && "md:h-full md:min-h-0",?\s*\)/,
+  "every page uses the full available width",
 );
+assert.doesNotMatch(appText, /max-w-7xl/, "pages are no longer capped to a centered max width");
 assert.match(
   workspaceText,
   /<TabsContent value="board">\s*<ProductionBoard\b[\s\S]*?\/>\s*<\/TabsContent>/,
@@ -469,18 +470,18 @@ assert.match(
 );
 assert.match(
   workspaceText,
-  /<TabsContent value="archive" className="mx-auto w-full max-w-7xl">\s*<ProductionArchive\s*\/>\s*<\/TabsContent>/,
-  "the production archive remains centered in a readable container",
+  /<TabsContent value="archive">\s*<ProductionArchive\s*\/>\s*<\/TabsContent>/,
+  "the production archive uses the available width",
 );
 assert.match(
   workspaceText,
-  /<TabsContent value="reports" className="mx-auto w-full max-w-7xl">\s*<ProductionReports\s*\/>\s*<\/TabsContent>/,
-  "production reports remain centered in a readable container",
+  /<TabsContent value="reports">\s*<ProductionReports\s*\/>\s*<\/TabsContent>/,
+  "production reports use the available width",
 );
 assert.match(
   workspaceText,
-  /<TabsContent value="settings" className="mx-auto w-full max-w-7xl">\s*<ProductionSettings\s*\/>\s*<\/TabsContent>/,
-  "production settings remain centered in a readable container",
+  /<TabsContent value="settings">\s*<ProductionSettings\s*\/>\s*<\/TabsContent>/,
+  "production settings use the available width",
 );
 assert.match(boardText, /<Page>/, "the Kanban page uses the shared page rhythm");
 assert.match(boardText, /<PageHeader[\s\S]*?title=\{t\("production\.title"\)\}/, "the Kanban page uses the shared page header");

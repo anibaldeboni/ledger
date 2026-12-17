@@ -122,7 +122,8 @@ export default function ReverseSimulator() {
           description={t("reverse.noProductsHint")}
         />
       ) : (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+        <div className="@container">
+          <div className="grid gap-6 @min-[960px]:grid-cols-2 @min-[960px]:items-start">
           <Card>
             <CardHeader>
               <CardTitle>{t("reverse.title")}</CardTitle>
@@ -176,7 +177,7 @@ export default function ReverseSimulator() {
             </CardContent>
           </Card>
 
-          <aside className="min-w-0 xl:sticky xl:top-6">
+          <aside className="min-w-0">
             <Card className={result?.loss ? "bg-destructive/5 ring-2 ring-destructive" : undefined}>
               <CardHeader>
                 <CardTitle>{t("reverse.resultTitle")}</CardTitle>
@@ -263,6 +264,7 @@ export default function ReverseSimulator() {
               </CardContent>
             </Card>
           </aside>
+          </div>
         </div>
       )}
     </Page>

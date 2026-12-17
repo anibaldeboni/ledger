@@ -11,6 +11,7 @@
     "test:prefs": "node --experimental-strip-types tests/prefs/scenarios.mts",
     "test:products": "node --experimental-strip-types tests/products/scenarios.mts",
     "test:table": "node --experimental-strip-types tests/table/scenarios.mts",
+    "test:layout": "node --experimental-strip-types tests/layout/scenarios.mts",
     "test:production-board": "node --experimental-strip-types tests/production-board/scenarios.mts",
     "test:production-report": "node --experimental-strip-types tests/production-report/scenarios.mts",
     "test:hooks": "node scripts/test-hooks.mjs",

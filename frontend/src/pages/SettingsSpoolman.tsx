@@ -81,7 +81,7 @@ export function SpoolmanSection({
         description={t("settings.spoolman.description")}
       />
 
-      <Card>
+      <Card className="max-w-3xl">
         <CardHeader>
           <CardTitle>{t("settings.spoolman.connection")}</CardTitle>
         </CardHeader>

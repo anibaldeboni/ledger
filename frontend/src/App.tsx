@@ -171,12 +171,7 @@ export default function App() {
           fillHeight ? "md:overflow-hidden" : "md:overflow-y-auto",
         )}
       >
-        <div
-          className={cn(
-            view.page === "production" ? "w-full" : "mx-auto w-full max-w-7xl",
-            fillHeight && "md:h-full md:min-h-0",
-          )}
-        >
+        <div className={cn("w-full", fillHeight && "md:h-full md:min-h-0")}>
           {view.page === "products" ? (
             <Products
               onNew={() => setView({ page: "form" })}

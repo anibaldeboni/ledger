@@ -500,7 +500,8 @@ assert.match(settingsMarketplaces, /settings\.marketplaces\.inUseError/);
 assert.match(settingsOrders, /LedgerService\.SaveOrderCodePrefix\(/);
 assert.match(settingsOrders, /settings\.orders\.prefixLabel/);
 assert.match(settingsOrders, /settings\.orders\.prefixHint/);
-assert.match(settingsOrders, /grid gap-6 xl:grid-cols-2 xl:items-start[\s\S]*<Card>/);
+assert.match(settingsOrders, /<Card className="max-w-3xl">/, "the single order-settings card keeps a readable width");
+assert.doesNotMatch(settingsOrders, /xl:grid-cols-2/, "the single order-settings card no longer stretches in a two-column grid");
 assert.match(settingsPage, /LedgerService\.GetOrderCodePrefix\(\)/);
 assert.match(settingsPage, /settings\.orders\.title/);
 

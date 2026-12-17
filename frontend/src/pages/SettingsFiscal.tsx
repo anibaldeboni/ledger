@@ -236,14 +236,14 @@ export function FiscalSection({
   return (
     <>
       {header}
-      <div className="flex flex-col gap-4">
-        {err ? <ErrorBanner>{err}</ErrorBanner> : null}
-
+      {err ? <ErrorBanner>{err}</ErrorBanner> : null}
+      <div className="@container">
+        <div className="grid grid-cols-1 items-start gap-4 @min-[960px]:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>{t("settings.fiscal.title")}</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-5">
+          <CardContent className="@container flex flex-col gap-5">
             <FieldGroup className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="fiscal-regime">{t("settings.fiscal.regime")}</FieldLabel>
@@ -344,7 +344,7 @@ export function FiscalSection({
                     </label>
                   </div>
                   <p className="text-sm text-muted-foreground">{t("settings.fiscal.hybridHint")}</p>
-                  <FieldGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <FieldGroup className="grid gap-4 sm:grid-cols-2 @min-[42rem]:grid-cols-4">
                     <Field>
                       <FieldLabel htmlFor="fiscal-cbs">{t("settings.fiscal.cbs")}</FieldLabel>
                       <PercentInput
@@ -476,6 +476,7 @@ export function FiscalSection({
             )}
           </CardContent>
         </Card>
+        </div>
       </div>
 
       <Dialog open={rateForm !== null} onOpenChange={(open) => { if (!open) closeRateForm(); }}>

@@ -67,8 +67,7 @@ export function OrderSettingsSection({ prefix }: { prefix: Async<string> }) {
         description={t("settings.orders.description")}
       />
 
-      <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
-        <Card>
+      <Card className="max-w-3xl">
           <CardHeader>
             <CardTitle>{t("settings.orders.codeTitle")}</CardTitle>
           </CardHeader>
@@ -117,7 +116,6 @@ export function OrderSettingsSection({ prefix }: { prefix: Async<string> }) {
             </FieldGroup>
           </CardContent>
         </Card>
-      </div>
     </>
   );
 }
