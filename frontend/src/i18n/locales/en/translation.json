@@ -377,7 +377,7 @@
       "fixedCost": "Amount (R$)",
       "newCategory": "New category",
       "defaultValue": "Default value (R$)",
-      "margin": "Margin (%)",
+      "margin": "Profit margin (%)",
       "adjustedPrice": "Adjusted price",
       "productName": "Product name",
       "taxes": "Include taxes in the calculation",

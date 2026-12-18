@@ -118,6 +118,17 @@ assert.doesNotMatch(
   "the product form uses Tailwind for layout rather than static inline styles",
 );
 assert.match(productFormPage, /productForm\.fields\.adjustedPrice/, "the product result exposes an adjusted sale-price field");
+const priceCardStart = productFormPage.indexOf('t("productForm.sections.price")');
+const taxCardStart = productFormPage.indexOf('t("productForm.sections.tax")');
+assert.ok(priceCardStart > 0 && taxCardStart > 0 && taxCardStart < priceCardStart, "the form source exposes the tax and price sections in order");
+const priceCard = productFormPage.slice(priceCardStart);
+const taxCard = productFormPage.slice(taxCardStart, priceCardStart);
+assert.match(
+  priceCard,
+  /productForm\.fields\.margin[\s\S]*productForm\.fields\.failure[\s\S]*productForm\.fields\.adjustedPrice/,
+  "the failure rate input sits in the price card right next to the profit margin",
+);
+assert.doesNotMatch(taxCard, /product-failure/, "the failure rate input is no longer in the tax and channel card");
 assert.match(productFormPage, /LedgerService\.ListPaymentMethods\(\)/, "the product simulator loads payment methods");
 assert.match(productFormPage, /LedgerService\.GetDefaultPaymentMethod\(\)/, "the product simulator preselects the default payment method");
 assert.match(productFormPage, /productForm\.fields\.paymentMethod/, "the product simulator exposes a payment method selector");
@@ -323,6 +334,11 @@ assert.equal(
   locales.find(([locale]) => locale === "pt-BR")?.[1].productForm.fields.adjustedPrice,
   "Preço ajustado",
   "the adjusted sale-price field uses the requested Portuguese copy",
+);
+assert.equal(
+  locales.find(([locale]) => locale === "pt-BR")?.[1].productForm.fields.margin,
+  "Margem de lucro (%)",
+  "the margin field is labeled as profit margin",
 );
 
 // --- Listagem paginada ---------------------------------------------------------

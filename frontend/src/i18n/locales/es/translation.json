@@ -377,7 +377,7 @@
       "fixedCost": "Importe (R$)",
       "newCategory": "Nueva categoría",
       "defaultValue": "Valor predeterminado (R$)",
-      "margin": "Margen (%)",
+      "margin": "Margen de beneficio (%)",
       "adjustedPrice": "Precio ajustado",
       "productName": "Nombre del producto",
       "taxes": "Incluir impuestos en el cálculo",

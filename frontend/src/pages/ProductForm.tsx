@@ -1013,18 +1013,6 @@ export default function ProductForm({
                     </NativeSelect>
                   </Field>
                 ) : null}
-
-
-                <Field data-invalid={!failureValid || undefined}>
-                  <FieldLabel htmlFor="product-failure">{t("productForm.fields.failure")}</FieldLabel>
-                  <PercentInput
-                    id="product-failure"
-                    aria-invalid={!failureValid || undefined}
-                    value={failure}
-                    onValueChange={changeFailure}
-                    placeholder="0,00"
-                  />
-                </Field>
               </FieldGroup>
 
               <Collapsible>
@@ -1406,7 +1394,7 @@ export default function ProductForm({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <FieldGroup className="grid gap-4 sm:grid-cols-[14rem_minmax(0,1fr)] sm:items-end">
+              <FieldGroup className="grid gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="product-margin">
                     {t("productForm.fields.margin")}
@@ -1418,7 +1406,18 @@ export default function ProductForm({
                     onValueChange={changeMargin}
                   />
                 </Field>
+                <Field data-invalid={!failureValid || undefined}>
+                  <FieldLabel htmlFor="product-failure">{t("productForm.fields.failure")}</FieldLabel>
+                  <PercentInput
+                    id="product-failure"
+                    aria-invalid={!failureValid || undefined}
+                    value={failure}
+                    onValueChange={changeFailure}
+                    placeholder="0,00"
+                  />
+                </Field>
                 <Field
+                  className="sm:col-span-2"
                   data-invalid={
                     (priceWasAdjusted && !adjustedPriceValid) || undefined
                   }
